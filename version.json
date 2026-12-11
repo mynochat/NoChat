@@ -3,7 +3,9 @@
   "protocol": 1,
   "notes": "多端体验收敛：同一个号可在手机/PC/平板同时在线，任一端发的消息另外两端可见、通讯录与群自动同步；三套设备入口(/pair/claim/grant)合并为「添加设备」+「我的设备」两步，新设备出码、任何已登录设备都能扫，PC 无摄像头可用恢复码兜底；废除主副设备，三端平等；暗色模式全量重做，修复白块/深底深字/闪白屏；诚实口径写入界面（无中心无法远程踢设备、无离线推送）。协议不变(protocol=1)，向后兼容。",
   "downloads": [
-    "https://dongkunjian.github.io/NoChat/"
+    "https://mynochat.github.io/NoChat/"
   ],
-  "also": []
+  "also": [
+    "https://dongkunjian.github.io/NoChat/"
+  ]
 }
