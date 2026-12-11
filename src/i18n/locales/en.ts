@@ -1219,6 +1219,9 @@ export const en = {
   'call.flip': "Flip camera",
   'call.front': "Front camera",
   'aria.appearance': "Appearance",
+  'appearance.theme': "Theme",
+  'phrase.opening': "Opening your Identity Code…",
+  'phrase.viewButton': "View my Identity Code",
   'aria.newChat': "New chat",
   'friend.nc.remarkHint': "Notes stay on {device} and are never sent.",
   'search.messagesSection': "Messages"

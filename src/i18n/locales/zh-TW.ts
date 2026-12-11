@@ -1130,6 +1130,9 @@ export const zhTW = {
   'call.flip': "翻轉鏡頭",
   'call.front': "切回前置",
   'aria.appearance': "外觀",
+  'appearance.theme': "主題",
+  'phrase.opening': "正在開啟身份碼…",
+  'phrase.viewButton': "查看我的身份碼",
   'aria.newChat': "發起會話",
   'friend.nc.remarkHint': "備註只存{device}，不會發給對方。",
   'search.messagesSection': "聊天記錄"

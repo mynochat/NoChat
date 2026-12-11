@@ -1127,6 +1127,9 @@ export const zhCN = {
   'call.flip': "翻转镜头",
   'call.front': "切回前置",
   'aria.appearance': "外观",
+  'appearance.theme': "主题",
+  'phrase.opening': "正在打开身份码…",
+  'phrase.viewButton': "查看我的身份码",
   'aria.newChat': "发起会话",
   'friend.nc.remarkHint': "备注只存{device}，不会发给对方。",
   'search.messagesSection': "聊天记录"
