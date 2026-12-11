@@ -88,7 +88,7 @@ onUnmounted(() => { unsub?.() })
       {{ tip || t('welcome.install.tip') }}
     </p>
 
-    <div class="welcome__theme" role="group" aria-label="外观">
+    <div class="welcome__theme" role="group" :aria-label="t('aria.appearance')">
       <button v-for="o in THEME_OPTIONS" :key="o.value" class="welcome__theme-btn"
         :class="{ 'welcome__theme-btn--on': pref === o.value }"
         :aria-pressed="pref === o.value" @click="chooseTheme(o.value)">{{ o.label }}</button>

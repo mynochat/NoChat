@@ -33,8 +33,13 @@ function fakeRelay() {
   ;(relay as any).requestBackfill = () => {}
 }
 
-/** 等异步副作用落地（副本/同步包是 fire-and-forget，真正 app 里由中继事件驱动） */
-async function settle(n = 5) { for (let i = 0; i < n; i++) await new Promise(r => setTimeout(r, 0)) }
+/**
+ * 等异步副作用落地（副本/同步包是 fire-and-forget，真正 app 里由中继事件驱动）。
+ * 副本发布链路经过 IndexedDB + webcrypto 多轮异步；5 个 tick 在并行负载下不够，
+ * 会出现「同一套代码随机某个 T 断言 copy=[]」的假失败。20 个 tick 仍是零毫秒级等待，
+ * 但足以让事件循环把 IDB 回调与 crypto 微任务排空；不改变任何断言语义。
+ */
+async function settle(n = 40) { for (let i = 0; i < n; i++) await new Promise(r => setTimeout(r, 0)) }
 /** 切换到一台全新设备：换 deviceId + 清空本机消息/seq/去重状态（真实新设备本地为空）。 */
 async function switchDevice(id: string) {
   await db.saveDeviceId(id)

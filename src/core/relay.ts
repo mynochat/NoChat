@@ -8,6 +8,7 @@
 import type { WireEvent, RelayConfig, MessageStatus } from './types'
 import { EVENT_KIND, TAGS, tagFilter } from './types'
 import { verifyEvent } from './events'
+import { defaultRelays } from './config'
 
 type Handler = (ev: WireEvent) => void
 
@@ -31,6 +32,16 @@ export interface AckResult {
 
 /** OK 回执等待上限：10 s 后仍无回执即「未确认」（03 §2.6.1 ③） */
 export const ACK_TIMEOUT_MS = 10000
+
+/**
+ * 建连握手超时：手机弱网/链路被黑洞时 WebSocket 会一直停在 CONNECTING，
+ * 浏览器既不触发 onerror 也不触发 onclose，旧实现就永远显示「连接中」且不退避。
+ * 12 s 仍未 open 即主动判失败、关 socket、进入退避重连，并降级补入公共种子。
+ */
+export const CONNECT_TIMEOUT_MS = 12000
+
+/** 全断超时降级时补入的「实测可达」公共种子上限（不设官方节点） */
+const FALLBACK_RELAY_COUNT = 3
 
 /** 回执 → 消息状态。未确认保持 sending（UI 显示「发送中…」），绝不写 sent。 */
 export function ackToMessageStatus(ack: AckResult): MessageStatus {
@@ -72,6 +83,8 @@ export interface RelayHealth {
   state: 'connected' | 'connecting' | 'offline'
   lastErrorTs: number
   reconnectCount: number
+  /** 最近一次失败原因（UI 如实显示「连接超时 / 连接失败」，不糊成「连接中」） */
+  reason?: string
 }
 
 /** 连接状态汇总：全在线 / 部分在线 / 连接中 / 全断 */
@@ -90,6 +103,10 @@ export class RelayClient {
   private health = new Map<string, RelayHealth>()
   private backoff = new Map<string, number>()
   private reconnectTimers = new Map<string, ReturnType<typeof setTimeout>>()
+  /** 握手计时器：每条连接一个，open/close/超时/切换时清理 */
+  private connectTimers = new Map<string, ReturnType<typeof setTimeout>>()
+  /** 超时降级补入的公共种子，避免每次失败重复追加 */
+  private fallbackUrls = new Set<string>()
   private disposed = false
   /** 等待 OK 回执的发布：eventId → 待裁决 */
   private pendingAcks = new Map<string, PendingAck>()
@@ -101,8 +118,32 @@ export class RelayClient {
   configure(myPub: string, relays: RelayConfig[], authors: string[] = []) {
     this.myPub = myPub
     this.authors = authors
-    this.relays = relays.filter(r => r.enabled)
+    const next = relays.filter(r => r.enabled)
+    const nextUrls = new Set(next.map(r => r.url))
+    // 配置变更后清理被移除/禁用的地址，防止「换一个/重试」后还挂着旧 socket 和旧定时器
+    for (const [url, timer] of this.reconnectTimers) {
+      if (nextUrls.has(url)) continue
+      clearTimeout(timer)
+      this.reconnectTimers.delete(url)
+    }
+    for (const [url, timer] of this.connectTimers) {
+      if (nextUrls.has(url)) continue
+      clearTimeout(timer)
+      this.connectTimers.delete(url)
+    }
+    for (const [url, ws] of Array.from(this.sockets)) {
+      if (nextUrls.has(url)) continue
+      this.sockets.delete(url)
+      this.health.delete(url)
+      this.backoff.delete(url)
+      try { ws.close() } catch { /* ignore */ }
+    }
+    this.relays = next
     this.since = Math.floor(Date.now() / 1000) - 60 * 60 * 24 * 7
+    // 关键修复：UI 的「重新连接 / 换一个」只走 store.configureRelay()，
+    // 旧实现 configure 只改名单不建连，按钮点了等于没点。配置完成即补建连。
+    this.disposed = false
+    for (const r of next) this.connectOne(r)
   }
 
   onEvent(h: Handler) { this.handlers.add(h); return () => this.handlers.delete(h) }
@@ -112,16 +153,52 @@ export class RelayClient {
     for (const r of this.relays) this.connectOne(r)
   }
 
+  /** 立即重连（UI「重新连接」用）：清掉退避与等待中的定时器，立刻重建连接。 */
+  reconnect() {
+    this.disposed = false
+    for (const r of this.relays) {
+      const timer = this.reconnectTimers.get(r.url)
+      if (timer) { clearTimeout(timer); this.reconnectTimers.delete(r.url) }
+      this.backoff.set(r.url, 0)
+      const ws = this.sockets.get(r.url)
+      if (ws?.readyState === WebSocket.OPEN) continue
+      if (ws) { this.sockets.delete(r.url); try { ws.close() } catch { /* ignore */ } }
+      this.connectOne(r)
+    }
+  }
+
   private connectOne(r: RelayConfig) {
-    if (this.sockets.has(r.url)) return
+    if (this.disposed || this.sockets.has(r.url)) return
     // 登记健康度（首次为连接中）
-    if (!this.health.has(r.url)) this.health.set(r.url, { url: r.url, state: 'connecting', lastErrorTs: 0, reconnectCount: 0 })
-    else this.health.get(r.url)!.state = 'connecting'
+    let h = this.health.get(r.url)
+    if (!h) {
+      h = { url: r.url, state: 'connecting', lastErrorTs: 0, reconnectCount: 0, reason: '' }
+      this.health.set(r.url, h)
+    } else {
+      h.state = 'connecting'
+      h.reason = ''
+    }
+    const healthRef = h
+    const clearConnectTimer = () => {
+      const t = this.connectTimers.get(r.url)
+      if (t) { clearTimeout(t); this.connectTimers.delete(r.url) }
+    }
     try {
       const ws = new WebSocket(r.url)
+      let handshakeDone = false
+      /** 只处理一次握手结果；open 后的 close 仍走 onclose，不再被当作握手超时。 */
+      const finishHandshake = () => {
+        if (handshakeDone) return false
+        handshakeDone = true
+        clearConnectTimer()
+        return true
+      }
       ws.onopen = () => {
-        const h = this.health.get(r.url)
-        if (h) { h.state = 'connected'; h.lastErrorTs = 0 }
+        finishHandshake()
+        if (this.sockets.get(r.url) !== ws) return // 旧 socket 迟到的回调，不能覆盖新连接
+        healthRef.state = 'connected'
+        healthRef.lastErrorTs = 0
+        healthRef.reason = ''
         this.backoff.set(r.url, 0) // 连上后重置退避
         const filters: any[] = [
           { [tagFilter(TAGS.recipient)]: [this.myPub], since: this.since },
@@ -158,27 +235,67 @@ export class RelayClient {
         } catch { /* ignore malformed */ }
       }
       ws.onclose = () => {
+        finishHandshake()
+        if (this.sockets.get(r.url) !== ws) return // 已被超时/切换/reconnect 接替，忽略旧 socket
         this.sockets.delete(r.url)
-        const h = this.health.get(r.url)
-        if (h) { h.state = 'offline'; h.lastErrorTs = Date.now() }
-        if (this.disposed || !this.relays.some(x => x.url === r.url && x.enabled)) return
-        // 指数退避重连
-        const step = Math.min(this.backoff.get(r.url) || 0, BACKOFF_MS.length - 1)
-        const delay = BACKOFF_MS[step]
-        this.backoff.set(r.url, step + 1)
-        if (h) h.reconnectCount++
-        const timer = setTimeout(() => { this.reconnectTimers.delete(r.url); this.connectOne(r) }, delay)
-        this.reconnectTimers.set(r.url, timer)
+        healthRef.state = 'offline'
+        healthRef.lastErrorTs = Date.now()
+        healthRef.reason = healthRef.reason || '连接失败'
+        this.scheduleReconnect(r)
       }
       ws.onerror = () => {
-        const h = this.health.get(r.url)
-        if (h) h.lastErrorTs = Date.now()
-        // 单中继失败不影响其他；onclose 会负责重连
+        healthRef.lastErrorTs = Date.now()
+        healthRef.reason = '连接失败'
+        // 单中继失败不影响其他；onclose 或握手超时会负责重连
       }
       this.sockets.set(r.url, ws)
+      // 弱网/被拦时 TCP 黑洞不会触发 onerror/onclose：主动超时判失败，不再永远「连接中」
+      this.connectTimers.set(r.url, setTimeout(() => {
+        if (!finishHandshake()) return
+        if (ws.readyState !== WebSocket.CONNECTING) return
+        healthRef.state = 'offline'
+        healthRef.lastErrorTs = Date.now()
+        healthRef.reason = '连接超时'
+        this.sockets.delete(r.url)
+        try { ws.close() } catch { /* ignore */ }
+        this.scheduleReconnect(r)
+        this.fallbackToPublicRelays()
+      }, CONNECT_TIMEOUT_MS))
     } catch {
-      const h = this.health.get(r.url)
-      if (h) { h.state = 'offline'; h.lastErrorTs = Date.now() }
+      healthRef.state = 'offline'
+      healthRef.lastErrorTs = Date.now()
+      healthRef.reason = '连接失败'
+      this.scheduleReconnect(r)
+    }
+  }
+
+  /** 统一退避重连入口：连不上时 5s→10s→20s→40s→60s 逐步拉长。 */
+  private scheduleReconnect(r: RelayConfig) {
+    if (this.disposed || !this.relays.some(x => x.url === r.url && x.enabled)) return
+    if (this.reconnectTimers.has(r.url)) return
+    const step = Math.min(this.backoff.get(r.url) || 0, BACKOFF_MS.length - 1)
+    const delay = BACKOFF_MS[step]
+    this.backoff.set(r.url, step + 1)
+    const h = this.health.get(r.url)
+    if (h) h.reconnectCount++
+    const timer = setTimeout(() => { this.reconnectTimers.delete(r.url); this.connectOne(r) }, delay)
+    this.reconnectTimers.set(r.url, timer)
+  }
+
+  /**
+   * 降级：全断且握手超时时，补入少量「实测可达」的公共种子（config 里 verified 的）。
+   * 不是官方节点、不是中心，只是一条兜底的搬运路线；用户自定义中继始终优先。
+   */
+  private fallbackToPublicRelays() {
+    if (this.disposed || this.hasConnection()) return
+    const candidates = defaultRelays()
+      .filter(p => p.verified && !p.url.includes('.example'))
+      .slice(0, FALLBACK_RELAY_COUNT)
+    for (const p of candidates) {
+      if (this.fallbackUrls.has(p.url) || this.relays.some(r => r.url === p.url)) continue
+      this.fallbackUrls.add(p.url)
+      this.relays.push({ url: p.url, enabled: true })
+      this.connectOne({ url: p.url, enabled: true })
     }
   }
 
@@ -189,8 +306,11 @@ export class RelayClient {
     else this.relays.push({ url: newUrl, enabled: true })
     this.health.delete(oldUrl)
     this.backoff.delete(oldUrl)
-    const timer = this.reconnectTimers.get(oldUrl)
-    if (timer) { clearTimeout(timer); this.reconnectTimers.delete(oldUrl) }
+    this.fallbackUrls.delete(oldUrl)
+    const rt = this.reconnectTimers.get(oldUrl)
+    if (rt) { clearTimeout(rt); this.reconnectTimers.delete(oldUrl) }
+    const ct = this.connectTimers.get(oldUrl)
+    if (ct) { clearTimeout(ct); this.connectTimers.delete(oldUrl) }
     const ws = this.sockets.get(oldUrl)
     if (ws) { this.sockets.delete(oldUrl); try { ws.close() } catch { /* ignore */ } }
     if (this.sockets.has(newUrl)) return
@@ -200,7 +320,8 @@ export class RelayClient {
   /** 每条中继的健康度快照（复制，避免外部改内部状态）。 */
   getHealth(): RelayHealth[] {
     return Array.from(this.health.values()).map(h => ({
-      url: h.url, state: this.wsState(h.url, h.state), lastErrorTs: h.lastErrorTs, reconnectCount: h.reconnectCount
+      url: h.url, state: this.wsState(h.url, h.state), lastErrorTs: h.lastErrorTs,
+      reconnectCount: h.reconnectCount, reason: h.reason
     }))
   }
 
@@ -208,7 +329,7 @@ export class RelayClient {
     const ws = this.sockets.get(url)
     if (!ws) return 'offline'
     if (ws.readyState === WebSocket.OPEN) return 'connected'
-    if (ws.readyState === WebSocket.CONNECTING) return 'connecting'
+    if (ws.readyState === WebSocket.CONNECTING) return fallback === 'offline' ? 'connecting' : fallback
     return fallback
   }
 
@@ -373,11 +494,14 @@ export class RelayClient {
     this.disposed = true
     for (const timer of this.reconnectTimers.values()) clearTimeout(timer)
     this.reconnectTimers.clear()
+    for (const timer of this.connectTimers.values()) clearTimeout(timer)
+    this.connectTimers.clear()
     // 未决回执一律裁决为 unconfirmed：退出时不能留悬挂的 Promise
     for (const [id, pending] of this.pendingAcks) {
       this.settleAck(id, pending, { id, status: 'unconfirmed', message: 'disconnected' })
     }
     this.pendingAcks.clear()
+    for (const h of this.health.values()) { h.state = 'offline'; h.reason = '已断开' }
     for (const ws of this.sockets.values()) ws.close()
     this.sockets.clear()
   }

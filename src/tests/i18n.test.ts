@@ -36,7 +36,9 @@ vi.stubGlobal('localStorage', {
 
 describe('i18n · 默认语言与语言包', () => {
   it('默认 zh-CN，en 为首个目标语言', () => {
-    expect(SUPPORTED_LOCALES).toEqual(['zh-CN', 'zh-TW', 'en'])
+    expect(SUPPORTED_LOCALES).toEqual([
+      'zh-CN', 'zh-TW', 'en', 'ja', 'ko', 'fr', 'es', 'de', 'ru', 'pt',
+    ])
     expect(zhCN['welcome.tagline']).toBe('一种更安静的聊天方式')
     expect(en['welcome.tagline']).toBe('A quieter way to chat')
   })

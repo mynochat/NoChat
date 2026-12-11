@@ -389,8 +389,11 @@ svg { display: block; flex: none; }
 }
 .nc-emoji-panel button:hover { background: var(--primary-soft); }
 
-/* ---------- 页面骨架 ---------- */
-.nc-page { display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--surface); }
+/* ---------- 页面骨架 ----------
+   2026-12-11 老板反馈问题11：按住头部/导航栏仍能拖动整个项目，不像 App。
+   加固：页面本体 overflow:hidden 锁死整体滚动，滚动只发生在 .nc-page__body；
+   头部/顶栏 sticky 钉在顶部且层级高于内容，杜绝被手指带着一起滑。 */
+.nc-page { display: flex; flex-direction: column; height: 100%; min-height: 0; overflow: hidden; background: var(--surface); }
 /* 画布口径：列表页底 --list-bg，聊天页底 --chat-bg，表单页底 --form-bg */
 .nc-page--list { background: var(--list-bg); }
 .nc-page--chat { background: var(--chat-bg); }
@@ -405,7 +408,7 @@ svg { display: block; flex: none; }
   min-height: 50px; padding: var(--safe-top) 14px 0;
   background: var(--topbar-bg);
   border-bottom: 1px solid var(--row-line);
-  position: relative; z-index: 5;
+  position: sticky; top: 0; z-index: 10;
 }
 .nc-header__title { flex: 1; min-width: 0; font-size: var(--font-md); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nc-header__sub { font-size: 11px; color: var(--text-tertiary); font-weight: 400; margin-left: 6px; }
@@ -416,7 +419,7 @@ svg { display: block; flex: none; }
 .nc-header--top .nc-icon-btn svg { width: 23px; height: 23px; }
 .nc-header--center .nc-header__title { text-align: center; }
 .nc-header__spacer { width: 26px; flex: none; }
-.nc-topbar { display: flex; align-items: center; gap: 10px; min-height: 50px; padding: var(--safe-top) 14px 0; background: var(--topbar-bg); border-bottom: 1px solid var(--row-line); }
+.nc-topbar { display: flex; align-items: center; gap: 10px; min-height: 50px; padding: var(--safe-top) 14px 0; background: var(--topbar-bg); border-bottom: 1px solid var(--row-line); position: sticky; top: 0; z-index: 10; }
 .nc-topbar__title { flex: 1; min-width: 0; font-size: var(--font-md); font-weight: 600; text-align: center; }
 
 /* 搜索栏：画布 .search 高 44 / margin 2 8 8 / radius 9 / 底 --search-bg / 文字 15 / 图标 16 */

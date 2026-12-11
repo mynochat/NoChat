@@ -68,7 +68,7 @@ async function send() {
 <template>
   <section class="nc-page nc-page--form">
     <header class="nc-header nc-header--center">
-      <button class="nc-icon-btn" aria-label="返回" @click="emit('back')">
+      <button class="nc-icon-btn" :aria-label="t('aria.back')" @click="emit('back')">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m15 5-7 7 7 7"/></svg>
       </button>
       <span class="nc-header__title">{{ state === 'ok' ? t('friend.result.ok') : t('friend.result.fail') }}</span>
@@ -94,7 +94,7 @@ async function send() {
 
         <div class="nc-result__title">{{ state === 'ok' ? t('friend.result.ok') : t('friend.result.failLong') }}</div>
         <div v-if="state === 'ok'" class="nc-result__sub">
-          {{ name }}<template v-if="nc"> · NC号 {{ nc }}</template>
+          {{ name }}<template v-if="nc"> · {{ t('search.ncLabel', { nc }) }}</template>
         </div>
         <div v-else class="nc-result__sub">
           {{ t('friend.result.retryHint') }}<br />
@@ -113,7 +113,7 @@ async function send() {
         :disabled="busy || sent"
         @click="send"
       >
-        {{ sent ? t('friend.result.sentCta') : busy ? t('friend.wait.busy') : '发送好友申请' }}
+        {{ sent ? t('friend.result.sentCta') : busy ? t('friend.wait.busy') : t('friend.sendFriendRequest') }}
       </button>
       <button v-else class="nc-btn nc-btn--primary nc-btn--block nc-btn--lg" @click="emit('retry')">{{ t('friend.result.rescan') }}</button>
     </div>

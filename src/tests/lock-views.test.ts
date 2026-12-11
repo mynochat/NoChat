@@ -120,24 +120,26 @@ describe('锁屏页 · 说人话，不吓人，不撒谎', () => {
   })
 })
 
-describe('身份码门禁页 · 先验证再显示', () => {
-  beforeEach(() => { vi.clearAllMocks() })
+describe('身份码查看页 · 本机可直接看，不再死循环门禁', () => {
+  beforeEach(() => { vi.clearAllMocks(); sessionStorage.clear() })
 
-  it('不验证就不给看，页面只有验证入口', async () => {
+  it('本机直接可查看，不再要求先输入身份码（老板反馈问题6/9）', async () => {
     const w = await mountRoute(MyPhraseView, '/me/phrase', 'me-phrase')
     expect(w.text()).toContain('身份码')
-    expect(w.find('textarea').exists()).toBe(true)
-    // 门禁页本身不许出现词块
-    expect(w.find('.nc-phrase').exists()).toBe(false)
+    // 旧版死循环门禁（看身份码却要先输身份码）已废除：不再有验证输入框
+    expect(w.find('textarea').exists()).toBe(false)
+    expect(w.text()).not.toContain('请输入 12 个词')
+    // 进页面即给本次会话通行证，直达显示页
+    await flushPromises()
+    expect(sessionStorage.getItem('nochat_phrase_ok')).toBe('1')
   })
 
-  it('词数不对不调接口', async () => {
+  it('点「查看」再次触发通行证，无需任何解锁接口', async () => {
     const w = await mountRoute(MyPhraseView, '/me/phrase', 'me-phrase')
-    await w.find('textarea').setValue('两个 词')
-    await w.find('.nc-btn--secondary').trigger('click')
+    await w.find('.nc-btn--primary').trigger('click')
     await flushPromises()
     expect(unlockByPhrase).not.toHaveBeenCalled()
-    expect(w.text()).toContain('请输入 12 个词')
+    expect(sessionStorage.getItem('nochat_phrase_ok')).toBe('1')
   })
 })
 

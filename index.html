@@ -4,8 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <meta name="theme-color" content="#ededed" />
-    <link rel="icon" type="image/png" href="./nc-round-v5.png" />
+    <link rel="icon" type="image/png" href="./nc-round-ui.png" />
     <link rel="apple-touch-icon" href="./nc-maskable-v5.png" />
+    <!-- 首屏 logo 预加载：27KB 缩略图优先取回，欢迎页/加到桌面后 logo 秒显（老板反馈问题1/2） -->
+    <link rel="preload" as="image" href="./nc-round-ui.png" />
     <title>NoChat</title>
     <!-- T3-7 首屏防闪白：在样式表解析前就把主题定下来。
          原来 applyTheme() 要等 App.vue onMounted 才跑，暗色用户会先看到一帧白屏。

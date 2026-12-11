@@ -12,7 +12,7 @@
 //     用户肉眼比对一致并勾选后，才允许接入。
 //   - 没有 SAS 的旧版载荷一律拒绝（拒绝静默恢复）；exp 过期或超出上限一律拒收。
 //   - 同一 sessionId 只成功一次，成功即 cancel 并关订阅。
-import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAppStore } from '../stores/app'
 import { restoreFromPhrase } from '../core/identity'
@@ -21,6 +21,7 @@ import { fromHex } from '../core/crypto'
 import { bytesToPhrase } from '../core/mnemonic'
 import { makeQr } from '../core/qr'
 import { prepareHandoff, waitForHandoffOffer } from '../core/handoff'
+import { useQrScanner } from '../core/qrScan'
 import type { HandoffApproval, HandoffOffer } from '../core/handoff'
 import { useI18n } from '../i18n/composables/useI18n'
 
@@ -35,7 +36,7 @@ const footParts = computed(() => t('device.new.foot').split(/<br \/>/))
 // 3 分钟：国内网络给足时间（core 侧 TTL 已同步提到 180s）
 const TTL_MS = 180000
 
-type Role = 'init' | 'new' | 'approve' | 'verify' | 'done' | 'error'
+type Role = 'init' | 'scan' | 'new' | 'approve' | 'verify' | 'done' | 'error'
 const role = ref<Role>('init')
 const msg = ref('')
 const detail = ref('')
@@ -54,6 +55,23 @@ const pendingOffer = ref<HandoffOffer | null>(null)
 const approval = ref<HandoffApproval | null>(null)
 // 「正在给哪台设备授权」的发起时间（S-6.5-3 不能一键无感批准）
 const openedAt = ref('')
+
+// 默认方向：已登录的一端打开相机扫对方设备显示的二维码，扫到后走老设备批准流程。
+// 「我是新设备→显示我的二维码」保留为第二方向，不默认进入。
+const videoEl = ref<HTMLVideoElement | null>(null)
+const scanMsg = ref('')
+const manualOpen = ref(false)
+const manualClaim = ref('')
+const { state: scanState, start: startScan, stop: stopScan } = useQrScanner({
+  video: videoEl,
+  onCode: onScanCode
+})
+const scanHint = computed(() => {
+  if (scanState.value === 'denied') return t('pair.cam.denied')
+  if (scanState.value === 'unsupported') return t('pair.cam.noCamera')
+  if (scanState.value === 'failed') return t('pair.cam.failed')
+  return scanMsg.value
+})
 
 let cancelWait: (() => void) | null = null
 let tick: ReturnType<typeof setInterval> | null = null
@@ -105,6 +123,59 @@ function resetVerify() {
   fingerprint.value = ''
   agreeMatch.value = false
   pendingOffer.value = null
+}
+
+/** 从扫到的文本里取出 s / x（兼容 #/add-device?s=..&x=.. 与 ?s=..&x=..） */
+function parseClaim(raw: string): { s: string; x: string } | null {
+  const text = String(raw || '').trim()
+  if (!text) return null
+  const qs = text.includes('?') ? text.slice(text.indexOf('?') + 1).split('#')[0] : text
+  const params = new URLSearchParams(qs)
+  const s = (params.get('s') || '').trim()
+  const x = (params.get('x') || '').trim()
+  if (!/^[0-9a-f]{32}$/i.test(s) || !/^[A-Za-z0-9_-]{20,}$/.test(x)) return null
+  return { s, x }
+}
+
+/** 扫到对方二维码：不是设备码就提示重扫；是设备码就走老设备批准流程 */
+function onScanCode(raw: string) {
+  const parsed = parseClaim(raw)
+  if (!parsed) {
+    scanMsg.value = t('pair.cam.wrongCode')
+    void startScan()
+    return
+  }
+  scanMsg.value = ''
+  void beginApprove(parsed.s, parsed.x)
+}
+
+function submitManual() {
+  const parsed = parseClaim(manualClaim.value)
+  if (!parsed) { scanMsg.value = t('pair.manual.notFound'); return }
+  stopScan()
+  scanMsg.value = ''
+  void beginApprove(parsed.s, parsed.x)
+}
+
+/** 第二方向：我是新设备 → 关掉相机，改成显示我的二维码 */
+async function showMyQr() {
+  stopScan()
+  cancelWait?.(); cancelWait = null
+  stopTick()
+  expired.value = false
+  role.value = 'new'
+  await beginClaim()
+}
+
+/** 从「我的二维码」回落到默认扫码方向 */
+async function backToScan() {
+  cancelWait?.(); cancelWait = null
+  stopTick()
+  expired.value = false
+  role.value = 'scan'
+  // 取景框是 v-if 渲染的，必须等 DOM 挂上 <video> 再开相机，否则拿不到 video 元素。
+  await nextTick()
+  void startScan()
 }
 
 // 二维码失效后点「换一张」：重新出码
@@ -218,7 +289,7 @@ function rejectMatch() {
 }
 
 // ── 老设备：先算核验码/指纹摆出来，用户确认后才批准 ───────────────────
-async function beginApprove() {
+async function beginApprove(s = sessionId.value, x = newX.value) {
   role.value = 'approve'
   busy.value = true
   msg.value = ''
@@ -226,7 +297,7 @@ async function beginApprove() {
   resetVerify()
   approval.value = null
   try {
-    const prep = await prepareHandoff(sessionId.value, newX.value)
+    const prep = await prepareHandoff(s, x)
     if (!prep) {
       role.value = 'error'
       msg.value = t('device.sas.computeFail')
@@ -293,8 +364,17 @@ onMounted(async () => {
     await beginApprove()
     return
   }
-  role.value = 'new'
-  await beginClaim()
+  // 默认方向：本机已有身份（老设备）→ 打开相机扫对方二维码；
+  // 本机还没有身份（新设备 / 无身份的 PC 入口）→ 显示自己的二维码。
+  const id = await getIdentity()
+  if (id) {
+    role.value = 'scan'
+    await nextTick()
+    void startScan()
+  } else {
+    role.value = 'new'
+    await beginClaim()
+  }
 })
 
 // 同组件复用：SPA 内 query 变化不重跑 onMounted，这里显式响应（真实扫码是全新加载，走不到这，但保险）
@@ -314,12 +394,19 @@ watch(isApprove, async (yes) => {
     }
     await beginApprove()
   } else {
-    role.value = 'new'
-    await beginClaim()
+    const id = await getIdentity()
+    if (id) {
+      role.value = 'scan'
+      await nextTick()
+      void startScan()
+    } else {
+      role.value = 'new'
+      await beginClaim()
+    }
   }
 })
 
-onUnmounted(() => { cancelWait?.(); stopTick() })
+onUnmounted(() => { cancelWait?.(); stopTick(); stopScan() })
 </script>
 
 <template>
@@ -332,8 +419,39 @@ onUnmounted(() => { cancelWait?.(); stopTick() })
     </header>
 
     <div class="nc-page__body nc-page__scroll nc-u-p-4">
+      <!-- ========== 默认：老设备打开相机扫对方二维码 ========== -->
+      <template v-if="role === 'scan'">
+        <div class="nc-card">
+          <div class="nc-dev-scan-frame">
+            <video v-show="scanState === 'scanning'" ref="videoEl" class="nc-dev-scan-video" playsinline muted></video>
+            <svg v-if="scanState !== 'scanning'" class="nc-dev-scan-ghost" viewBox="0 0 100 100" aria-hidden="true">
+              <rect x="8" y="8" width="30" height="30" rx="3" fill="currentColor" />
+              <rect x="62" y="8" width="30" height="30" rx="3" fill="currentColor" />
+              <rect x="8" y="62" width="30" height="30" rx="3" fill="currentColor" />
+              <rect x="46" y="46" width="8" height="8" fill="currentColor" />
+              <rect x="62" y="62" width="8" height="8" fill="currentColor" />
+              <rect x="78" y="78" width="14" height="14" fill="currentColor" />
+            </svg>
+            <div v-if="scanState !== 'denied' && scanState !== 'unsupported' && scanState !== 'failed'" class="nc-dev-scan-line"></div>
+          </div>
+
+          <p class="nc-scan__tip">{{ scanState === 'starting' ? t('pair.cam.starting') : t('pair.cam.align') }}</p>
+          <p v-if="scanHint" class="nc-hint nc-warn">{{ scanHint }}</p>
+
+          <button class="nc-btn nc-btn--secondary nc-btn--block nc-u-mt-2" @click="startScan">{{ t('pair.cam.retry') }}</button>
+          <button class="nc-btn nc-btn--ghost nc-btn--block nc-u-mt-2" @click="manualOpen = !manualOpen">
+            {{ manualOpen ? t('pair.manual.hide') : t('pair.manual.show') }}
+          </button>
+          <div v-if="manualOpen">
+            <textarea v-model="manualClaim" class="nc-textarea" rows="3" :placeholder="t('pair.manual.placeholder')"></textarea>
+            <button class="nc-btn nc-btn--secondary nc-btn--block" @click="submitManual">{{ t('pair.manual.submit') }}</button>
+          </div>
+          <button class="nc-btn nc-btn--ghost nc-btn--block nc-u-mt-2" @click="showMyQr">{{ t('device.new.lead') }}</button>
+        </div>
+      </template>
+
       <!-- ========== 发起页：新设备出码 ========== -->
-      <template v-if="role === 'new' || role === 'init'">
+      <template v-else-if="role === 'new' || role === 'init'">
         <div class="nc-card nc-u-center">
           <h2 class="nc-dev-lead">{{ t('device.new.lead') }}</h2>
           <p class="nc-hint nc-u-hint-flush nc-u-mb-4">{{ t('device.new.noScanHint') }}</p>
@@ -355,6 +473,7 @@ onUnmounted(() => { cancelWait?.(); stopTick() })
           <button v-else class="nc-btn nc-btn--secondary nc-btn--block nc-u-mt-4" @click="goRecovery">
             {{ t('identity.import.manual') }}
           </button>
+          <button class="nc-btn nc-btn--ghost nc-btn--block nc-u-mt-2" @click="backToScan">{{ t('friend.scan.title') }}</button>
           <button class="nc-btn nc-btn--ghost nc-btn--block nc-u-mt-2" @click="back">{{ t('common.back') }}</button>
         </div>
 
@@ -490,6 +609,25 @@ onUnmounted(() => { cancelWait?.(); stopTick() })
 </template>
 
 <style scoped>
+/* 默认扫码方向：取景框 280×280，与 FriendScanView 同口径 */
+.nc-dev-scan-frame {
+  position: relative; width: 280px; height: 280px; margin: 6px auto 12px;
+  border: 2px solid var(--primary); border-radius: 14px; overflow: hidden;
+  display: flex; align-items: center; justify-content: center; background: var(--bg);
+}
+.nc-dev-scan-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.nc-dev-scan-ghost { width: 140px; height: 140px; color: var(--text-tertiary); opacity: .32; }
+.nc-dev-scan-line {
+  position: absolute; left: 20px; right: 20px; top: 50%; height: 2px;
+  background: var(--primary); box-shadow: 0 0 8px var(--primary);
+  animation: nc-dev-scan-sweep 2.4s ease-in-out infinite;
+}
+@keyframes nc-dev-scan-sweep { 0%, 100% { transform: translateY(-96px); } 50% { transform: translateY(96px); } }
+@media (prefers-reduced-motion: reduce) { .nc-dev-scan-line { animation: none; } }
+.nc-scan__tip {
+  margin: 0 16px 20px; font-size: 13px; text-align: center; color: var(--text-secondary);
+}
+
 /* 6 位核验码：等宽数字、大号、品牌色底（口径同 PairView 的 pr__sas） */
 .nc-sas {
   display: flex; align-items: center; justify-content: center; gap: 10px;

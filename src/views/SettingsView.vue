@@ -104,14 +104,14 @@ const targetLangLabel = computed(() => targetLang.value)
 
 // 字体大小：档位存 pinia + localStorage，比例写到 documentElement 的 --font-scale
 const fontScales: { value: FontScalePref; label: string }[] = [
-  { value: 'small', label: '小' },
-  { value: 'normal', label: '标准' },
-  { value: 'large', label: '大' }
+  { value: 'small', label: t('settings.fontSize.small') },
+  { value: 'normal', label: t('settings.fontSize.normal') },
+  { value: 'large', label: t('settings.fontSize.large') }
 ]
-const fontScaleLabel = computed(() => fontScales.find(o => o.value === store.fontScale)?.label || '标准')
+const fontScaleLabel = computed(() => fontScales.find(o => o.value === store.fontScale)?.label || t('settings.fontSize.normal'))
 function chooseFontScale(v: FontScalePref) {
   store.setFontScale(v)
-  flash('字体大小已调整')
+  flash(t('settings.fontSize.changed'))
 }
 
 // 开关显示的是「实际是不是深色」，所以跟随系统时也要跟着系统变
@@ -140,7 +140,7 @@ onUnmounted(() => {
 <template>
   <section class="nc-page nc-page--form">
     <header class="nc-header nc-header--center">
-      <button class="nc-icon-btn" aria-label="返回" @click="router.back()">
+      <button class="nc-icon-btn" :aria-label="t('aria.back')" @click="router.back()">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
       </button>
       <span class="nc-header__title">{{ t('settings.title') }}</span>
@@ -169,7 +169,7 @@ onUnmounted(() => {
           <svg class="nc-cell__chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg>
         </div>
         <div class="nc-cell">
-          <span class="nc-cell__label">字体大小</span>
+          <span class="nc-cell__label">{{ t('settings.fontSize') }}</span>
           <span class="nc-cell__value">{{ fontScaleLabel }}</span>
         </div>
         <div class="nc-theme-picker">

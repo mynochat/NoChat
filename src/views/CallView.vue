@@ -83,7 +83,7 @@ onUnmounted(() => { if (timer) clearInterval(timer) })
   <section class="call" :class="{ 'call--video': isVideo }">
     <!-- 语音：画布 .navbar.dark（白底、居中标题、左返回） -->
     <header v-if="!isVideo" class="call__nav">
-      <button class="call__back" aria-label="返回" @click="backToChat">
+      <button class="call__back" :aria-label="t('aria.back')" @click="backToChat">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg>
       </button>
       <span class="call__ttl">{{ t('call.voice') }}</span>
@@ -148,11 +148,11 @@ onUnmounted(() => { if (timer) clearInterval(timer) })
 
     <!-- 画布 .call-acts：104 高、上边框、56 圆钮、gap 26 -->
     <div class="call__acts">
-      <button class="call__btn" :class="{ 'call__btn--on': muted }" :aria-label="muted ? '取消静音' : '静音'" @click="toggleMute">
+      <button class="call__btn" :class="{ 'call__btn--on': muted }" :aria-label="muted ? t('call.unmute') : t('call.mute')" @click="toggleMute">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="9" rx="3"/><path d="M5 10v4a7 7 0 0 0 14 0v-4"/><path d="M12 17v3"/><path v-if="muted" d="M4 4l16 16"/></svg>
       </button>
 
-      <button class="call__btn call__btn--hang" aria-label="挂断" @click="hangup">
+      <button class="call__btn call__btn--hang" :aria-label="t('call.hangup')" @click="hangup">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 10c6-5 12-5 18 0v4l-5-1-1-3c-2-1-4-1-6 0l-1 3-5 1z"/></svg>
       </button>
 
@@ -160,7 +160,7 @@ onUnmounted(() => { if (timer) clearInterval(timer) })
         v-if="!isVideo"
         class="call__btn"
         :class="{ 'call__btn--on': speaker }"
-        :aria-label="speaker ? '切回听筒' : '免提'"
+        :aria-label="speaker ? t('call.speakerOff') : t('call.speaker')"
         @click="toggleSpeaker"
       >
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 9h3l4-4v14l-4-4H4z"/><path d="M16 9a4 4 0 0 1 0 6"/></svg>
@@ -170,14 +170,14 @@ onUnmounted(() => { if (timer) clearInterval(timer) })
         v-else
         class="call__btn"
         :class="{ 'call__btn--on': flipped }"
-        :aria-label="flipped ? '切回前置' : '翻转镜头'"
+        :aria-label="flipped ? t('call.front') : t('call.flip')"
         @click="toggleFlip"
       >
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 8h3l1.6-2h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><path d="M9.5 12.5a3 3 0 0 1 5 0"/><path d="M14.5 15.5a3 3 0 0 1-5 0"/></svg>
       </button>
 
       <!-- 画布两屏之间可互切（S67 的第四钮「切视频」，视频侧镜像为「切语音」） -->
-      <button class="call__btn" :aria-label="isVideo ? '切语音' : '切视频'" @click="switchMode">
+      <button class="call__btn" :aria-label="isVideo ? t('call.toVoice') : t('call.toVideo')" @click="switchMode">
         <svg v-if="!isVideo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 8h3l1.6-2h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.2"/></svg>
         <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 9h3l4-4v14l-4-4H4z"/><path d="M16 9a4 4 0 0 1 0 6"/><path d="M19 15a5 5 0 0 0 0-6"/></svg>
       </button>

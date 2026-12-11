@@ -83,7 +83,7 @@ describe('翻译 UI 接线 · ChatView 静态契约', () => {
     expect(chatView).toContain('@contextmenu')
     expect(chatView).toContain('@touchstart')
     expect(chatView).toContain('nc-trans-menu__hi')
-    expect(chatView).toContain('>翻译<')
+    expect(chatView).toContain("t('chat.trans.short')")
   })
 
   it('气泡内译文块 + 原文/译文切换（只增不改）', () => {

@@ -31,10 +31,16 @@ const presets = computed<RelayPreset[]>(() => store.relayPresets())
 const gaps = computed<string[]>(() => store.relayGaps())
 const domesticReady = computed(() => store.domesticRelayReady())
 
-/** 每个节点一行：预置信息（境内/境外、备案、是否启用）+ 实时健康度 */
+/** 每个节点一行：预置信息（境内/境外、实测）+ 实时健康度/失败原因 */
 const rows = computed(() => presets.value.map(p => {
   const h = health.value.find(x => x.url === p.url)
-  return { preset: p, state: h?.state ?? 'offline', reconnectCount: h?.reconnectCount ?? 0 }
+  return {
+    preset: p,
+    state: h?.state ?? 'offline',
+    reason: h?.reason ?? '',
+    verified: p.verified,
+    reconnectCount: h?.reconnectCount ?? 0
+  }
 }))
 
 const statusText = computed(() => {
@@ -77,17 +83,21 @@ function refresh() {
 }
 
 function retry() {
+  // 立刻清退避重建连接；只 configure 不建连，按钮点了等于没点
+  relay.reconnect()
   store.configureRelay()
   refresh()
+  setTimeout(refresh, 300)
   flash(t('network.retry.toast'))
 }
 
-/** 换一个：从默认池里挑下一条没试过的（不重复、不返回自己）。 */
+/** 换一个：真正切到下一条候选节点，不能再只弹提示不动作。 */
 function switchAway(url: string) {
   const next = store.failoverRelay(url, [])
   if (!next) { flash(t('network.switch.empty')); return }
-  store.configureRelay()
+  relay.switchRelay(url, next.url)
   refresh()
+  setTimeout(refresh, 300)
   flash(t('network.switch.done', { host: hostOf(next.url) }))
 }
 
@@ -135,7 +145,7 @@ onUnmounted(() => { if (timer) clearInterval(timer) })
               <template v-if="r.preset.region === 'cn'">
                 · {{ r.preset.icp ? t('network.node.filing', { icp: r.preset.icp }) : t('network.node.selfBuilt') }}
               </template>
-              · {{ stateText(r.state) }}
+              · {{ stateText(r.state) }}<template v-if="r.verified"> · 已实测可达</template><template v-if="r.state === 'offline' && r.reason"> · {{ r.reason }}</template>
             </span>
           </span>
           <button v-if="r.state !== 'connected'" class="nc-cell__act" @click="switchAway(r.preset.url)">{{ t('network.node.switch') }}</button>

@@ -9,6 +9,7 @@ import { installUrl, isInstallScan } from './core/config'
 import { shareSeed, canShareSeed } from './core/share-seed'
 import { startVersionBeaconLoop } from './core/version-beacon'
 import { applyTheme, watchSystemTheme } from './core/theme'
+import { applyFontScale } from './core/font-size'
 import { makeQr } from './core/qr'
 import { deviceType } from './core/device'
 import { useI18n } from './i18n/composables/useI18n'
@@ -23,7 +24,10 @@ const route = useRoute()
 const { t } = useI18n()
 // 手机 = 身份唯一源头；tablet/desktop = 消费者（手机扫码添加设备）
 const isPhone = deviceType() === 'phone'
-const logoSrc = (window as any).__NC_LOGO__ || (import.meta.env.BASE_URL + 'nc-round-v5.png')
+// 首屏 logo 用 128px UI 专用缩略图（27KB），不再加载 512px 安装原图（175KB）——
+// 老板反馈问题1/2：扫码打开/加到桌面后 logo 要加载很久才出来。
+// manifest 安装图标仍用 nc-round-v5.png 原图，不影响 UI 首屏。
+const logoSrc = (window as any).__NC_LOGO__ || (import.meta.env.BASE_URL + 'nc-round-ui.png')
 const myAvatar = ref('')
 
 const booting = ref(true)
@@ -225,6 +229,7 @@ watch(() => store.locked, (v) => {
 onMounted(async () => {
   document.addEventListener('keydown', onRoleButtonKey)
   applyTheme()
+  applyFontScale()
   stopThemeWatch = watchSystemTheme()
   startInstallWatch()
   syncInstall()

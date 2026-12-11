@@ -14,6 +14,7 @@ import {
   locale as globalLocale,
   setLocale as globalSetLocale,
   translate,
+  SUPPORTED_LOCALES,
   type I18nContext,
 } from '../index'
 import type { Locale, MessageKey, MessageParams } from '../types'
@@ -51,7 +52,7 @@ export interface UseI18nReturn {
   }
 }
 
-const SUPPORTED: readonly Locale[] = ['zh-CN', 'en']
+const SUPPORTED: readonly Locale[] = SUPPORTED_LOCALES
 
 export function useI18n(): UseI18nReturn {
   const ctx = inject<I18nContext | null>(i18nKey, null)

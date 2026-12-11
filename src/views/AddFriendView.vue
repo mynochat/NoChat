@@ -67,7 +67,7 @@ function checkCardShape(json: string) {
 }
 
 async function send() {
-  if (!peerInput.value.trim()) { flash('请先粘贴对方的邀请链接或名片码'); return }
+  if (!peerInput.value.trim()) { flash(t('friend.add.pasteRequired')); return }
   result.value = ''
   ncResult.value = ''
   let code: string
@@ -82,7 +82,7 @@ async function send() {
   try {
     const peer = await store.sendFriendRequest(code, greeting.value.trim())
     result.value = peer.displayName
-      ? `请求已发出，等 ${peer.displayName} 通过`
+      ? t('invite.done', { name: peer.displayName })
       : t('friend.request.waiting')
     flash(t('friend.request.waiting'))
   } catch {
@@ -112,7 +112,7 @@ onMounted(loadCard)
 <template>
   <section class="nc-page nc-page--form nc-page--add-friend">
     <header class="nc-header">
-      <button class="nc-icon-btn" aria-label="返回" @click="router.back()">
+      <button class="nc-icon-btn" :aria-label="t('aria.back')" @click="router.back()">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m15 5-7 7 7 7"/></svg>
       </button>
       <span class="nc-header__title">{{ t('friend.add.title') }}</span>
@@ -121,14 +121,14 @@ onMounted(loadCard)
     <div class="nc-page__body nc-page__scroll nc-u-p-4">
       <h2 class="nc-add__section-title">{{ t('friend.invite.title') }}</h2>
       <div class="nc-card nc-u-center">
-        <p class="nc-hint nc-u-hint-flush nc-u-mb-3">把这个码给别人，谁扫都能请求加你；你可以通过，也可以不通过。<strong>请让对方用浏览器扫码</strong>——用微信等{{ t('search.chatFallback') }}工具或系统相机扫可能打不开、会被拦。</p>
+        <p class="nc-hint nc-u-hint-flush nc-u-mb-3" v-html="t('friend.invite.hintShort')"></p>
         <input v-model="myName" class="nc-input" :placeholder="t('friend.invite.nickPlaceholder')"
           @input="onNameInput" @change="loadCard" @keyup.enter="loadCard" />
         <div class="nc-qr nc-u-mt-4">
           <img v-if="qrDataUrl" :src="qrDataUrl" :alt="t('friend.invite.qrAlt')" />
         </div>
         <button class="nc-btn nc-btn--secondary nc-btn--block nc-u-mt-4"
-          :disabled="!inviteLink" @click="copy(inviteLink, '邀请链接已复制')">{{ t('friend.invite.copyLink') }}</button>
+          :disabled="!inviteLink" @click="copy(inviteLink, t('friend.invite.linkCopied'))">{{ t('friend.invite.copyLink') }}</button>
       </div>
 
       <h2 class="nc-add__section-title nc-u-mt-5">{{ t('friend.add.others') }}</h2>
@@ -162,7 +162,7 @@ onMounted(loadCard)
           <input v-model="ncGreeting" class="nc-input" :placeholder="t('invite.greeting.placeholder')" maxlength="60" />
         </div>
         <button class="nc-btn nc-btn--primary nc-btn--block" :disabled="ncBusy" @click="sendByNC">
-          {{ ncBusy ? '正在查找…' : t('friend.sendFriendRequest') }}
+          {{ ncBusy ? t('friend.nc.searching') : t('friend.sendFriendRequest') }}
         </button>
         <p v-if="ncResult" class="nc-hint nc-u-success">{{ ncResult }}</p>
         <p class="nc-hint nc-add__safe">{{ t('friend.nc.tip') }}</p>

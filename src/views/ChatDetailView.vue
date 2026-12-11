@@ -129,7 +129,7 @@ onMounted(async () => {
 <template>
   <section class="nc-page nc-page--form">
     <header class="nc-header nc-header--center">
-      <button class="nc-icon-btn" aria-label="返回" @click="back">
+      <button class="nc-icon-btn" :aria-label="t('aria.back')" @click="back">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m15 5-7 7 7 7"/></svg>
       </button>
       <span class="nc-header__title">{{ t('chat.detail.title') }}</span>
@@ -158,14 +158,14 @@ onMounted(async () => {
       <div class="nc-cellgrp">
         <div class="nc-cell nc-cell--switch">
           <span class="nc-cell__label">{{ t('group.mute') }}</span>
-          <label class="nc-switch" aria-label="消息免打扰">
+          <label class="nc-switch" :aria-label="t('chatDetail.mute')">
             <input type="checkbox" :checked="prefs.mute" @change="toggleMute" />
             <span class="nc-switch__track" />
           </label>
         </div>
         <div class="nc-cell nc-cell--switch">
           <span class="nc-cell__label">{{ t('group.pinned') }}</span>
-          <label class="nc-switch" aria-label="置顶聊天">
+          <label class="nc-switch" :aria-label="t('chatDetail.pin')">
             <input type="checkbox" :checked="prefs.pinned" @change="togglePinned" />
             <span class="nc-switch__track" />
           </label>
@@ -195,7 +195,7 @@ onMounted(async () => {
       <div class="d-confirm">
         <div class="d-confirm__body">
           <b>{{ t('chat.clear.title') }}</b>
-          {{ t('group.noticeEdit.clear') }}后所有{{ t('search.chatFallback') }}记录将被{{ t('common.delete') }}<br />且无法恢复
+          {{ t('chatDetail.clearConfirm') }}
         </div>
         <div class="d-confirm__btns">
           <button class="d-confirm__btn" @click="sheet = ''">{{ t('common.cancel') }}</button>
@@ -209,11 +209,11 @@ onMounted(async () => {
       <div class="d-confirm">
         <div class="d-confirm__info">
           <div class="d-confirm__row"><span>{{ t('chatDetail.peer') }}</span><span>{{ peerName }}</span></div>
-          <div class="d-confirm__row"><span>{{ t('chatDetail.localRecords') }}</span><span>{{ msgCount }} 条</span></div>
+          <div class="d-confirm__row"><span>{{ t('chatDetail.localRecords') }}</span><span>{{ t('chatDetail.recordCount', { n: msgCount }) }}</span></div>
         </div>
         <div class="d-confirm__body">
           <b>{{ t('chatDetail.deleteTitle') }}</b>
-          {{ t('device.thisDevice') }}{{ t('search.chatFallback') }}记录将被{{ t('common.delete') }}，<br />对方不会被通知
+          {{ t('chatDetail.deleteConfirm') }}
         </div>
         <div class="d-confirm__btns">
           <button class="d-confirm__btn" @click="sheet = ''">{{ t('common.cancel') }}</button>

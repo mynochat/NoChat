@@ -110,5 +110,7 @@ export function applyDocumentLocale(locale: Locale, htmlLang: string): void {
   root.setAttribute('lang', htmlLang)
   root.setAttribute('dir', 'ltr')
   root.setAttribute('data-locale', locale)
-  root.setAttribute('data-latin', locale === 'en' ? 'true' : 'false')
+  // 拉丁字母语种才需要字距微调；中日韩与俄语沿用原排版。
+  const latinLocales: readonly Locale[] = ['en', 'fr', 'es', 'de', 'pt']
+  root.setAttribute('data-latin', latinLocales.includes(locale) ? 'true' : 'false')
 }

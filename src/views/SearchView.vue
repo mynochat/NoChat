@@ -111,7 +111,7 @@ function timeOf(ts: number): string {
   const sameDay = d.toDateString() === now.toDateString()
   if (sameDay) return hm
   const y = new Date(now.getTime() - 86400000)
-  if (d.toDateString() === y.toDateString()) return `昨天 ${hm}`
+  if (d.toDateString() === y.toDateString()) return t('time.yesterday') + ' ' + hm
   return `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
@@ -141,7 +141,7 @@ onUnmounted(() => { if (timer) clearTimeout(timer) })
 <template>
   <section class="nc-page nc-page--form">
     <header class="nc-header nc-header--center">
-      <button class="nc-icon-btn" aria-label="返回" @click="router.back()">
+      <button class="nc-icon-btn" :aria-label="t('aria.back')" @click="router.back()">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m15 5-7 7 7 7"/></svg>
       </button>
       <span class="nc-header__title">{{ t('common.search') }}</span>
@@ -165,13 +165,13 @@ onUnmounted(() => { if (timer) clearTimeout(timer) })
         />
       </div>
 
-      <div v-if="!hasQuery" class="nc-empty">输入关键词，找联系人、{{ t('contacts.groups') }}或{{ t('search.chatFallback') }}记录。<br />只在{{ t('grant.thisDevice') }}上找，不上传。</div>
+      <div v-if="!hasQuery" class="nc-empty" v-html="t('search.lead') + '<br/>' + t('search.localOnly')"></div>
 
-      <div v-else-if="nothing" class="nc-empty">没有找到相关内容</div>
+      <div v-else-if="nothing" class="nc-empty">{{ t('search.noResult') }}</div>
 
       <template v-else>
         <template v-if="matchedContacts.length">
-          <div class="nc-section-h">联系人</div>
+          <div class="nc-section-h">{{ t('contacts.title') }}</div>
           <div class="nc-cellgrp">
             <div v-for="c in matchedContacts" :key="c.pubkey" class="nc-cell nc-u-cursor" @click="openContact(c)" role="button" tabindex="0">
               <span class="nc-avatar nc-avatar--cell">
@@ -181,7 +181,7 @@ onUnmounted(() => { if (timer) clearTimeout(timer) })
               <span class="nc-cell__label">
                 <template v-for="(s, i) in segments(nameOf(c))" :key="i"><b v-if="s.hit" class="nc-search__hit">{{ s.text }}</b><template v-else>{{ s.text }}</template></template>
               </span>
-              <span class="nc-cell__value">{{ ncOf(c.pubkey) ? 'NC号 ' + ncOf(c.pubkey) : '好友' }}</span>
+              <span class="nc-cell__value">{{ ncOf(c.pubkey) ? t('search.ncLabel', { nc: ncOf(c.pubkey) }) : t('contacts.myFriends') }}</span>
             </div>
           </div>
         </template>
@@ -191,7 +191,7 @@ onUnmounted(() => { if (timer) clearTimeout(timer) })
           <div class="nc-cellgrp">
             <div v-for="g in matchedGroups" :key="g.id" class="nc-cell nc-u-cursor" @click="openGroup(g.id)" role="button" tabindex="0">
               <span class="nc-cell__label">
-                <template v-for="(s, i) in segments(g.name || '群聊')" :key="i"><b v-if="s.hit" class="nc-search__hit">{{ s.text }}</b><template v-else>{{ s.text }}</template></template>
+                <template v-for="(s, i) in segments(g.name || t('contacts.groups'))" :key="i"><b v-if="s.hit" class="nc-search__hit">{{ s.text }}</b><template v-else>{{ s.text }}</template></template>
                 <span class="nc-search__count">({{ g.members.length }})</span>
               </span>
               <svg class="nc-cell__chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 6 6 6-6 6" /></svg>
@@ -200,7 +200,7 @@ onUnmounted(() => { if (timer) clearTimeout(timer) })
         </template>
 
         <template v-if="matchedMessages.length">
-          <div class="nc-section-h">{{ t('search.chatFallback') }}记录</div>
+          <div class="nc-section-h">{{ t('search.messagesSection') }}</div>
           <div class="nc-cellgrp">
             <div v-for="m in matchedMessages" :key="m.id" class="nc-cell nc-u-cursor" @click="openMessage(m)" role="button" tabindex="0">
               <span class="nc-cell__label nc-search__text">
@@ -212,7 +212,7 @@ onUnmounted(() => { if (timer) clearTimeout(timer) })
         </template>
       </template>
 
-      <div v-if="loading && hasQuery" class="nc-loading">正在{{ t('device.thisDevice') }}检索…</div>
+      <div v-if="loading && hasQuery" class="nc-loading">{{ t('search.loading') }}</div>
     </div>
   </section>
 </template>

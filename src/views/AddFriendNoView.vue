@@ -53,7 +53,7 @@ const peerName = computed(() => peer.value?.displayName || t('friendProfile.fall
 const title = computed(() => {
   if (step.value === 'input') return t('friend.add.title')
   if (step.value === 'found') return t('friend.add.stepTitle')
-  if (step.value === 'compose') return '发送好友申请'
+  if (step.value === 'compose') return t('friend.sendFriendRequest')
   return t('friend.add.pendingTitle')
 })
 
@@ -120,7 +120,7 @@ function back() {
 <template>
   <section class="nc-page nc-page--form">
     <header class="nc-header nc-header--center">
-      <button class="nc-icon-btn" aria-label="返回" @click="back">
+      <button class="nc-icon-btn" :aria-label="t('aria.back')" @click="back">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m15 5-7 7 7 7"/></svg>
       </button>
       <span class="nc-header__title">{{ title }}</span>
@@ -142,7 +142,7 @@ function back() {
         @keyup.enter="search"
       />
       <button class="nc-btn nc-btn--primary nc-btn--block nc-btn--lg" :disabled="!canSearch" @click="search">
-        {{ busy ? '正在查找…' : t('friend.nc.lookup') }}
+        {{ busy ? t('friend.nc.searching') : t('friend.nc.lookup') }}
       </button>
 
       <p v-if="error" class="nc-hint nc-warn nc-u-mt-3">{{ error }}</p>
@@ -184,14 +184,14 @@ function back() {
       <div class="nc-cellgrp">
         <div class="nc-cell">
           <span class="nc-cell__label">{{ t('friend.add.remark') }}</span>
-          <input v-model="remark" class="nc-cell__input" placeholder="给朋友起个备注" maxlength="20" />
+          <input v-model="remark" class="nc-cell__input" :placeholder="t('friend.nc.remarkPlaceholder')" maxlength="20" />
         </div>
         <div class="nc-cell">
           <span class="nc-cell__label">{{ t('friend.add.message') }}</span>
-          <input v-model="greeting" class="nc-cell__input" placeholder="你好，我是…" maxlength="50" @keyup.enter="send" />
+          <input v-model="greeting" class="nc-cell__input" :placeholder="t('friend.nc.greetingPlaceholder')" maxlength="50" @keyup.enter="send" />
         </div>
       </div>
-      <p class="nc-hint nc-u-mb-3">备注只存{{ t('grant.thisDevice') }}，不会发给对方。</p>
+      <p class="nc-hint nc-u-mb-3">{{ t('friend.nc.remarkHint', { device: t('grant.thisDevice') }) }}</p>
 
       <p v-if="error" class="nc-hint nc-warn nc-u-mb-3">{{ error }}</p>
       <button class="nc-btn nc-btn--primary nc-btn--block nc-btn--lg" :disabled="busy" @click="send">

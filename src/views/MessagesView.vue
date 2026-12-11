@@ -156,7 +156,7 @@ onUnmounted(() => { if (relayTimer) clearInterval(relayTimer) })
   <section class="nc-page nc-page--list">
     <header class="nc-header nc-header--top">
       <span class="nc-header__title">NoChat</span>
-      <button class="nc-icon-btn" aria-label="发起会话" @click="showMenu = true">
+      <button class="nc-icon-btn" :aria-label="t('aria.newChat')" @click="showMenu = true">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
       </button>
     </header>
@@ -172,7 +172,7 @@ onUnmounted(() => { if (relayTimer) clearInterval(relayTimer) })
     <div class="nc-page__body">
       <label class="nc-search nc-u-mb-3">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <input v-model="searchQuery" type="search" :placeholder="t('msg.search.placeholder')" aria-label="搜索" />
+        <input v-model="searchQuery" type="search" :placeholder="t('msg.search.placeholder')" :aria-label="t('common.search')" />
       </label>
 
       <ul v-if="!q" class="nc-list nc-u-mb-3">
@@ -199,7 +199,7 @@ onUnmounted(() => { if (relayTimer) clearInterval(relayTimer) })
                 <span v-if="store.requests.length" class="nc-badge nc-badge--alert">{{ store.requests.length }}</span>
               </span>
             </div>
-            <div class="nc-list-item__desc">{{ store.requests.length ? '有人想加你，去看看' : '暂时没有人请求加你' }}</div>
+            <div class="nc-list-item__desc">{{ store.requests.length ? t('msg.requests.lead') : t('msg.requests.none') }}</div>
           </div>
         </li>
       </ul>
@@ -209,7 +209,7 @@ onUnmounted(() => { if (relayTimer) clearInterval(relayTimer) })
           <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-12.3 7.6L3 21l1.9-5.7A8.5 8.5 0 1 1 21 11.5Z"/></svg>
         </div>
         <div class="nc-empty__title">{{ t('msg.noOne') }}</div>
-        <p class="nc-empty__desc">NoChat 里没有陌生人。<br/>先把身边的人加进来，就能开始聊了。</p>
+        <p class="nc-empty__desc" v-html="t('msg.empty.desc')"></p>
         <button class="nc-btn nc-btn--primary nc-btn--block nc-u-mt-4" @click="router.push('/add-friend')">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="8" r="3.2"/><path d="M4 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M19 8v6M16 11h6"/></svg>
           {{ t('msg.addFirst') }}
@@ -252,7 +252,7 @@ onUnmounted(() => { if (relayTimer) clearInterval(relayTimer) })
               <span class="nc-avatar">{{ t('msg.groupShort') }}</span>
               <div class="nc-list-item__body">
                 <div class="nc-list-item__l1">
-                  <span class="nc-list-item__name">{{ g.name || t('contacts.groups') }}（{{ g.members.length }} 人）</span>
+                  <span class="nc-list-item__name">{{ g.name || t('contacts.groups') }}（{{ t('msg.group.memberCount', { n: g.members.length }) }}）</span>
                   <span class="nc-list-item__ags">
                     <span v-if="unreadOf(g.id)" class="nc-badge">{{ unreadOf(g.id) }}</span>
                     <span class="nc-list-item__time">{{ timeOf(g.id) }}</span>
@@ -265,7 +265,7 @@ onUnmounted(() => { if (relayTimer) clearInterval(relayTimer) })
         </template>
 
         <template v-if="q && matchedMessages.length">
-          <div class="nc-section-title">{{ t('search.chatFallback') }}内容（{{ matchedMessages.length }}）</div>
+          <div class="nc-section-title">{{ t('search.messagesGroup', { n: matchedMessages.length }) }}</div>
           <ul class="nc-list">
             <li v-for="m in matchedMessages" :key="m.id" class="nc-list-item" @click="goMessage(m)" role="button" tabindex="0">
               <div class="nc-list-item__body">

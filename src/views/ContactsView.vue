@@ -60,7 +60,7 @@ onMounted(() => store.refresh())
     <!-- 详情：PC 右栏 / 手机整页 -->
     <template v-if="props.pane === 'detail'">
       <header class="nc-header">
-        <button class="nc-icon-btn" aria-label="返回" @click="router.push('/contacts')">
+        <button class="nc-icon-btn" :aria-label="t('aria.back')" @click="router.push('/contacts')">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m15 5-7 7 7 7"/></svg>
         </button>
         <span class="nc-header__title">{{ t('contacts.profile.title') }}</span>
@@ -101,7 +101,7 @@ onMounted(() => store.refresh())
     <template v-else>
       <header class="nc-header nc-header--top">
         <span class="nc-header__title">{{ t('home.tab.contacts') }}</span>
-        <button class="nc-icon-btn" aria-label="加好友" @click="router.push('/add-friend')">
+        <button class="nc-icon-btn" :aria-label="t('aria.addFriend')" @click="router.push('/add-friend')">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10" cy="8" r="3.2"/><path d="M4 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M19 8v6M16 11h6"/></svg>
         </button>
       </header>
@@ -134,7 +134,7 @@ onMounted(() => store.refresh())
             <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="8" r="3.2"/><path d="M4 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M19 8v6M16 11h6"/></svg>
           </div>
           <div class="nc-empty__title">{{ t('contacts.empty.title') }}</div>
-          <p class="nc-empty__desc">这里没有陌生人，也没有{{ t('common.search') }}。<br/>先加一个你认识的人吧。</p>
+          <p class="nc-empty__desc" v-html="t('contacts.empty.desc')"></p>
           <button class="nc-btn nc-btn--primary nc-btn--block nc-u-mt-4" @click="router.push('/add-friend')">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="8" r="3.2"/><path d="M4 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M19 8v6M16 11h6"/></svg>
             {{ t('contacts.addFirst') }}

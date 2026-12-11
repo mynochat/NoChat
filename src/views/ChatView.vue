@@ -181,7 +181,7 @@ async function onFiles(e: Event) {
       ok++
     } catch { /* 单个文件失败不影响其他文件 */ }
   }
-  flash(ok ? (isSelf.value ? `已放到这里，别的设备也能看到（${ok} 个）` : `已发送 ${ok} 个文件`) : t('chat.file.failed'))
+  flash(ok ? (isSelf.value ? t('chat.file.selfDone', { n: ok }) : t('chat.file.sent', { n: ok })) : t('chat.file.failed'))
   scrollBottom()
 }
 
@@ -209,7 +209,7 @@ async function pickDirectFiles(e: Event) {
     catch { /* 单个失败不影响其余 */ }
   }
   directSending.value = false
-  flash(ok ? `直连发送完成（${ok} 个）` : t('chat.direct.fail'))
+  flash(ok ? t('chat.direct.done', { n: ok }) : t('chat.direct.fail'))
 }
 
 function deviceName(d: { type: string; name: string }) { return d.name || (d.type === 'phone' ? t('grant.device.phone') : d.type === 'tablet' ? t('grant.device.tablet') : t('grant.device.desktop')) }
@@ -261,7 +261,7 @@ function playVoice(m: Message) {
 
 function voiceLabel(m: Message): string {
   const s = Math.max(1, Math.round((m.media?.durationMs || 1000) / 1000))
-  return `${s} 秒`
+  return t('time.seconds', { n: s })
 }
 
 function timeLabel(ts: number): string {
@@ -309,7 +309,7 @@ onUnmounted(() => {
 <template>
   <section class="nc-page nc-page--chat">
     <header class="nc-header">
-      <button class="nc-icon-btn" aria-label="返回" @click="router.back()">
+      <button class="nc-icon-btn" :aria-label="t('aria.back')" @click="router.back()">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg>
       </button>
       <span class="nc-header__title">{{ title }}</span>
@@ -327,8 +327,8 @@ onUnmounted(() => {
         </div>
         <div v-if="isSelf" class="nc-empty__title">{{ t('chat.self.onlyYou') }}</div>
         <div v-else class="nc-empty__title">{{ t('chat.empty.title') }}</div>
-        <p v-if="isSelf" class="nc-empty__desc">{{ t('home.self') }}的{{ t('chat.file.defaultName') }}，别人看不到。<br/>文字、图片、PDF、表格都可以放进来。</p>
-        <p v-else class="nc-empty__desc">一句你好，就是{{ t('search.chatFallback') }}的开始。<br/>你们说的话只留在这两台{{ t('device.fallbackName') }}上。</p>
+        <p v-if="isSelf" class="nc-empty__desc" v-html="t('chat.self.fileHint')"></p>
+        <p v-else class="nc-empty__desc" v-html="t('chat.self.startHint')"></p>
         <button v-if="isSelf" class="nc-btn nc-btn--primary nc-btn--block nc-u-mt-4" @click="openFilePicker">
           <svg class="nc-btn__ic" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21.4 11.6 12.3 20.7a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg>
           {{ t('chat.tryFile') }}
@@ -374,7 +374,7 @@ onUnmounted(() => {
           </div>
           <!-- file -->
           <a v-else-if="m.type === 'file' && m.media?.dataUrl" class="nc-bubble nc-file"
-            :href="m.media.dataUrl" :download="m.media.fileName || '文件'">
+            :href="m.media.dataUrl" :download="m.media.fileName || t('chat.file.defaultName')">
             <span class="nc-file__icon">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/></svg>
             </span>
@@ -398,20 +398,20 @@ onUnmounted(() => {
     </div>
 
     <div class="nc-compose">
-      <div v-if="recording" class="nc-compose__recording">正在录音 {{ recordingSeconds }} 秒 · 再次点击{{ t('chat.send') }}</div>
+      <div v-if="recording" class="nc-compose__recording">{{ t('chat.recording.hint', { n: recordingSeconds }) }}</div>
       <div class="nc-compose__row">
-        <button class="nc-icon-btn" aria-label="表情" @click="showEmoji = !showEmoji">
+        <button class="nc-icon-btn" :aria-label="t('aria.emoji')" @click="showEmoji = !showEmoji">
           <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c.9 1.1 2.1 1.7 3.5 1.7s2.6-.6 3.5-1.7"/><path d="M9 9.5h.01M15 9.5h.01"/></svg>
         </button>
-        <label class="nc-icon-btn nc-u-cursor" aria-label="图片">
+        <label class="nc-icon-btn nc-u-cursor" :aria-label="t('aria.image')">
           <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 17 5-5 4 4 3-3 4 4"/></svg>
           <input type="file" accept="image/*" class="nc-u-hidden" @change="onImage" />
         </label>
-        <label class="nc-icon-btn nc-u-cursor" aria-label="文件">
+        <label class="nc-icon-btn nc-u-cursor" :aria-label="t('aria.file')">
           <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21.4 11.6 12.3 20.7a5 5 0 0 1-7.1-7.1l9.2-9.2a3.3 3.3 0 1 1 4.7 4.7l-9.2 9.2a1.7 1.7 0 0 1-2.4-2.4l8.5-8.5"/></svg>
           <input ref="fileInput" type="file" multiple class="nc-u-hidden" @change="onFiles" />
         </label>
-        <button class="nc-icon-btn" :class="{ 'nc-u-danger': recording }" aria-label="语音" @click="toggleRecord">
+        <button class="nc-icon-btn" :class="{ 'nc-u-danger': recording }" :aria-label="t('aria.voice')" @click="toggleRecord">
           <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
         </button>
         <textarea v-model="draft" class="nc-compose__input" rows="1" :placeholder="t('chat.input.placeholder')"
@@ -459,7 +459,7 @@ onUnmounted(() => {
     <div v-if="transMenu" class="nc-trans-menu-overlay" @click="closeTransMenu" @contextmenu.prevent="closeTransMenu">
       <div class="nc-trans-menu" :style="{ left: transMenu.x + 'px', top: transMenu.y + 'px' }" @click.stop>
         <button @click="copyMessage(transMenu.id); closeTransMenu()">{{ t('common.copy') }}</button>
-        <button class="nc-trans-menu__hi" @click="findMessageAndTranslate(transMenu!.id)">翻译</button>
+        <button class="nc-trans-menu__hi" @click="findMessageAndTranslate(transMenu!.id)">{{ t('chat.trans.short') }}</button>
       </div>
     </div>
 

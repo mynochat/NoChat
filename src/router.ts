@@ -134,6 +134,8 @@ export const ROUTE_SPECS: RouteSpec[] = [
   { name: 'settings-language', path: '/settings/language', shell: 'M', component: () => import('./views/SettingsLanguageView.vue') },
   // 02 篇组件名是 NcNumberView，第二波实际交付的是 NcEditView（同一屏：编辑态 + 保存成功态）
   { name: 'settings-nc', path: '/settings/nc', shell: 'M', component: () => import('./views/NcEditView.vue') },
+  // 老板反馈问题12/14：外观（主题+字体号）独立二级页，不在「我」一级铺开
+  { name: 'settings-appearance', path: '/settings/appearance', shell: 'M', component: () => import('./views/AppearanceView.vue') },
   { name: 'settings-network', path: '/settings/network', shell: 'M', component: () => import('./views/NetworkView.vue') },
   { name: 'about', path: '/about', shell: 'M', component: () => import('./views/AboutView.vue') },
   { name: 'account-security', path: '/account/security', shell: 'M', component: () => import('./views/AccountSecurityView.vue') },
@@ -216,6 +218,7 @@ export const ROUTE_TITLES: Record<string, string> = {
   settings: '设置',
   'settings-language': '语言',
   'settings-nc': '我的 NC号',
+  'settings-appearance': '外观',
   'settings-network': '网络与转话站',
   about: '关于 NoChat',
   'account-security': '账号与安全',

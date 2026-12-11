@@ -23,6 +23,13 @@ import type { App, Plugin, InjectionKey } from 'vue'
 import { zhCN } from './locales/zh-CN'
 import { zhTW } from './locales/zh-TW'
 import { en } from './locales/en'
+import { ja } from './locales/ja'
+import { ko } from './locales/ko'
+import { fr } from './locales/fr'
+import { es } from './locales/es'
+import { de } from './locales/de'
+import { ru } from './locales/ru'
+import { pt } from './locales/pt'
 import {
   type Locale,
   type LocaleSource,
@@ -41,10 +48,28 @@ const messages: Record<Locale, MessageDict> = {
   'zh-CN': zhCN as MessageDict,
   'zh-TW': zhTW as MessageDict,
   en: en as MessageDict,
+  ja: ja as MessageDict,
+  ko: ko as MessageDict,
+  fr: fr as MessageDict,
+  es: es as MessageDict,
+  de: de as MessageDict,
+  ru: ru as MessageDict,
+  pt: pt as MessageDict,
 }
 
 /** 支持的 locale 列表（顺序与画布「设置 · 语言」屏一致） */
-export const SUPPORTED_LOCALES: readonly Locale[] = ['zh-CN', 'zh-TW', 'en']
+export const SUPPORTED_LOCALES: readonly Locale[] = [
+  'zh-CN',
+  'zh-TW',
+  'en',
+  'ja',
+  'ko',
+  'fr',
+  'es',
+  'de',
+  'ru',
+  'pt',
+]
 
 /** 语言包注册（预留给增量语种；结构与 zh-CN 对齐，缺失 key 走回退） */
 export function registerLocale(locale: Locale, dict: MessageDict): void {
@@ -75,6 +100,17 @@ function fromNavigator(languages: readonly string[] | undefined): Locale | null 
     // 繁体必须在 `base === 'zh'` 归并前判断，否则 zh-TW / zh-Hant 会落回 zh-CN
     if (tag === 'zh-TW' || tag === 'zh-Hant' || base === 'hant') return 'zh-TW'
     if (base === 'zh') return DEFAULT_LOCALE
+    // 新增语种按 BCP 47 主标签归并（ja-JP → ja、pt-BR → pt）
+    const byBase: Record<string, Locale> = {
+      ja: 'ja',
+      ko: 'ko',
+      fr: 'fr',
+      es: 'es',
+      de: 'de',
+      ru: 'ru',
+      pt: 'pt',
+    }
+    if (byBase[base]) return byBase[base]
   }
   return null
 }

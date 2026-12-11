@@ -203,32 +203,33 @@ export const MIN_DOMESTIC_RELAYS = 1
 /**
  * 默认中继清单（数组顺序即 failover 优先序，priority 越小越先）。
  * 国内可达靠"多路由 + 用户自助添加 + 公共种子中继"实现，不靠任何主体备案：
- *   · region='cn'：境内/近场可达候选（1 条自建占位 + 1 条公开社区中继），优先尝试；
+  ·   region='cn'：境内/近场可达候选（自建占位 + 公共社区中继）；实测通过的 global 种子紧随其后优先兜底；
  *   · region='global'：真实、公开、免费的公共 nostr 中继，按对国内可达经验排序兜底。
  * 全部 wss://、全部 enabled=true。连接层并发连接所有启用项（见 core/relay.ts），
  * 任一节点挂掉由其余节点顶上（nextRelay / 指数退避重连），不存在单点。
  * ICP 只是可选展示，绝不参与启用判断。新增条目标 verified=false＝尚未在本地实测，
- * 不虚报"已验证"；verified 不参与启用与连接排序。
+ * verified=false 表示尚未实测；仅作展示与降级候选筛选，不影响启用与并发连接。
  */
 export const RELAY_PRESETS: RelayPreset[] = [
-  // 境内 / 近场优先（region=cn）
+  // 境内 / 近场优先（region=cn）：自建模板保留首位（不进运行时连接池，见 db.ts）
   { url: DOMESTIC_RELAY.url, region: 'cn', icp: DOMESTIC_RELAY.icp, verified: false, enabled: true, priority: 1 },
-  { url: 'wss://relay.f7z.io', region: 'cn', icp: '', verified: false, enabled: true, priority: 2 },
-  // 全球公共中继兜底（region=global）——真实公开免费，按对国内可达经验排序
-  { url: 'wss://relay.nostr.info', region: 'global', icp: '', verified: true, enabled: true, priority: 10 },
-  { url: 'wss://relay.damus.io', region: 'global', icp: '', verified: true, enabled: true, priority: 20 },
-  { url: 'wss://nos.lol', region: 'global', icp: '', verified: true, enabled: true, priority: 30 },
-  { url: 'wss://relay.nostr.band', region: 'global', icp: '', verified: false, enabled: true, priority: 40 },
-  { url: 'wss://nostr.wine', region: 'global', icp: '', verified: false, enabled: true, priority: 50 },
-  { url: 'wss://offchain.pub', region: 'global', icp: '', verified: false, enabled: true, priority: 60 },
-  { url: 'wss://nostr.bitcoiner.social', region: 'global', icp: '', verified: false, enabled: true, priority: 70 },
-  { url: 'wss://relay.snort.social', region: 'global', icp: '', verified: false, enabled: true, priority: 80 },
-  { url: 'wss://relay.primal.net', region: 'global', icp: '', verified: false, enabled: true, priority: 90 },
-  { url: 'wss://relay.nostr.net', region: 'global', icp: '', verified: false, enabled: true, priority: 100 },
-  { url: 'wss://nostr.mom', region: 'global', icp: '', verified: false, enabled: true, priority: 110 },
-  { url: 'wss://relay.nostr.bg', region: 'global', icp: '', verified: false, enabled: true, priority: 120 }
+  // 2026-12-11 本机实测：WebSocket 握手 + Nostr REQ/EOSE 均通过，前置为首选兜底
+  { url: 'wss://relay.nostr.info', region: 'global', icp: '', verified: true, enabled: true, priority: 2 },
+  { url: 'wss://relay.nostr.net', region: 'global', icp: '', verified: true, enabled: true, priority: 3 },
+  // 境内公共候选：TLS 可通但本机 WS 握手失败，标未实测，不虚报 verified
+  { url: 'wss://relay.f7z.io', region: 'cn', icp: '', verified: false, enabled: true, priority: 4 },
+  // 全球公共中继兜底（region=global）——公开免费候选，未在当前网络实测的一律 verified=false
+  { url: 'wss://relay.damus.io', region: 'global', icp: '', verified: false, enabled: true, priority: 10 },
+  { url: 'wss://nos.lol', region: 'global', icp: '', verified: false, enabled: true, priority: 20 },
+  { url: 'wss://relay.nostr.band', region: 'global', icp: '', verified: false, enabled: true, priority: 30 },
+  { url: 'wss://nostr.wine', region: 'global', icp: '', verified: false, enabled: true, priority: 40 },
+  { url: 'wss://offchain.pub', region: 'global', icp: '', verified: false, enabled: true, priority: 50 },
+  { url: 'wss://nostr.bitcoiner.social', region: 'global', icp: '', verified: false, enabled: true, priority: 60 },
+  { url: 'wss://relay.snort.social', region: 'global', icp: '', verified: false, enabled: true, priority: 70 },
+  { url: 'wss://relay.primal.net', region: 'global', icp: '', verified: false, enabled: true, priority: 80 },
+  { url: 'wss://nostr.mom', region: 'global', icp: '', verified: false, enabled: true, priority: 90 },
+  { url: 'wss://relay.nostr.bg', region: 'global', icp: '', verified: false, enabled: true, priority: 100 }
 ]
-
 /** 实际启用的默认池（≥MIN_RELAY_POOL 条）。用户添加的中继由 store 另行并入。 */
 export function defaultRelays(): RelayPreset[] {
   return RELAY_PRESETS.filter(r => r.enabled)
@@ -236,13 +237,13 @@ export function defaultRelays(): RelayPreset[] {
 
 /** 是否有可用的境内/近场路由（region=cn 且已启用）。与 ICP 无关。 */
 export function hasDomesticRelay(): boolean {
-  return defaultRelays().some(r => r.region === 'cn')
+  return defaultRelays().some(r => r.region === 'cn' && !r.url.includes('.example'))
 }
 
 /** 池内 failover：当前节点挂了挑下一个（不重复、不返回自己）。 */
 export function nextRelay(currentUrl: string, tried: string[] = []): RelayPreset | null {
   const bad = new Set([currentUrl, ...tried])
-  return defaultRelays().find(r => !bad.has(r.url)) || null
+  return defaultRelays().find(r => !bad.has(r.url) && !r.url.includes('.example')) || null
 }
 
 /**

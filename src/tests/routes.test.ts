@@ -4,11 +4,11 @@ import { ROUTE_SPECS, ROUTE_TITLES, routes, resolveLanding } from '../router'
 import router from '../router'
 
 // 路由契约测试（02 篇 §3.2 / §3.1）。
-// 路由表是"屏幕的唯一真源"：59 条一条不能少，名字与路径不能重，
-// 锁屏守卫必须只挡界面，兼容重定向不能挤进这 59 条里。
-describe('路由总表 · 59 条契约', () => {
-  it('恰好 59 条（与 02 篇 §3.2 表逐条对齐）', () => {
-    expect(ROUTE_SPECS.length).toBe(59)
+// 路由表是"屏幕的唯一真源"：原 59 条契约 + 2026-12-11 新增「外观」二级页 1 条 = 60 条；
+// 名字与路径不能重，锁屏守卫必须只挡界面，兼容重定向不能挤进这 60 条里。
+describe('路由总表 · 60 条契约', () => {
+  it('恰好 60 条（59 条原契约 + 外观二级页）', () => {
+    expect(ROUTE_SPECS.length).toBe(60)
   })
 
   it('name 不重复', () => {

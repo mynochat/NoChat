@@ -6,6 +6,7 @@
 // 真机走 getUserMedia + BarcodeDetector；不给相机就退回手动输入NC号，别留死路（S17）。
 import { ref, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
+import { useQrScanner } from '../core/qrScan'
 import { parseCard } from '../core/friend'
 import type { Profile } from '../core/types'
 import FriendScanResultView from './FriendScanResultView.vue'
@@ -14,10 +15,8 @@ import { useI18n } from '../i18n/composables/useI18n'
 const router = useRouter()
 const { t, locale } = useI18n()
 
-type ScanState = 'idle' | 'starting' | 'scanning' | 'denied' | 'unsupported'
 type ResultState = 'ok' | 'fail'
 
-const state = ref<ScanState>('idle')
 const result = ref<ResultState | null>(null)
 const peer = ref<Profile | null>(null)
 const peerNC = ref('')
@@ -33,17 +32,9 @@ function lookupNC(pub: string): string {
 }
 
 const videoEl = ref<HTMLVideoElement | null>(null)
-let stream: MediaStream | null = null
-let raf = 0
-let detector: any = null
-let stopped = false
-
-function stop() {
-  stopped = true
-  if (raf) { cancelAnimationFrame(raf); raf = 0 }
-  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null }
-  if (videoEl.value) videoEl.value.srcObject = null
-}
+// 先请求相机权限，再选解码器：BarcodeDetector 缺失（iOS Safari）也能打开相机，
+// 由本地 jsQR 兜底；权限被拒/相机占用/无相机 API 的状态直接驱动提示与手动输入入口。
+const { state, start, stop } = useQrScanner({ video: videoEl, onCode })
 
 // 扫到的内容先验签：签名对不上就是被改过的码，按「不是名片码」处理
 async function onCode(text: string) {
@@ -62,43 +53,6 @@ async function onCode(text: string) {
   }
 }
 
-async function start() {
-  const hasDetector = typeof (window as any).BarcodeDetector !== 'undefined'
-  const hasCamera = !!navigator.mediaDevices?.getUserMedia
-  if (!hasDetector || !hasCamera) {
-    state.value = 'unsupported'
-    return
-  }
-  state.value = 'starting'
-  stopped = false
-  try {
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
-    if (stopped) { stream.getTracks().forEach(t => t.stop()); return }
-    if (videoEl.value) {
-      videoEl.value.srcObject = stream
-      await videoEl.value.play().catch(() => { /* 自动播放被拦时静默 */ })
-    }
-    detector = new (window as any).BarcodeDetector({ formats: ['qr_code'] })
-    state.value = 'scanning'
-    loop()
-  } catch (e: any) {
-    const n = e?.name
-    state.value = (n === 'NotAllowedError' || n === 'SecurityError') ? 'denied' : 'unsupported'
-  }
-}
-
-function loop() {
-  raf = requestAnimationFrame(async () => {
-    if (stopped || result.value) return
-    const v = videoEl.value
-    if (!v || v.readyState < 2) { loop(); return }
-    try {
-      const codes = await detector.detect(v)
-      if (codes?.length) { await onCode(codes[0].rawValue || ''); return }
-    } catch { /* 单帧失败继续扫 */ }
-    loop()
-  })
-}
 
 // 「扫不到码」：不是名片码 / 太模糊 / 被改过，共用一张失败页，文案不同（S19）
 function manualFail() {
@@ -177,17 +131,18 @@ onUnmounted(stop)
           </svg>
 
           <!-- 扫描线：画布 .scan-line，left/right 20、高 2、品牌色 + 微光 -->
-          <div v-if="state !== 'denied' && state !== 'unsupported'" class="nc-scan__line"></div>
+          <div v-if="state !== 'denied' && state !== 'unsupported' && state !== 'failed'" class="nc-scan__line"></div>
         </div>
 
         <p class="nc-scan__tip">{{ t('friend.scan.hint') }}</p>
 
         <p v-if="state === 'denied'" class="nc-hint nc-warn nc-u-mx-4">{{ t('friend.scan.noCamera') }}</p>
         <p v-else-if="state === 'unsupported'" class="nc-hint nc-warn nc-u-mx-4">{{ t('friend.scan.unsupported') }}</p>
+        <p v-else-if="state === 'failed'" class="nc-hint nc-warn nc-u-mx-4">{{ t('identity.scan.cameraBusy') }}</p>
 
         <div class="nc-scan__acts">
           <button class="nc-btn nc-btn--secondary nc-btn--block" :disabled="state === 'starting'" @click="start">
-            {{ state === 'scanning' ? t('friend.scan.scanning') : state === 'starting' ? t('identity.scan.openingCamera') : t('friend.scan.found') }}
+            {{ state === 'scanning' ? t('friend.scan.scanning') : state === 'starting' ? t('identity.scan.openingCamera') : (state === 'denied' || state === 'failed') ? t('pair.cam.retry') : t('friend.scan.found') }}
           </button>
           <button class="nc-btn nc-btn--secondary nc-btn--block" @click="manualFail">{{ t('friend.scan.notFound') }}</button>
         </div>
