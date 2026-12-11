@@ -359,6 +359,12 @@ export const zhCN = {
 
   // ── me（个人中心） ────────────────────────────────────────────
   'me.title': '我',
+  'nav.messages': '消息',
+  'nav.contacts': '通讯录',
+  'nav.circle': '圈子',
+  'nav.me': '我',
+  'me.myProfile': '我的资料',
+  'nav.tagline': '去中心化通讯，由使用者共同维护',
   'me.profile.title': '我的资料',
   'me.identityCode': '我的身份码',
   'me.myQr': '我的二维码',

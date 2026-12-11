@@ -105,11 +105,12 @@ const tutorial = [
   { title: '安全须知', body: '请勿将身份码告知他人、发送至群聊或上传至网盘。' }
 ]
 
+// label 存 i18n key（问题5：切英文后底部导航不能再是中文）
 const tabs = [
-  { path: '/messages', label: '消息', icon: 'chat' },
-  { path: '/contacts', label: '通讯录', icon: 'contacts' },
-  { path: '/circle', label: '圈子', icon: 'circle' },
-  { path: '/me', label: '我', icon: 'me' }
+  { path: '/messages', label: 'nav.messages', icon: 'chat' },
+  { path: '/contacts', label: 'nav.contacts', icon: 'contacts' },
+  { path: '/circle', label: 'nav.circle', icon: 'circle' },
+  { path: '/me', label: 'nav.me', icon: 'me' }
 ] as const
 
 // PC 三栏：中栏按“频道”常驻，右栏跟随路由渲染详情
@@ -449,22 +450,22 @@ function onRoleButtonKey(e: KeyboardEvent) {
       </div>
       <div class="nc-nav-rail__me" @click="goTab('/me')">
         <span class="nc-avatar">
-          <img v-if="myAvatar" :src="myAvatar" alt="我的头像" />
-          <template v-else>我</template>
+          <img v-if="myAvatar" :src="myAvatar" :alt="t('me.avatar')" />
+          <template v-else>{{ t('nav.me') }}</template>
         </span>
-        <span class="nc-nav-rail__me-name">我的资料</span>
+        <span class="nc-nav-rail__me-name">{{ t('me.myProfile') }}</span>
       </div>
       <div class="nc-nav-rail__group">
-        <button v-for="t in tabs" :key="t.path" class="nc-tab"
-          :class="{ 'nc-tab--active': tabActive(t.path) }" @click="goTab(t.path)">
-          <svg v-if="t.icon === 'chat'" class="nc-tab__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-12.3 7.6L3 21l1.9-5.7A8.5 8.5 0 1 1 21 11.5Z"/></svg>
-          <svg v-else-if="t.icon === 'contacts'" class="nc-tab__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 5.2a3 3 0 0 1 0 5.6M18 14c1.8.9 3 2.7 3 4.8"/></svg>
-          <svg v-else-if="t.icon === 'circle'" class="nc-tab__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>
+        <button v-for="tab in tabs" :key="tab.path" class="nc-tab"
+          :class="{ 'nc-tab--active': tabActive(tab.path) }" @click="goTab(tab.path)">
+          <svg v-if="tab.icon === 'chat'" class="nc-tab__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-12.3 7.6L3 21l1.9-5.7A8.5 8.5 0 1 1 21 11.5Z"/></svg>
+          <svg v-else-if="tab.icon === 'contacts'" class="nc-tab__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 5.2a3 3 0 0 1 0 5.6M18 14c1.8.9 3 2.7 3 4.8"/></svg>
+          <svg v-else-if="tab.icon === 'circle'" class="nc-tab__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>
           <svg v-else class="nc-tab__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20c0-4 3.4-7 7.5-7s7.5 3 7.5 7"/></svg>
-          <span>{{ t.label }}</span>
+          <span>{{ t(tab.label) }}</span>
         </button>
       </div>
-      <div class="nc-nav-rail__foot">去中心化通讯<br/>由使用者共同维护</div>
+      <div class="nc-nav-rail__foot">{{ t('nav.tagline') }}</div>
     </nav>
 
     <!-- 中栏：会话 / 通讯录 / 设置导航（手机隐藏） -->
@@ -473,7 +474,7 @@ function onRoleButtonKey(e: KeyboardEvent) {
       <ContactsView v-else-if="section === 'contacts'" />
       <CircleView v-else-if="section === 'circles'" />
       <div v-else class="nc-page nc-page--list nc-pane-settings">
-        <header class="nc-header"><span class="nc-header__title">我</span></header>
+        <header class="nc-header"><span class="nc-header__title">{{ t('nav.me') }}</span></header>
         <div class="nc-page__body">
           <ul class="nc-list">
             <li class="nc-list-item" @click="goTab('/me')">
@@ -521,12 +522,12 @@ function onRoleButtonKey(e: KeyboardEvent) {
 
     <!-- 手机底部 TabBar -->
     <nav class="nc-tabbar nc-tabbar--desktop">
-      <button v-for="t in tabs" :key="t.path" class="nc-tab"
-        :class="{ 'nc-tab--active': tabActive(t.path) }" @click="goTab(t.path)">
-        <svg v-if="t.icon === 'chat'" class="nc-tab__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-12.3 7.6L3 21l1.9-5.7A8.5 8.5 0 1 1 21 11.5Z"/></svg>
-        <svg v-else-if="t.icon === 'contacts'" class="nc-tab__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 5.2a3 3 0 0 1 0 5.6M18 14c1.8.9 3 2.7 3 4.8"/></svg>
+      <button v-for="tab in tabs" :key="tab.path" class="nc-tab"
+        :class="{ 'nc-tab--active': tabActive(tab.path) }" @click="goTab(tab.path)">
+        <svg v-if="tab.icon === 'chat'" class="nc-tab__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-12.3 7.6L3 21l1.9-5.7A8.5 8.5 0 1 1 21 11.5Z"/></svg>
+        <svg v-else-if="tab.icon === 'contacts'" class="nc-tab__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 5.2a3 3 0 0 1 0 5.6M18 14c1.8.9 3 2.7 3 4.8"/></svg>
         <svg v-else class="nc-tab__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20c0-4 3.4-7 7.5-7s7.5 3 7.5 7"/></svg>
-        <span>{{ t.label }}</span>
+        <span>{{ t(tab.label) }}</span>
       </button>
     </nav>
   </div>

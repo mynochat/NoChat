@@ -424,6 +424,12 @@ export const en = {
 
   // ── me ───────────────────────────────────────────────────────
   'me.title': 'Me',
+  'nav.messages': 'Messages',
+  'nav.contacts': 'Contacts',
+  'nav.circle': 'Circles',
+  'nav.me': 'Me',
+  'me.myProfile': 'My profile',
+  'nav.tagline': 'Decentralized messaging, maintained by its users',
   'me.profile.title': 'My Profile',
   'me.identityCode': 'My Identity Code',
   'me.myQr': 'My QR Code',

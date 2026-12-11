@@ -362,6 +362,12 @@ export const zhTW = {
 
   // ── me ─────────────────────────────────────────────────────────
   'me.title': '我',
+  'nav.messages': '訊息',
+  'nav.contacts': '通訊錄',
+  'nav.circle': '圈子',
+  'nav.me': '我',
+  'me.myProfile': '我的資料',
+  'nav.tagline': '去中心化通訊，由使用者共同維護',
   'me.profile.title': '我的資料',
   'me.identityCode': '我的身份碼',
   'me.myQr': '我的二維碼',
