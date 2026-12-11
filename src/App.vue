@@ -421,7 +421,7 @@ function onRoleButtonKey(e: KeyboardEvent) {
       <div class="nc-onboard__manifesto">
         <div class="nc-onboard__manifesto-title">关于 NoChat</div>
         <p>NoChat 没有中心，也不依附任何机构。它运行在每台使用它的设备上，由使用者共同维护，任何人无法将其关闭或接管他人的关系。</p>
-        <p>消息在离开发送设备前即完成加密，传输过程中始终为密文。完整代码公开于 github.com/dongkunjian/NoChat，可供查阅。</p>
+        <p>消息在离开发送设备前即完成加密，传输过程中始终为密文。完整代码公开于 github.com/mynochat/NoChat，可供查阅。</p>
       </div>
     </div>
   </div>

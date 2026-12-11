@@ -20,7 +20,7 @@ describe('fork 互通 · 不同部署地址的用户可互相添加', () => {
 
   it('不同 origin 的邀请码载荷同构，都只含签名名片、不含部署地址', () => {
     const cardA = { pubkey: 'PUB_A', xpub: 'XPUB_A', displayName: '小王' }
-    const urlGitHub = inviteUrl(JSON.stringify(cardA), 'https://dongkunjian.github.io/NoChat/')
+    const urlGitHub = inviteUrl(JSON.stringify(cardA), 'https://mynochat.github.io/NoChat/')
     const urlFork = inviteUrl(JSON.stringify(cardA), 'https://fork-user.pages.dev/nc/')
     const urlSeed = inviteUrl(JSON.stringify(cardA), 'file:///C:/alice/nochat-seed.html')
     // 三条链接各自指向不同部署，但 ?c= 里的名片载荷一模一样

@@ -6,8 +6,10 @@
 // 与画布 about-nc 屏「NoChat v0.4.0」对齐（画布是唯一视觉验收源）
 export const VERSION = '0.4.0'
 
-// 历史仓库地址：仅作为候选之一，不再是唯一命脉。
-export const REPO = 'dongkunjian/NoChat'
+// 主真源：mynochat 账号（2026-12-11 老板令）。dongkunjian 只是候选之一，不再是唯一命脉。
+export const REPO = 'mynochat/NoChat'
+/** 辅助候选仓库（旧主源），主源挂了可退到这里取版本。 */
+export const LEGACY_REPO = 'dongkunjian/NoChat'
 
 export interface UpdateInfo {
   current: string
@@ -25,18 +27,18 @@ interface VersionSource {
 }
 
 const sources: VersionSource[] = [
-  {
-    name: 'github-release',
+  ...[REPO, LEGACY_REPO].map((repo, idx) => ({
+    name: idx === 0 ? 'github-release' : 'github-release-legacy',
     fetch: async () => {
-      const r = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, {
+      const r = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, {
         headers: { 'User-Agent': 'NoChat-PWA' }
       })
       if (!r.ok) return null
       const j = await r.json()
       const version = String(j.tag_name || '').replace(/^v/, '')
-      return version ? { version, url: j.html_url || `https://github.com/${REPO}/releases` } : null
+      return version ? { version, url: j.html_url || `https://github.com/${repo}/releases` } : null
     }
-  },
+  })),
   {
     // 站点自带的 version.json：任何镜像/种子只要放了这个文件就能当更新源。
     // 相对路径，跟随当前站点——GitHub 挂了，活着的镜像文件照样能提供版本。

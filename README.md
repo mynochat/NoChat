@@ -8,7 +8,7 @@
 
 名字有两层意思：字面上是「不聊天」，往深了是——**不用它们那种聊法**。
 
-**[打开在线版](https://dongkunjian.github.io/NoChat/) · [抗封与自传播指南](DIST.md) · [设计文档](docs/README.md)**
+**[打开在线版](https://mynochat.github.io/NoChat/) · [抗封与自传播指南](DIST.md) · [设计文档](docs/README.md)**
 
 ---
 
@@ -79,7 +79,7 @@ NoChat 默认按国内网络设计：默认转话站（中继）经过实测挑�
 
 ## 快速开始
 
-**直接体验**：打开 [在线版](https://dongkunjian.github.io/NoChat/)，点「安装 NoChat 到桌面」即可。
+**直接体验**：打开 [在线版](https://mynochat.github.io/NoChat/)，点「安装 NoChat 到桌面」即可。
 
 **自己构建**：
 
@@ -115,7 +115,7 @@ pnpm test         # 跑测试（密码学、业务边界、抗封、fork 互通�
 - 私钥与恢复码只存本地，永不上传；没有账号体系，也没有找回密码这回事——**恢复码丢了，这个号上的身份与通讯录就永久没了**。
 - 中继只见密文与路由标签，看不到消息内容，且随时能换。
 - 聊天记录默认不进恢复码 / 备份（隐私优先）；可在「我」页主动打开「聊天记录自备份」。备份里是密文，只有持你恢复码的人能解。
-- 协议、源码全公开，欢迎审查：[github.com/dongkunjian/NoChat](https://github.com/dongkunjian/NoChat)。
+- 协议、源码全公开，欢迎审查：[github.com/mynochat/NoChat](https://github.com/mynochat/NoChat)。
 
 ## License
 

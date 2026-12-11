@@ -25,8 +25,11 @@ export function currentOrigin(): string {
   return href.slice(0, slash + 1)
 }
 
-// 历史主入口：仅作为「种子清单里的一颗」和离线兜底，不再是唯一命脉。
-export const DEFAULT_ORIGIN = 'https://dongkunjian.github.io/NoChat/'
+// 主力入口 / 唯一真源：mynochat 账号（2026-12-11 老板令）。
+// dongkunjian 降为辅助种子，仍在 MIRROR_LIST 里，验证「任一账号被关/被删，好友网络不断」。
+export const DEFAULT_ORIGIN = 'https://mynochat.github.io/NoChat/'
+/** 辅助种子（旧账号，仍可用时就是一颗普通镜像；被关也不影响其他种子）。 */
+export const LEGACY_ORIGIN = 'https://dongkunjian.github.io/NoChat/'
 
 /**
  * 镜像/入口清单（02 篇 §8.3 合并形态）。
@@ -58,7 +61,7 @@ export const CN_MIRROR_PLACEHOLDER_1 = 'https://cn1.nochat.example/'
 export const CN_MIRROR_PLACEHOLDER_2 = 'https://cn2.nochat.example/'
 
 export const MIRROR_LIST: MirrorInfo[] = [
-  { url: DEFAULT_ORIGIN, label: 'GitHub Pages（海外兜底）', region: 'global', priority: 10, verified: true },
+  { url: DEFAULT_ORIGIN, label: 'GitHub Pages（主力种子）', region: 'global', priority: 10, verified: true },
   { url: CN_MIRROR_PLACEHOLDER_1, label: '国内镜像 1（待上线）', region: 'cn', priority: 1, verified: false },
   { url: CN_MIRROR_PLACEHOLDER_2, label: '国内镜像 2（待上线）', region: 'cn', priority: 2, verified: false }
 ]

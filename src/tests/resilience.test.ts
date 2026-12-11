@@ -35,8 +35,8 @@ describe('抗封分发 · 链接跟随当前镜像', () => {
     const claim = await createClaim()
     expect(claim.url.startsWith('https://alice.github.io/NoChat/#/add-device')).toBe(true)
     expect(installUrl()).toBe('https://alice.github.io/NoChat/')
-    // 铁证：任何链接都不含主站域名
-    expect(inviteUrl('CARD') + claim.url + installUrl()).not.toContain('dongkunjian')
+    // 铁证：任何链接都不含主站域名（跟随当前 alice 站点，不写死 mynochat 真源）
+    expect(inviteUrl('CARD') + claim.url + installUrl()).not.toContain('mynochat')
     vi.unstubAllGlobals()
   })
 
@@ -83,7 +83,8 @@ describe('抗封分发 · 升级自查多源且静默', () => {
       location: { protocol: 'https:', href: 'https://mirror.example/nc/' }
     })
     const fakeFetch = vi.fn()
-      .mockResolvedValueOnce({ ok: false }) // github 源失败
+      .mockResolvedValueOnce({ ok: false }) // 主真源 github-release 失败
+      .mockResolvedValueOnce({ ok: false }) // 辅助源 github-release-legacy 失败
       .mockResolvedValueOnce({               // version.json 源成功
         ok: true,
         json: async () => ({ version: '9.9.9', url: 'https://mirror.example/nc' })
@@ -106,12 +107,12 @@ describe('扫码安装引导 · isInstallScan', () => {
     expect(isInstallScan(installUrl() + '?install=1')).toBe(true)
   })
   it('hash 路由下的 install=1 也命中（?install=1 位于 # 之后）', () => {
-    expect(isInstallScan('https://dongkunjian.github.io/NoChat/#/?install=1')).toBe(true)
+    expect(isInstallScan('https://mynochat.github.io/NoChat/#/?install=1')).toBe(true)
     expect(isInstallScan('https://x.io/NoChat/#/welcome?install=1&x=2')).toBe(true)
   })
   it('正常打开应用（无 install=1）不命中', () => {
-    expect(isInstallScan('https://dongkunjian.github.io/NoChat/')).toBe(false)
-    expect(isInstallScan('https://dongkunjian.github.io/NoChat/#/messages')).toBe(false)
+    expect(isInstallScan('https://mynochat.github.io/NoChat/')).toBe(false)
+    expect(isInstallScan('https://mynochat.github.io/NoChat/#/messages')).toBe(false)
     expect(isInstallScan('https://x.io/NoChat/#/welcome?install=2')).toBe(false)
   })
 })

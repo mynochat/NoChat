@@ -20,7 +20,7 @@ const info = ref<UpdateInfo | null>(null)
 const checkMsg = ref('')
 const toast = ref('')
 
-const REPO_URL = 'https://github.com/dongkunjian/NoChat'
+const REPO_URL = 'https://github.com/mynochat/NoChat'
 
 function flash(msg: string) {
   toast.value = msg
