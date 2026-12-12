@@ -11,6 +11,8 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@noble/curves": "2.0.1",
+    "@noble/hashes": "2.0.1",
     "idb": "^8.0.1",
     "nostr-tools": "^2.13.0",
     "pinia": "^2.3.0",

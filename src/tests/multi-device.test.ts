@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { webcrypto } from 'node:crypto'
 import 'fake-indexeddb/auto'
 import { randomSeed } from '../core/mnemonic'
@@ -65,6 +65,10 @@ describe('多端同步 T1-T14', () => {
     sync.resetDeviceIdCache()
     fakeRelay()
   })
+
+  // 每个用例结束后把 fire-and-forget 的后台副本/同步包任务排空，
+  // 避免上一个测试未落地的异步任务泄漏到下一个测试，造成随机断言失败。
+  afterEach(async () => { await settle() })
 
   // ---------- 消息副本 ----------
 

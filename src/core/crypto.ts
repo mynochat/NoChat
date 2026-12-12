@@ -1,9 +1,19 @@
-// WebCrypto 密码学封装。
+// WebCrypto 密码学封装（Ed25519/X25519/HKDF 走 @noble 纯 JS 实现）。
 // 身份种子(12B) --HKDF--> edSeed(32B) + xSeed(32B)
 //   Ed25519: 签名 + 身份 ID（edPub）
 //   X25519 : 密钥协商（xPub 随签名资料发布）
 // 消息加密：临时 X25519 + 接收方长期 xPub --> AES-GCM（前向保密）
 // 私钥/种子只在本模块与 IndexedDB 流转，绝不出设备。
+//
+// 2026-12-12 真机修复：iOS 15.7 Safari 的 WebCrypto 不支持 Ed25519/X25519，
+// importKey 直接抛 NotSupportedError: The operation is not supported，
+// 导致点「打开 NoChat」创建身份失败（老板 iPhone 15.7.3 真机反馈）。
+// 改用 @noble/curves 纯 JS：与 WebCrypto 逐字节一致（见 crypto-noble.test.ts），
+// 全平台可用。AES-GCM / SHA-256 仍用 WebCrypto（iOS 15.7 支持这两者）。
+
+import { ed25519, x25519 } from '@noble/curves/ed25519.js'
+import { hkdf as nobleHkdf } from '@noble/hashes/hkdf.js'
+import { sha256 as nobleSha256 } from '@noble/hashes/sha2.js'
 
 const enc = new TextEncoder()
 const dec = new TextDecoder()
@@ -30,18 +40,10 @@ export function fromB64(b64: string): Uint8Array {
   return Uint8Array.from(atob(b64), c => c.charCodeAt(0))
 }
 
-// PKCS#8 v1 私钥 DER 包装：OID X25519=2b656e, Ed25519=2b6570
-function pkcs8(seed32: Uint8Array, oid: number[]): ArrayBuffer {
-  const prefix = [0x30,0x2e,0x02,0x01,0x00,0x30,0x05,0x06,0x03, ...oid, 0x04,0x22,0x04,0x20]
-  return new Uint8Array([...prefix, ...seed32]).buffer
-}
-
-async function hkdf(seed: Uint8Array, info: string, len = 256): Promise<Uint8Array> {
-  const key = await crypto.subtle.importKey('raw', seed as BufferSource, 'HKDF', false, ['deriveBits'])
-  const bits = await crypto.subtle.deriveBits(
-    { name: 'HKDF', hash: 'SHA-256', salt: enc.encode('nochat-identity-v1'), info: enc.encode(info) },
-    key, len)
-  return new Uint8Array(bits)
+// HKDF-SHA256：与原来 WebCrypto deriveBits(hash:'SHA-256',salt:'nochat-identity-v1')
+// 完全等价，noble 同步返回。len 单位是字节。
+function hkdf(seed: Uint8Array, info: string, len = 32): Uint8Array {
+  return nobleHkdf(nobleSha256, seed, enc.encode('nochat-identity-v1'), enc.encode(info), len)
 }
 
 export type { IdentityKeys } from './types'
@@ -49,34 +51,26 @@ import type { IdentityKeys } from './types'
 
 export async function deriveIdentity(seed: Uint8Array): Promise<IdentityKeys> {
   if (seed.length !== 12) throw new Error('seed must be 12 bytes')
-  const edSeed = await hkdf(seed, 'ed25519', 256)
-  const xSeed = await hkdf(seed, 'x25519', 256)
-  const edPriv = await crypto.subtle.importKey('pkcs8', pkcs8(edSeed, [0x2b,0x65,0x70]), { name: 'Ed25519' }, true, ['sign'])
-  const xPriv = await crypto.subtle.importKey('pkcs8', pkcs8(xSeed, [0x2b,0x65,0x6e]), { name: 'X25519' }, true, ['deriveBits'])
-  const edJwk = await crypto.subtle.exportKey('jwk', edPriv)
-  // pkcs8 导入的私钥无法直接 export raw 公钥；从私钥 JWK 的 x 重建公钥再导出 raw
-  const xJwk = await crypto.subtle.exportKey('jwk', xPriv)
-  const xPub = await crypto.subtle.importKey('jwk', { kty: 'OKP', crv: 'X25519', x: xJwk.x!, ext: true } as JsonWebKey, { name: 'X25519' }, true, [])
-  const xPubBytes = await crypto.subtle.exportKey('raw', xPub)
+  const edSeed = hkdf(seed, 'ed25519', 32)
+  const xSeed = hkdf(seed, 'x25519', 32)
+  const edPub = ed25519.getPublicKey(edSeed)
+  const xPub = x25519.getPublicKey(xSeed)
   return {
     seedHex: toHex(seed),
     edSeedHex: toHex(edSeed),
     xSeedHex: toHex(xSeed),
-    edPubHex: b64urlToHex(edJwk.x!),
-    xPubHex: toHex(xPubBytes)
+    edPubHex: toHex(edPub),
+    xPubHex: toHex(xPub)
   }
 }
 
 // 从任意 32B Ed25519 私钥种子导出公钥（设备控制权这类独立密钥用）。
 export async function pubFromEdSeed(edSeedHex: string): Promise<string> {
-  const priv = await crypto.subtle.importKey('pkcs8', pkcs8(fromHex(edSeedHex), [0x2b,0x65,0x70]), { name: 'Ed25519' }, true, ['sign'])
-  const jwk = await crypto.subtle.exportKey('jwk', priv)
-  return b64urlToHex(jwk.x!)
+  return toHex(ed25519.getPublicKey(fromHex(edSeedHex)))
 }
 
 export async function sign(edSeedHex: string, data: string): Promise<string> {
-  const key = await crypto.subtle.importKey('pkcs8', pkcs8(fromHex(edSeedHex), [0x2b,0x65,0x70]), { name: 'Ed25519' }, false, ['sign'])
-  return toHex(await crypto.subtle.sign('Ed25519', key, enc.encode(data)))
+  return toHex(ed25519.sign(enc.encode(data), fromHex(edSeedHex)))
 }
 
 function b64urlToHex(b64url: string): string {
@@ -88,22 +82,20 @@ function b64urlFromHex(hex: string): string {
 }
 
 export async function verify(edPubHex: string, sigHex: string, data: string): Promise<boolean> {
-  const jwk: JsonWebKey = { kty: 'OKP', crv: 'Ed25519', x: b64urlFromHex(edPubHex), key_ops: ['verify'], ext: true }
-  const key = await crypto.subtle.importKey('jwk', jwk, { name: 'Ed25519' }, false, ['verify'])
-  return crypto.subtle.verify('Ed25519', key, fromHex(sigHex) as BufferSource, enc.encode(data))
-}
-
-async function myXPriv(xSeedHex: string): Promise<CryptoKey> {
-  return crypto.subtle.importKey('pkcs8', pkcs8(fromHex(xSeedHex), [0x2b,0x65,0x6e]), { name: 'X25519' }, false, ['deriveBits'])
+  try {
+    // zip215:false 与 WebCrypto Ed25519 的严格校验行为一致（拒绝非规范签名）。
+    return ed25519.verify(fromHex(sigHex), enc.encode(data), fromHex(edPubHex), { zip215: false })
+  } catch {
+    return false
+  }
 }
 
 // content = b64(临时xPub) : b64(iv) : b64(cipher)
 export async function encryptFor(peerXPubHex: string, plaintext: string): Promise<string> {
-  const eph = await crypto.subtle.generateKey({ name: 'X25519' }, true, ['deriveBits']) as CryptoKeyPair
-  const ephPubRaw = await crypto.subtle.exportKey('raw', eph.publicKey)
-  const peer = await crypto.subtle.importKey('raw', fromHex(peerXPubHex) as BufferSource, { name: 'X25519' }, false, [])
-  const shared = await crypto.subtle.deriveBits({ name: 'X25519', public: peer }, eph.privateKey, 256)
-  const key = await crypto.subtle.importKey('raw', shared, { name: 'AES-GCM' }, false, ['encrypt'])
+  const ephPriv = crypto.getRandomValues(new Uint8Array(32))
+  const ephPubRaw = x25519.getPublicKey(ephPriv)
+  const shared = x25519.getSharedSecret(ephPriv, fromHex(peerXPubHex))
+  const key = await crypto.subtle.importKey('raw', shared as BufferSource, { name: 'AES-GCM' }, false, ['encrypt'])
   const iv = crypto.getRandomValues(new Uint8Array(12))
   const cipher = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(plaintext))
   return `${toB64(ephPubRaw)}:${toB64(iv)}:${toB64(cipher)}`
@@ -112,9 +104,8 @@ export async function encryptFor(peerXPubHex: string, plaintext: string): Promis
 export async function decryptFrom(xSeedHex: string, content: string): Promise<string> {
   const [ephB64, ivB64, cipherB64] = content.split(':')
   if (!ephB64 || !ivB64 || !cipherB64) throw new Error('bad ciphertext envelope')
-  const eph = await crypto.subtle.importKey('raw', fromB64(ephB64) as BufferSource, { name: 'X25519' }, false, [])
-  const shared = await crypto.subtle.deriveBits({ name: 'X25519', public: eph }, await myXPriv(xSeedHex), 256)
-  const key = await crypto.subtle.importKey('raw', shared, { name: 'AES-GCM' }, false, ['decrypt'])
+  const shared = x25519.getSharedSecret(fromHex(xSeedHex), fromB64(ephB64))
+  const key = await crypto.subtle.importKey('raw', shared as BufferSource, { name: 'AES-GCM' }, false, ['decrypt'])
   const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(ivB64) as BufferSource }, key, fromB64(cipherB64) as BufferSource)
   return dec.decode(plain)
 }
