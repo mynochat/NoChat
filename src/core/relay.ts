@@ -203,6 +203,8 @@ export class RelayClient {
   lastClosed: RelayClosed | null = null
   /** 连接成功回调集合（onOpen 钩子） */
   private openHandlers = new Set<(url: string) => void>()
+  /** V080-relay-01：最近一次下发的 nochat-sub 过滤器签名（签名不变不重发）。 */
+  private subscriptionSig = ''
 
   /**
    * 连接成功钩子：任一中继 WebSocket 握手成功（readyState=OPEN）即触发，参数为中继 URL。
@@ -412,6 +414,7 @@ export class RelayClient {
     }
     this.relays = next
     this.since = Math.floor(Date.now() / 1000) - 60 * 60 * 24 * 7
+    this.refreshSubscriptionsIfChanged()
     // 关键修复：UI 的「重新连接 / 换一个」只走 store.configureRelay()，
     // 旧实现 configure 只改名单不建连，按钮点了等于没点。配置完成即补建连。
     this.disposed = false
@@ -441,6 +444,37 @@ export class RelayClient {
     }
   }
 
+  /** V080-relay-01：统一构建 nochat-sub 过滤器；configure 与 onopen 共享同一口径。 */
+  private buildSubFilters(): any[] {
+    const recipients = [this.myPub, ...this.extraRecipients]
+    const filters: any[] = [
+      { [tagFilter(TAGS.recipient)]: recipients, since: this.since },
+      { kinds: [EVENT_KIND.GROUP], since: this.since }
+    ]
+    if (this.authors.length) filters.push({ authors: this.authors, kinds: [EVENT_KIND.PROFILE], since: this.since })
+    if (this.areas.length) filters.push({
+      kinds: [EVENT_KIND.AREA_CARD, EVENT_KIND.AREA_REVOKE],
+      [tagFilter(TAGS.audience)]: this.areas, since: this.since
+    })
+    return filters
+  }
+
+  /** 过滤器变化时对已开 socket 重发订阅（同 subId，不新建 socket、不重复 REQ 未变签名）。 */
+  private refreshSubscriptionsIfChanged() {
+    const filters = this.buildSubFilters()
+    const sig = JSON.stringify(filters)
+    if (sig === this.subscriptionSig) return
+    let sent = false
+    for (const ws of this.sockets.values()) {
+      if (ws.readyState !== WebSocket.OPEN) continue
+      try {
+        ws.send(JSON.stringify(['CLOSE', 'nochat-sub']))
+        ws.send(JSON.stringify(['REQ', 'nochat-sub', ...filters]))
+        sent = true
+      } catch { /* 单条发送失败不影响其它 */ }
+    }
+    if (sent) this.subscriptionSig = sig
+  }
   private connectOne(r: RelayConfig) {
     if (this.disposed || this.sockets.has(r.url)) return
     // 登记健康度（首次为连接中）
@@ -479,17 +513,8 @@ export class RelayClient {
         opened = true
         this.recordConnectSuccess(r.url) // 未隔离直接恢复；已隔离等探测 EOSE 再放回
         this.notifyOpen(r.url)
-        const recipients = [this.myPub, ...this.extraRecipients]
-        const filters: any[] = [
-          { [tagFilter(TAGS.recipient)]: recipients, since: this.since },
-          { kinds: [EVENT_KIND.GROUP], since: this.since }
-        ]
-        if (this.authors.length) filters.push({ authors: this.authors, kinds: [EVENT_KIND.PROFILE], since: this.since })
-        // 遇见：只订阅用户手选的区县；中继看不到更精确的位置。
-        if (this.areas.length) filters.push({
-          kinds: [EVENT_KIND.AREA_CARD, EVENT_KIND.AREA_REVOKE],
-          [tagFilter(TAGS.audience)]: this.areas, since: this.since
-        })
+        const filters = this.buildSubFilters()
+        this.subscriptionSig = JSON.stringify(filters)
         ws.send(JSON.stringify(['REQ', 'nochat-sub', ...filters]))
       }
       ws.onmessage = (m) => {
@@ -841,4 +866,5 @@ export class RelayClient {
 }
 
 export const relay = new RelayClient()
+
 
