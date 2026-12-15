@@ -196,3 +196,32 @@ node F:/AI智能体团队/程序员小T/_e2e_call.mjs
 6. **待补自动化（§六）按 Codex 拍板 1→2 执行**：气泡级断言（`[data-msg-id]`）/`naturalWidth>0`/语音气泡元素/connected 前置/CE-TXT-10 UI 输入发送往返/中继无明文 token/静音挂断失败记 FAIL。
 7. **待 DSH 复验（本轮不做）**：①`3baca83+9a3b13c` 构建上 CE-ACALL-06/07 的独立重跑；②`--live` 线上复核 `regs≥1` + SP-02/03 真机（等部署）；③`_e2e_call` mock relay 增加 EVENT 投递日志 `{sockId,sid,evId,ts}` 后复核「同一 offer 4 次」的投递路径。
 8. **本轮不重测**：relay 去重（9a3b13c）与 configure 缺陷（V080-relay-01）以外的断言保持 §二~§四原状。
+
+## 九、口径裁定、ID 映射与 relay 根因层（Codex #710 / #714，2026-12-15 23:34–23:46）
+
+### 1. CE-* 为唯一缺陷/验收口径（#710 拍板），旧编号只作台账别名
+
+| 旧别名（台账） | 矩阵 ID（唯一口径） | 含义 | 现状 |
+|---|---|---|---|
+| V080-call-01 | **CE-ACALL-01** | 空闲端收不到 1:1 来电（`installIncoming` 未在启动注册） | 修 `f1cb803`；`_e2e_call` run3/4/5 均 PASS |
+| V080-call-02 | **CE-ACALL-06 / CE-ACALL-07** | 重复/迟到信令重复处理 → 重协商后 error；含切视频 | 防护 `2a7fe26`→`3baca83`（call 层 ev.id 去重）→`9a3b13c`（relay 层 accept 全局去重）；**待 WB 复测** |
+| V080-call-03 | **CE-ACALL-02** 的超时抖动 | 12s 未双 connected（ICE/answer 时序） | FLAKY 口径：3 跑 ≥2 通；run5 又超时 1 次 |
+| V080-relay-01（P1，待修） | —（relay 配置项，非互动链路） | `configure()` 过滤器变更不刷新已 OPEN socket 的订阅（新联系人/群要等重连才收到） | 见 `docs/relay重复投递根因排查-0.8.0-dsh.md`；修复待 Codex |
+
+### 2. CE-ACALL-07 裁定（#710）
+
+- 在 `3baca83`（+`9a3b13c`）上重跑 3 次：**3 跑 ≥2 通且切视频稳定 → PASS**；否则 **P1/FLAKY**，不冒充通过。
+- 失败时在 0.8.0 发布说明如实写「视频切换重协商稳定性优化中」；**不阻塞文字/语音主链**，但**阻塞「视频通话完整」验收声明**。
+- 自动化补齐按 §六 1→2 由 Codex 执行（气泡级 `[data-msg-id]` / `naturalWidth>0` / 语音气泡元素 / connected 前置 / CE-TXT-10 真实 UI 输入发送 / 中继无明文 token / 静音/挂断失败记 FAIL）。
+
+### 3. relay 层根因与修复审计（#698 → #713/#714）
+
+- 根因（另一 DSH 排查，`docs/relay重复投递根因排查-0.8.0-dsh.md`，`05ac977`）：**非「一页多 socket」**；`relay.accept()`（`relay.ts:716-728`）只 verify 后逐个 handler 派发，**缺全局 ev.id 去重**；中继 `since=7d` 重放历史 + 多中继各投一次 → 同一事件进 handler N 次。`relaylog` 4 条 `nochat-sub` = 4 次页面加载（每页 2 次：setup 与 :129），`subCount=6` 是全局 REQ 计数误读。
+- 修复 `9a3b13c`：`accept()` 在 `verifyEvent` 之后按 `ev.id` 去重（模块级 `Set`，上限 2048，超出删最早插入项）；保留 `3baca83` call 层 `seenCallSignalIds` 兜底。
+- **DSH 独立审计（00:02）**：
+  - ✅ 位置正确：在 `verifyEvent` 之后（伪造事件不能污染去重表），单线程 + `await` 后同步 check/add，无并发窗口；有界 FIFO 2048（注释写 LRU，实为 FIFO 淘汰；命中不刷新顺序，属命名小疵）。
+  - ✅ 现有回归：`vitest` 17 文件 / **104 tests 全绿**（relay×7 + group×3 + call×3 + read-receipts + nc-number + circle-video×2，21s）；`vue-tsc --noEmit` exit 0。
+  - ⚠️ **审计提醒（P2，潜在回归，现网暂无影响）**：`accept()` 是**所有** EVENT 的唯一入口，包括 `queryOnce` 的 subId（`relay.ts:705-714`，`onEvent` 走 handlers）→ **同一事件若已从 live 订阅收过，之后 `queryOnce` 重查会被全局去重静默丢掉**（等满 ttl 8s 返回空）。目前唯一重叠：`GROUP_META`（live 经 `#p` 收下、`chat.ts:509` 处理）↔ `group.ts:328 fetchGroupMeta()` 用 `queryOnce` 重查 → 会被丢；但 `fetchGroupMeta` **全仓无调用点（死代码）**，所以现在没有线上影响。将来启用或任何「live 收过的 kind 再 queryOnce」都会失效。
+  - 建议修法：去重按 **subId 区分**（仅 `nochat-sub` / `nochat-backfill` 去重；`queryOnce` 生成的 `circle-*`/`nc-lookup-*`/`group-meta-*`/`relay-seed-*`/`nochat-version` 等 subId 放行），或给 `queryOnce` 一条 raw 旁路；并加一条单测：「live 已收的 GROUP_META 之后 fetchGroupMeta 仍能取到」。
+  - 复测口径（WB 侧）：按 #714 给 mock relay 记录 `EVENT 投递 {sockId, sid, evId, ts}`，定死投递路径；`3baca83+9a3b13c` 上 `siglog-B` 应只剩 1 offer/1 answer。
+
