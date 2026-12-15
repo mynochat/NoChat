@@ -141,8 +141,9 @@ export async function clearMissedCall(sid: string): Promise<void> {
 
 /** ICE 预热：后台建一条不传媒体的 pc，只收集候选，真正来电时连接更快。 */
 export function prewarmIce(): void {
-  // 群来电即使没在通话中也要能收到；App 启动调用 prewarmIce 时顺带装监听。
+  // 群来电/1:1 来电即使没在通话中也要能收到；App 启动调用 prewarmIce 时顺带装监听。
   installGroupCallListener()
+  installIncoming() // V080-call-01：空闲端冷启动必须注册 1:1 来电信令监听
   if (!callAvailable() || prewarmPc) return
   void refreshIceServers() // P0-2：预热时刷新
   try {
@@ -607,3 +608,4 @@ export function reset(emitIdle = true) {
 export function callAvailable(): boolean {
   return typeof RTCPeerConnection !== 'undefined' && !!(navigator.mediaDevices?.getUserMedia)
 }
+
