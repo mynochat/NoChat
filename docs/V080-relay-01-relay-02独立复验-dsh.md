@@ -54,3 +54,12 @@ node node_modules\vitest\vitest.mjs run "docs/relay-v080-独立复验.test.ts" -
 
 - 00d5cfd（relay-01）**行为上**：过滤器真变更场景正确（1 次 CLOSE+REQ、不新建 socket）；**但**「签名不变不发」在跨秒条件下不成立 → 记 **V080-relay-01 未闭环（复验不通过）**，建议维持 OPEN，修法见 §3。
 - d65b1f9（relay-02）**行为通过**：queryOnce 可收到实时已收过的事件（rawHandlers 旁路）。建议同时补断言「rawHandlers 不应收到被丢弃的重复内容额外触发」—— 目前 rawHandlers 对**每个** accept 的 EVENT 都回调（不分 subId），与既有行为一致，不新增缺陷，但重放放大时是放大器（见 §2 后果）。
+
+## 6. 二次复验（Codex `1afa48e`，2026-12-16 00:45）→ **PASS，V080-relay-01 可关闭**
+
+- 修复内容：`configure()` 的 `since` 只用 `if (!this.since)` 初算一次（relay.ts:415 区）；新增 `subSignature(filters)` 把每个 filter 的 `since` 置 0 再比较（:465 区）；`refreshSubscriptionsIfChanged()` 与 `onopen` 都用 `subSignature`（:522）。→ 时间窗不再进入签名。
+- 复跑（同一脚本，同一断言）：`node node_modules\vitest\vitest.mjs run "docs/relay-v080-独立复验.test.ts" --maxWorkers=2` → **3 passed (3)**；1 failed 的那条（同签名跨秒）现在 reqs 保持 1。
+- 扩展复跑：`relay-v080-behavior` + `relay-sub-refresh` + `relay-ack` + `relay-pool` + `relay-smart` + `relay-resilience` + `relay-quarantine` + 本独立脚本 → **8 files / 56 tests 全绿**（7.95s）。Codex 已把行为级回归入仓（`src/tests/relay-v080-behavior.test.ts`，3 条）。
+- 结论：**V080-relay-01 复验通过，可 CLOSED**（00d5cfd + 1afa48e 两次修复合并计）；V080-relay-02（d65b1f9）行为通过。
+- 残留提示（P3，不阻塞）：`since` 只在实例首次 configure 时算一次，长期不刷新页面时重放窗口会随时间增长（e.g. 开 30 天后重连会重放 37 天）；建议在显式 `reconnect()`/「重新连接」时重算 `since`，或每次 onopen 时以「now-7d」为下限重算（注意不要进签名）。
+- 小疵（沿用 §1 备注）：`acceptedEventIds` 仍为模块级 Set（跨 RelayClient 实例共享）。
