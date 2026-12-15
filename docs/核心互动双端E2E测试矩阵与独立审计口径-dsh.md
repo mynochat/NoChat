@@ -191,7 +191,7 @@ node F:/AI智能体团队/程序员小T/_e2e_call.mjs
 1. **ID 双轨合并（Codex 拍板 #710）**：以矩阵 `CE-*` 为唯一验收口径，台账写别名映射 —— `V080-call-01 = CE-ACALL-*` 空闲来电、`V080-call-02 = CE-ACALL-*` 切视频重协商、`V080-call-03 = CE-ACALL-*` 12s 超时；以后新增通话缺陷一律先入矩阵 `CE-*`。
 2. **call-02 根因层修复**：`relay.ts accept()` 加全局 ev.id 有界去重 LRU 2048（commit `9a3b13c`，保留 call.ts 两层去重兜底）——与本文件 §四.2 的「入口 ev.id 去重」配套。call-01/02/03 在新构建上的 3 跑复测（WorkBuddy）尚未回报 → CE-ACALL-06/07 仍「待复测」，不改 PASS。
 3. **CE-ACALL-07（切视频）拍板**：3 跑 ≥2 通且切视频稳定 → PASS；仍不稳 → 记 P1/FLAKY 进矩阵，不冒充通过，0.8.0 发布说明如实列「视频切换重协商稳定性优化中」；不阻塞文字/语音主链，但阻塞「视频通话完整」验收声明。
-4. **configure 缺陷入台账**：`V080-relay-01`（P1，待修）：`relay.configure()` 不向已 OPEN socket 重发过滤器，新增联系人/群后要等待重连才收到新作者事件。修法：过滤器签名变化→ 对已 OPEN socket CLOSE+REQ（或同 subId 重发），签名不变不发；修好后 `_e2e_core` 需断言「加好友后同一 socket 新过滤器生效」。
+4. **configure 缺陷入台账**：`V080-relay-01`（P1，待修）：`relay.configure()` 不向已 OPEN socket 重发过滤器，新增联系人/群后要等待重连才收到新作者事件。修法：过滤器签名变化→ 对已 OPEN socket CLOSE+REQ（或同 subId 重发），签名不变不发；修好后 `_e2e_core` 需断言「加好友后同一 socket 新过滤器生效」。（后已修：`00d5cfd` + `1afa48e`，见 §九.4/§十.4）
 5. **已读回执 CE-TXT-04**：维持 §四.1 的 PASS 改判（取最新消息 + 单调不回退 + 负例）。WorkBuddy W15 已同改并把该条移出待查/缺陷。
 6. **待补自动化（§六）按 Codex 拍板 1→2 执行**：气泡级断言（`[data-msg-id]`）/`naturalWidth>0`/语音气泡元素/connected 前置/CE-TXT-10 UI 输入发送往返/中继无明文 token/静音挂断失败记 FAIL。
 7. **待 DSH 复验（本轮不做）**：①`3baca83+9a3b13c` 构建上 CE-ACALL-06/07 的独立重跑；②`--live` 线上复核 `regs≥1` + SP-02/03 真机（等部署）；③`_e2e_call` mock relay 增加 EVENT 投递日志 `{sockId,sid,evId,ts}` 后复核「同一 offer 4 次」的投递路径。
@@ -206,7 +206,7 @@ node F:/AI智能体团队/程序员小T/_e2e_call.mjs
 | V080-call-01 | **CE-ACALL-01** | 空闲端收不到 1:1 来电（`installIncoming` 未在启动注册） | 修 `f1cb803`；`_e2e_call` run3/4/5 均 PASS |
 | V080-call-02 | **CE-ACALL-06 / CE-ACALL-07** | 重复/迟到信令重复处理 → 重协商后 error；含切视频 | 防护 `2a7fe26`→`3baca83`（call 层 ev.id 去重）→`9a3b13c`（relay 层 accept 全局去重）；**待 WB 复测** |
 | V080-call-03 | **CE-ACALL-02** 的超时抖动 | 12s 未双 connected（ICE/answer 时序） | FLAKY 口径：3 跑 ≥2 通；run5 又超时 1 次 |
-| V080-relay-01（P1，待修） | —（relay 配置项，非互动链路） | `configure()` 过滤器变更不刷新已 OPEN socket 的订阅（新联系人/群要等重连才收到） | 见 `docs/relay重复投递根因排查-0.8.0-dsh.md`；修复待 Codex |
+| V080-relay-01（**已 CLOSED**） | —（relay 配置项，非互动链路） | `configure()` 过滤器变更不刷新已 OPEN socket 的订阅（新联系人/群要等重连才收到） | **已修**：`00d5cfd`（过滤器变化→CLOSE+REQ 同 subId、无新 socket）+ `1afa48e`（since 只初算一次、订阅签名剔除 since）→ 复验通过/CLOSED（`95ea96f`；见 §十.4 与 `docs/V080-relay-01-relay-02独立复验-dsh.md`） |
 
 ### 2. CE-ACALL-07 裁定（#710）
 
@@ -224,11 +224,12 @@ node F:/AI智能体团队/程序员小T/_e2e_call.mjs
   - ⚠️ **审计提醒（P2，潜在回归，现网暂无影响）**：`accept()` 是**所有** EVENT 的唯一入口，包括 `queryOnce` 的 subId（`relay.ts:705-714`，`onEvent` 走 handlers）→ **同一事件若已从 live 订阅收过，之后 `queryOnce` 重查会被全局去重静默丢掉**（等满 ttl 8s 返回空）。目前唯一重叠：`GROUP_META`（live 经 `#p` 收下、`chat.ts:509` 处理）↔ `group.ts:328 fetchGroupMeta()` 用 `queryOnce` 重查 → 会被丢；但 `fetchGroupMeta` **全仓无调用点（死代码）**，所以现在没有线上影响。将来启用或任何「live 收过的 kind 再 queryOnce」都会失效。
   - 建议修法：去重按 **subId 区分**（仅 `nochat-sub` / `nochat-backfill` 去重；`queryOnce` 生成的 `circle-*`/`nc-lookup-*`/`group-meta-*`/`relay-seed-*`/`nochat-version` 等 subId 放行），或给 `queryOnce` 一条 raw 旁路；并加一条单测：「live 已收的 GROUP_META 之后 fetchGroupMeta 仍能取到」。
   - 复测口径（WB 侧）：按 #714 给 mock relay 记录 `EVENT 投递 {sockId, sid, evId, ts}`，定死投递路径；`3baca83+9a3b13c` 上 `siglog-B` 应只剩 1 offer/1 answer。
-﻿
+
 ### 4. V080-relay-01/02 修复与 DSH 独立复验（`00d5cfd` + `d65b1f9`，00:38–00:50）
 
 - 修复：`00d5cfd` configure 过滤器签名变化 → 已开 socket 同 subId `CLOSE`+`REQ`（`buildSubFilters`/`refreshSubscriptionsIfChanged`）；`d65b1f9` 新增 `rawHandlers`，`queryOnce` 改走 raw 旁路，`accept()` 对重复事件只跳过常驻 handlers（`rawHandlers` 始终回调）。
 - **新增行为回归**（DSH 补，`src/tests/relay-dedupe-queryonce.test.ts`，commit `d21a18e`，3 条；真实签名事件 + FakeWS + fake-indexeddb）：① 同 ev.id 两次投递 → 常驻 handler 只 1 次；② 之后 `queryOnce` 重查仍回调 1 次且常驻 handler 不重复；③ `configure` 新增 author → 已开 socket 收 `["CLOSE","nochat-sub"]` + `["REQ","nochat-sub",{authors:["authorX"]}]`、无新 socket、同签名不重发；④ 真实场景：live 收过 GROUP_META(rev=1 改名) 后 `fetchGroupMeta()` 仍返回 owner 正确、rev=1，且 DB 群名已更新。
-- **红→绿证明**：快照 `_snap_relay_9a3b13c`（旧版 `9a3b13c`，缺 00d5cfd/d65b1f9）3/3 失败（① `got=[]`；③ `sent` 无 CLOSE；④ `roles.rev=0`）；HEAD `d65b1f9` 3/3 通过 → 测试非空转，确实覆盖两处修复。
-- **全量门禁**（HEAD `d65b1f9` + 新测试）：`vue-tsc --noEmit` exit 0；`vitest run` **778/778**（300 suites，177s）全绿。
+- **红→绿证明**：快照 `_snap_relay_9a3b13c`（旧版 `9a3b13c`，缺 00d5cfd/d65b1f9）3/3 失败（① `got=[]`；③ `sent` 无 CLOSE；④ `roles.rev=0`）；HEAD（含 `00d5cfd`/`d65b1f9`/`1afa48e`；00:33 首次通过、00:57 在 `40bc809` 复跑 3/3）通过 → 测试非空转，确实覆盖修复。
+- **全量门禁**（HEAD `b7fd359`，含 `1afa48e`，+ 新测试；00:38 运行）：`vue-tsc --noEmit` exit 0；`vitest run` **778/778**（300 suites，177s）全绿。
 - 审计备注（P3，不阻塞）：a) `configure()` 每次重算 `since=now-7d` 且 since 在签名里 → **跨秒后即使过滤器未变也会再 CLOSE+REQ 一次**（「签名不变不重发」只在同秒成立）；配合 `9a3b13c` 去重不会重复处理，只多一次历史重放流量（可把 since 固定到订阅建立时或签名排除 since）。b) `rawHandlers` 收到**所有** accepted 事件（不限 filter）：13 处 `queryOnce` 回调中 12 处有 kind/结构守卫；仅 `version-beacon.ts:46` 无 kind 守卫（先 verifyEvent 再 JSON.parse，靠 version/ts 结构兜底，当前无实害）→ 建议补 `if (ev.kind !== EVENT_KIND.VERSION_BEACON) return`。c) 00d5cfd 覆盖完整：`authors/areas/extraRecipients` 唯一赋值点就是 configure（relay.ts:392-394）。
+- **与另一 DSH 复验合流（00:57）**：relay-01 的二次缺陷（`since` 进签名 → 跨秒 configure 重发 REQ）由另一 DSH 检出（台账 §十六，`b7fd359`）→ Codex `1afa48e` 修（since 只初算一次 + `subSignature` 剔除 since）→ 另一 DSH 复验通过并 CLOSED（`95ea96f`）；本文件 §十.4 备注 a) 随之闭环。**残留 P3**：since 长期不刷新 → 长驻页面重连后重放窗口 >7 天（显式 reconnect() 时重算、不进签名）；`acceptedEventIds` 为模块级 Set 跨实例共享（单例无碍，已注明）。
