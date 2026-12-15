@@ -205,6 +205,11 @@ function onBookCall(e: Event) {
   void store.send(detail.peer, { type: 'text', text }).catch(() => { /* 发不出去用户可手动重试 */ })
 }
 
+function replaceEntry(target: string, extraQuery: Record<string, string | null | Array<string | null>> = {}) {
+  const r = router.resolve(target)
+  void router.replace({ path: r.path, query: { ...r.query, ...extraQuery }, hash: r.hash })
+}
+
 onMounted(async () => {
   window.addEventListener('nochat:book-call', onBookCall as EventListener)
   // 层 2：安卓壳——系统级来电界面的接听/拒接动作，直接驱动 WebRTC。
@@ -248,6 +253,8 @@ onMounted(async () => {
     // 手机本机无需门禁：清除上一会话可能遗留的锁屏标志，确保冷启动直达聊天页。
     try { sessionStorage.removeItem('nochat_locked'); sessionStorage.removeItem('nochat_face_bypass') } catch { /* 忽略 */ }
     await store.init()
+    // V080-pc-01：等路由完成初始导航再判入口，避免冷启动深链被 route.path='/' 竞态覆盖。
+    await router.isReady()
     // 冷启动竞态纠正：'/' 的重定向在 store init 完成前就按"无身份"判了落点，
     // 有身份的老用户会被卡在登录页。init 完成后按真实身份状态纠偏一次：
     //   有身份却被落在登录页（非扫码批准/非被移出）→ 送回正常落地页；
@@ -255,11 +262,11 @@ onMounted(async () => {
     if (store.myPub) {
       const stuckOnEntry = (route.path === '/identity' || route.path === '/add-device')
         && !store.deviceRemoved && !route.query.s
-      if (stuckOnEntry) router.replace(resolveEntry(true, navigator.userAgent, deviceType() !== 'phone' && navigator.maxTouchPoints > 1))
+      if (stuckOnEntry) replaceEntry(resolveEntry(true, navigator.userAgent, deviceType() !== 'phone' && navigator.maxTouchPoints > 1))
     } else if (!['/identity', '/add-device', '/recovery', '/install', '/v'].some(x => route.path.startsWith(x))) {
       // /v*（视频号 + 游客只读 /v/:pub/:q）对无身份游客开放：公开视频不需要身份（裁决④/⑦）
       // 带上 query（如邀请码 ?c=）：建完身份 enterMain 还要靠它续上加好友流程
-      router.replace({ path: resolveEntry(false, navigator.userAgent, deviceType() !== 'phone' && navigator.maxTouchPoints > 1), query: route.query })
+      replaceEntry(resolveEntry(false, navigator.userAgent, deviceType() !== 'phone' && navigator.maxTouchPoints > 1), route.query)
     }
     if (store.myPub && !store.recoveryConfirmed) {
       phrase.value = sessionStorage.getItem('nochat_pending_phrase') || ''
@@ -467,3 +474,5 @@ function onRoleButtonKey(e: KeyboardEvent) {
 .nc-social-banner__text { flex: 1; min-width: 0; }
 .nc-social-banner__x { border: 0; background: transparent; color: var(--text-tertiary); font-size: 20px; line-height: 1; cursor: pointer; }
 </style>
+
+
