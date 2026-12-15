@@ -49,5 +49,7 @@ if ('serviceWorker' in navigator) {
 }
 // 层 2：缓存自愈（2026-12-14）：服务器版本比本包新 → 清 Cache Storage + 反注册旧 SW + 重载一次。
 // 目的：手机上删掉桌面图标后再用浏览器打开，不会还跑着旧包里的旧落地逻辑。
-void runCacheGuard()
+// V080-pc-03：版本自愈移出首屏关键路径，首帧后再跑，避免启动期 fetch/purge/reload。
+setTimeout(() => { void runCacheGuard() }, 2500)
+
 

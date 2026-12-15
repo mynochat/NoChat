@@ -222,7 +222,8 @@ onMounted(async () => {
     void onCallRejected(() => { rejectIncoming() })
   }
   navigator.serviceWorker?.addEventListener('message', onPushMessage as unknown as EventListener)
-  prewarmIce() // 层 0：启动即预热 ICE，将来电时更快接通
+  // V080-pc-03：预热移到首屏后，避免启动关键路径阻塞；监听在首帧后挂载仍能接来电
+  window.setTimeout(() => prewarmIce(), 350)
   document.addEventListener('keydown', onRoleButtonKey)
   applyTheme()
   applyFontScale()
@@ -301,7 +302,7 @@ function onRoleButtonKey(e: KeyboardEvent) {
 </script>
 
 <template>
-  <div v-if="booting" class="nc-loading">正在打开…</div>
+  <div v-if="booting" class="nc-boot-app" aria-label="NoChat 正在打开"><div class="nc-boot-app__logo"><img :src="logoSrc" alt="" /></div><div class="nc-boot-app__name">NoChat</div><div class="nc-boot-app__hint">正在打开…</div></div>
 
   <!-- 刷脸门禁已移除：手机本机无需刷脸解锁 -->
 
@@ -473,6 +474,13 @@ function onRoleButtonKey(e: KeyboardEvent) {
 }
 .nc-social-banner__text { flex: 1; min-width: 0; }
 .nc-social-banner__x { border: 0; background: transparent; color: var(--text-tertiary); font-size: 20px; line-height: 1; cursor: pointer; }
+.nc-boot-app { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: linear-gradient(160deg, #67C9F7 0%, #2F6FED 52%, #183AF0 100%); color: #fff; }
+.nc-boot-app__logo { width: 96px; height: 96px; border-radius: 22px; background: rgba(255,255,255,.18); display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.nc-boot-app__logo img { width: 96px; height: 96px; object-fit: contain; display: block; }
+.nc-boot-app__name { font-size: 26px; font-weight: 700; letter-spacing: .5px; }
+.nc-boot-app__hint { font-size: 13px; opacity: .82; }
 </style>
+
+
 
 

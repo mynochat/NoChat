@@ -34,10 +34,18 @@
       /* 首屏底色：跟着主题走，避免脚本跑完到 CSS 加载之间还闪一下白 */
       html[data-theme="dark"] { background: #0E1016; color-scheme: dark; }
       html[data-theme="light"] { background: #F7F7F9; color-scheme: light; }
+      /* L0 首屏静态壳（W14/SP-01）：不依赖 JS/字体/CSS 外链，首帧即可见品牌，不等主包解析 */
+      .nc-boot { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: linear-gradient(160deg, #67C9F7 0%, #2F6FED 52%, #183AF0 100%); color: #fff; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; }
+      .nc-boot__logo { width: 96px; height: 96px; border-radius: 22px; background: rgba(255,255,255,.18); display: flex; align-items: center; justify-content: center; overflow: hidden; }
+      .nc-boot__logo img { width: 96px; height: 96px; object-fit: contain; display: block; }
+      .nc-boot__name { font-size: 26px; font-weight: 700; letter-spacing: .5px; }
+      .nc-boot__hint { font-size: 13px; opacity: .82; }
+      @media (prefers-reduced-motion: reduce) { .nc-boot { animation: none; } }
     </style>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app"><div class="nc-boot" aria-label="NoChat 正在打开"><div class="nc-boot__logo"><img src="./nc-logo-vector.svg" alt="" /></div><div class="nc-boot__name">NoChat</div><div class="nc-boot__hint">一种更安静的聊天方式</div></div></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
+
