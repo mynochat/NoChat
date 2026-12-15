@@ -1,0 +1,185 @@
+﻿# 核心互动双端 E2E · 测试矩阵与独立审计口径（DSH）
+
+> 回应 Codex #665-2 / #706（2026-12-15 23:3x）｜作者 DSH｜范围：文字 / 语音 / 图片 / 文件 / 语音电话 / 视频电话 / 群聊 **7 条链路**，双端 A↔B 真链路
+> 执行：WorkBuddy `_e2e_core.mjs` / `_e2e_call.mjs`（本地 NIP-01 中继 + 两个独立 Edge profile）；独立审计与门禁判定：DSH（本文件）
+> 基线产物：`F:/AI智能体团队/程序员小T/_e2e_core/`（results.json/REPORT.md/shots）、`_e2e_call/`（results.json/siglog-A/B.json/relaylog.json/shots）；首轮报告 `docs/design/W15-核心互动双端E2E验收-20261215.md`
+
+## 一、口径总纲
+
+1. **双端真链路 ≠ 单测**：A、B 两个独立浏览器 profile、各自独立身份（不同密钥）、各自连同一中继；真实签名/加密/订阅/投递/落库/渲染。任何一条 P0 链路的 **发布门禁** 必须由该形态（证据等级 A）给出；单测（等级 B）只作回归补充，不替代 A。
+2. **等级定义**
+   - **A-链路**：双端脚本，走「A 端产生 → 中继事件 → B 端解密落库 + B 端 UI 呈现」，断言跨端。
+   - **A-API**：双端脚本但发射/接收通过 `import('/src/core/*.ts')` 模块 API（`send()`/`startOutgoing()`/`acceptIncoming()`…），不经真实 UI 输入/点击。**A-API 与 A-UI 必须分开标注**；当前首轮脚本大部分是 A-API，只有 2 项 A-UI（B 聊天页/群页显示）。
+   - **B**：`src/tests` vitest 单测/组件测试（离线、确定性）。
+   - **C**：真机（手机/两端真实设备 + 公网中继/TURN）人工验收；`display-mode: standalone`、真实音视频、切网、推送都在这一级。
+   - **D**：静态/源码审计（DSH 行号级对照）。
+3. **判定词**：`PASS`（当次全断言通过，证据可复核）/ `FAIL`（断言失败，必须登记缺陷）/ `PARTIAL`（部分通过或断言不足，**必须写清哪条断言没成立**，不得当 PASS 用）/ `BLOCKED`（外部条件缺失，须附因 + 替代验证 + 责任人 + 期限）/ `FLAKY`（同一构建重跑不稳定，单独记录，不算 PASS）。
+4. **一票否决**：任何一条 P0 链路无 A 级 PASS 且无经老板/Codex 认可的 BLOCKED 说明 → **不得发版**（写入 0.8.0 发布门禁）。
+
+## 二、测试矩阵（A↔B 双端，基线：ae1bcd2 首轮 / 后续修复 commit 复测）
+
+列：ID｜链路｜场景（步骤要点）｜双端断言（发送端 / 接收端 / 中继·DB）｜等级｜首轮基线｜门禁
+（首轮基线来自 `_e2e_core/results.json` 24 项 + `_e2e_call` 13 项）
+
+### 0. 准备（前置，失败则整轮作废）
+
+| ID | 场景 | 断言 | 等级 | 基线 | 门禁 |
+|---|---|---|---|---|---|
+| CE-PRE-01 | 双端各自建身份（fresh profile） | A.pub ≠ B.pub；各自 DB 有身份；两端页面到达可操作态 | A-UI | PASS | P0 |
+| CE-PRE-02 | 两端连同一本地中继（`ws://127.0.0.1:7790`） | 各 1 条 socket；`relaylog` 有 REQ/EOSE；subCount>0 | A | PASS | P0 |
+| CE-PRE-03 | 好友握手：B 发请求→A 收件箱→A 通过 | B 侧 pending；A 侧收件箱出现；通过后 **双方 contactList 互含**；A 的收件箱清空 | A-API | PASS | P0 |
+| CE-PRE-04 | 取对端 xpub | B 侧能读到 A.xpub、A 侧能读到 B.xpub，且与身份一致 | A-API | PASS | P0 |
+| CE-PRE-05 | 端口/进程卫生 | CDP 端口独立且空闲；结束后 `taskkill /T` 清理；不污染他端产物（历史教训：9346 串页造成 5 条假 FAIL） | D | 需每轮自检 | P0 |
+
+### ① 文字（TXT）
+
+| ID | 场景 | 断言 | 等级 | 基线 | 门禁 |
+|---|---|---|---|---|---|
+| CE-TXT-01 | A→B 文本 | B DB 有该消息且 `plaintext` 含本轮唯一 token；**B 聊天页气泡**显示（非整页 textContent）；中继事件 `content` 为密文（不含明文 token） | A-链路 | PASS（DB）+PASS（UI DOM） | P0 |
+| CE-TXT-02 | 引用回复 replyTo | A 发送带 replyTo=msg1.id；B 侧 `replyTo` 原样落库 | A-API | PASS | P1 |
+| CE-TXT-03 | 转发 forwarded/forwardFrom | B 侧 `forwarded=true`、`forwardFrom` 原样 | A-API | PASS | P1 |
+| CE-TXT-04 | 已读回执（**取最新消息**） | B 对**最新**来信发回执 → A 侧 `loadReadTable(pubB)[pubB].upTo === 最新消息id`；旧消息回执**不回退**（单调规则 `read-receipts.ts:47`，单测 `read-receipts.test.ts:78-88`）；负例：非联系人/不存在 upTo 丢弃 | A-API | **PARTIAL→改判 PASS**（见 §四.1） | P0 |
+| CE-TXT-05 | 撤回（2 分钟内） | B 侧 `recalled=true`、`plaintext=''`；A 侧同；UI 显示已撤回 | A-API | PASS | P0 |
+| CE-TXT-06 | 撤回负例（>2min / 非发送者） | 超窗或非本人撤回被拒（recall=false / 无变化）——**首轮未覆盖，须补** | A-API | 未覆盖 | P1 |
+| CE-TXT-07 | 删除仅本机 | A 删后 A DB 无、B 仍有（服务端不下发删除） | A-API | PASS | P1 |
+| CE-TXT-08 | 断线补投 | B 离线→A 发→B 重连→B 收到（同 ev.id 只一条） | A | 未覆盖 | P1 |
+| CE-TXT-09 | 重复投递去重 | 中继重发同 `ev.id` → 应用层只落一条/只处理一次（call-02 同源，`3baca83` ev.id 去重） | A | 未覆盖（call 侧已发现） | P0（跨链路） |
+| CE-TXT-10 | 真实 UI 发送 | 在聊天页输入框键入+回车/点发送 → 对端收到（**A-UI**；首轮未做，是最大口径缺口） | A-UI | 未覆盖 | P0（发版前至少 1 条） |
+
+### ② 语音消息（VOICE）
+
+| ID | 场景 | 断言 | 等级 | 基线 | 门禁 |
+|---|---|---|---|---|---|
+| CE-VOICE-01 | A→B voice 消息 | B 侧 `type=voice`、`mime=audio/ogg`、`durationMs=1500`、`dataUrl` 保留 | A-API | PASS | P0 |
+| CE-VOICE-02 | B 聊天页呈现 | 语音气泡/播放器元素出现（非纯文本命中） | A-API | PASS（PASS 判据需加强，见 §三） | P0 |
+| CE-VOICE-03 | 真实录音手势（按住说话） | 长按录音→松开发送→对端播放（真机/人工） | C | 未覆盖 | P1（真机） |
+| CE-VOICE-04 | 播放真实可听 | 录音编码为真实可播 ogg；对端可播放（当前为假字节占位） | C | 未覆盖（占位载荷） | P1（真机） |
+
+### ③ 图片（IMG）
+
+| ID | 场景 | 断言 | 等级 | 基线 | 门禁 |
+|---|---|---|---|---|---|
+| CE-IMG-01 | A→B image | B 侧 `type=image`、`mime=image/png` | A-API | PASS | P0 |
+| CE-IMG-02 | B 聊天页渲染 | 消息气泡内 `<img>` 存在且 `complete && naturalWidth>0`（首轮只数 `imgs:1`） | A-API | PASS（弱断言，须加 naturalWidth） | P0 |
+| CE-IMG-03 | 选中图片→发送（UI 链路） | 文件选择器（CDP `DOM.setFileInputFiles`）→预览→发送→对端渲染 | A-UI | 未覆盖 | P1 |
+| CE-IMG-04 | 大图压缩/失败兜底 | 超大图压缩/拒发提示，不崩 | C / B | 未覆盖 | P2 |
+
+### ④ 文件（FILE）
+
+| ID | 场景 | 断言 | 等级 | 基线 | 门禁 |
+|---|---|---|---|---|---|
+| CE-FILE-01 | A→B file | B 侧 `type=file`、`fileName=核心E2E.txt`、`mime=text/plain` | A-API | PASS | P0 |
+| CE-FILE-02 | B 聊天页显示文件名 | 气泡内出现文件名（**限定气泡**） | A-API | PASS | P0 |
+| CE-FILE-03 | 下载/打开 | B 点文件能触发保存/预览（headless 可查 `download` 事件或 blob URL 生成） | A-UI | 未覆盖 | P1 |
+| CE-FILE-04 | 超限/类型 | 超大小/受限类型有提示 | B | 未覆盖 | P2 |
+
+### ⑤ 语音电话（ACALL）
+
+| ID | 场景 | 断言 | 等级 | 基线 | 门禁 |
+|---|---|---|---|---|---|
+| CE-ACALL-01 | 空闲端收来电 | B **未先拨出**、冷启动空闲，A `startOutgoing` 后 B `onIncoming` 触发（≤6s） | A-API | 首轮 BLOCKED→**修 f1cb803 后 PASS**（V080-call-01） | P0 |
+| CE-ACALL-02 | 接听→双方 connected | `acceptIncoming` 后 `getState()` 双 connected（≤12s） | A-API | 3 跑 2 通（1 次超时=call-03 抖动） | P0（3 跑 ≥2） |
+| CE-ACALL-03 | 媒体轨 live | **在 connected 前提下**：本地 audio live 且远端 audio live（A/B 都查） | A-API | PASS（但 run4 出现 connected=FAIL 时该项仍 PASS → 判据需前置 connected，见 §三） | P0 |
+| CE-ACALL-04 | 静音 | `setMuted(true)` → 本地音轨 `enabled=false`，恢复后可 true | A-API | PASS | P1 |
+| CE-ACALL-05 | 挂断 | 任一端 `endCall` → 双方 `ended/idle`，轨 closed | A-API | 部分（受重协商失败影响） | P0 |
+| CE-ACALL-06 | 重复/迟到信令去重 | 同 `ev.id` 重复投递/重复 answer/过期 offer 被忽略，不进 catch 置 error；重协商成功 | A-API | 首轮复现（V080-call-02）→ `3baca83` 待复测 | P0 |
+| CE-ACALL-07 | 通话中切视频（重协商） | `switchCallMode(true)` → 双方 connected + video live 轨（A/B 均查）、远端视频轨出现、不 error | A-API | PARTIAL/error（call-02 同根因，待 `3baca83` 复测） | P0（或降级 P1 由 Codex 拍板） |
+| CE-ACALL-08 | 拒接/超时/忙线 | 拒接→主叫收到 ended；无应答超时→回 idle；通话中再来电→忙线提示 | A-API + B | 未覆盖 | P1 |
+| CE-ACALL-09 | 关闭/切后台/断网恢复 | 通话中切后台再回、断网重连（call-rescue/callkeep） | C | 未覆盖（单测 call-rescue/callkeep B） | P1（真机） |
+| CE-ACALL-10 | 真机双端 + 公网中继/TURN | 两真机互拨，听得到、可静音、可挂断；TURN 凭证可用 | C | **BLOCKED**（需真机/公网 TURN；run 注：本地中继 + headless fake media 不等价） | P0 发布前真机抽验 1 次 |
+
+### ⑥ 视频电话（VCALL）
+
+| ID | 场景 | 断言 | 等级 | 基线 | 门禁 |
+|---|---|---|---|---|---|
+| CE-VCALL-01 | 拨视频→接听→双方 connected | `startOutgoing({video:true})` + `acceptIncoming` → 双 connected | A-API | BLOCKED→随 call-01 修复可跑 | P0 |
+| CE-VCALL-02 | 双向视频轨 live | 本地/远端 video live（fake media 设备）；远端 video 元素有画面尺寸（`videoWidth>0`） | A-API | 未覆盖（headless fake 可造流，`getUserMedia(video)` PASS） | P0（headless 级） |
+| CE-VCALL-03 | 切语音/切视频 | `switchCallMode(false/true)` 双向状态与轨一致 | A-API | 未覆盖（同 call-02 重协商风险） | P1 |
+| CE-VCALL-04 | 真机双向视频 | 两真机视频通话；画面/声音/切轨 | C | BLOCKED | P0 发布前真机抽验 1 次 |
+
+### ⑦ 群聊（GRP）
+
+| ID | 场景 | 断言 | 等级 | 基线 | 门禁 |
+|---|---|---|---|---|---|
+| CE-GRP-01 | 建群 + 邀 B | B 侧群存在且 `members=2`；A 侧同 | A-API | PASS | P0 |
+| CE-GRP-02 | 群消息送达 + UI | B 群页气泡显示本轮 token（**限定气泡**）；DB 落库 | A-链路 | PASS | P0 |
+| CE-GRP-03 | 改群名同步 | 先邀后改：B 侧群名同步（`GROUP_META`）；乱序（先改后邀）B 不回补（记录口径，非缺陷） | A-API | PASS（按真实顺序） | P1 |
+| CE-GRP-04 | 改群公告同步 | B 侧 `announcement` 同步 | A-API | PASS | P1 |
+| CE-GRP-05 | 本群昵称 | `getGroupNick` 读到设定值；对端显示群昵称 | A-API | PASS | P1 |
+| CE-GRP-06 | 踢人/退群/转让/解散 | 双端生效（成员表变化 + 系统消息） | A-API + B | 未覆盖（单测 group-kick/leave/manage B） | P1 |
+| CE-GRP-07 | 群通话 | 群呼→成员收到→接听→媒体 | A-API + B | 未覆盖 | P2 |
+| CE-GRP-08 | 群消息加密 | 中继事件 `content` 为密文，不含群明文 token | A（中继日志） | 未覆盖（须补） | P0 |
+
+## 三、首轮断言审计（DSH 独立复核，防假 PASS）
+
+对 `_e2e_core.mjs` / `_e2e_call.mjs` / `results.json` / `REPORT.md` 的独立核查：
+
+1. **数字一致性**：`_e2e_core/results.json.summary` = total 24 / pass 20 / fail 0 / partial 1 / blocked 2 / notes 1，与 `REPORT.md` 一致（逐项 24 条对账 ✓）。`_e2e_call` 13 项（run4: 10 PASS/2 PARTIAL；run5: 9 PASS/1 FAIL/2 PARTIAL——**同一构建波动**，见 §四.2）。
+2. **已读回执 PARTIAL → 判为口径/顺序问题，改判 PASS**（详见 §四.1）。WorkBuddy 已同步改 W15。
+3. **弱断言清单（必须加固，否则后续可能「假 PASS」）**
+   - a) `CE-TXT-01` UI 断言为 `textContent.includes(token)`（整页）→ 可能被通知/预览/日志等非气泡元素命中。**改**：`document.querySelector('.nc-msg, [data-msg-id]')` 气泡内匹配，且断言 `data-msg-id` 对应本次消息 id。
+   - b) `CE-VOICE-02` `{"textHit":false,"imgs":0,"hasFileName":false}` 判 PASS 仅说明「不是文本/图片/文件」→ **不能证明语音气泡渲染**；需断言语音气泡元素/时长/播放按钮存在。
+   - c) `CE-IMG-02` `imgs:1` 未验 `naturalWidth>0`/`complete`（破图也 PASS）。
+   - d) `CE-ACALL-03` 媒体轨 PASS 判据未要求先 connected：run4 出现 `connected=FAIL`（A=idle）但 `media PASS`（远端 audio live 是 B 侧残留轨）→ **PASS 条件须加 `connected 双方`**，否则误导。
+   - e) `静音` / `挂断` / `切视频` 在失败时给 PARTIAL 而非 FAIL → 若沿用，必须把 PARTIAL 计入「未过」并禁发版；建议 PARTIAL 仅用于「断言不足」，实际断言失败一律 FAIL。
+   - f) 关键链路（文本/语音/图片/文件/群消息）发送全部走模块 API，**真实 UI 输入/选文件/按发送按钮**未覆盖（W15 NOTES 已承认多选；但发送本体的 UI 也未做）→ 发版前至少补 1 条 A-UI 往返（CE-TXT-10）。
+   - g) 已读回执、群改名等「时序/顺序」项，断言要用「状态到达」轮询（现有 `poll` 已如此，good），不要固定 sleep；失败要记录最后状态（已做）。
+   - h) 中继侧目前没有「无明文泄露」断言：`relayState.events` 里应查所有 `content` 均不包含本轮 token（文本/群消息/文件名）→ 补一条全局断言（廉价且高价值）。
+4. **环境/端口**：脚本用 7790/7791 中继 + 9371-9374 CDP；须先确认端口空闲，并在结束时 `taskkill /T`（脚本已做，审计保留）；**不要与其他 E2E（E2.2 的 9346/9348、启动审计 9360/9363）共用**。
+5. **可复核性**：results.json + REPORT + shots + siglog/relaylog 齐全；建议每轮在 REPORT 头部写 `git rev-parse --short HEAD` 与构建时间（W15 首轮有 ae1bcd2，补充段落有 commit）。
+
+## 四、DSH 独立复核结论（首轮）
+
+### 1. 已读回执（W15 §二.1，首轮 PARTIAL）→ **判为测试口径/顺序问题，非缺陷；改判 PASS**
+
+- 事实链：序列 A 先后发 `TEXT1(d8970bdd)` → `REPLY(text2)` → `FWD(text3)`（`_e2e_core.mjs` L228-238），B 之后才进聊天页 → `ChatView.vue:314-322 maybeSendReadReceipt()` 对**最新一条**来信（=FWD `39a4e827…`）自动发回执；脚本 L241 又手动 `sendReadReceipt(pubA, msg1.id)` 回**旧**消息 → 被 `src/core/read-receipts.ts:47` 单调规则拒绝（`prev.msgTs > msgTs` → 保持 `upTo=39a4e827`）。
+- 单测口径一致：`src/tests/read-receipts.test.ts:78-88`（先 m2 后 m1 → 保持 m2），且有非联系人/不存在 upTo 负例（L91-102）。
+- 结论：**不是缺陷**；`upTo` 记录正确反映「已读到最新消息」。矩阵口径改为 CE-TXT-04：断言取最新消息 + 单调不回退 + 负例。W15 已改。
+
+### 2. 通话（V080-call-01/02/03）
+
+- call-01（空闲端收不到 1:1 来电）：根因 `call.ts:413 installIncoming()` 未在启动注册，`prewarmIce()` 只挂群监听 → 修 `f1cb803` → `_e2e_call` run3/4/5 均「B 空闲收到来电」PASS。
+- call-02（切视频重协商后双端 error）：首轮诊断「多 answer 致 A error / 重复 offer 致 B error」→ 防护 `2a7fe26` 后仍复现（W15 §七）→ Codex `3baca83` 信令入口按 `ev.id` 去重（二版）；**截至 23:3x 尚无 `3baca83` 后的复测**，矩阵 CE-ACALL-06/07 记「待复测」。
+- call-03（3 跑 1 次 12s 未双 connected，ICE/answer 时序抖动，run5 又现 1 次 FAIL）：「3 跑 ≥2 通」口径保留，单次超时记 FLAKY，不算 PASS 也不算缺陷；若 3 跑有 2 次失败 → 升 P1。
+- 弱断言 d) 已在 §三.3 记录。
+
+### 3. 其他
+
+- 群改名顺序（先邀后改 PASS；先改后邀 B 不回补）→ 属测试顺序，「入群前改好名随邀请带」为体验优化项，不作阻塞。
+- BLOCKED 2 项（语音/视频电话首轮）在 call-01 修复后已可部分自动跑；剩余真机/C 级项（CE-ACALL-10、CE-VCALL-04、CE-VOICE-03/04）保留 BLOCKED + 真机抽验作为发版前动作。
+
+## 五、发版门禁（核心互动部分）
+
+- **G1 工具门**：`vue-tsc --noEmit` exit 0；`vitest run` 全绿；`vite build` 成功（构建产物用于真机/部署）。
+- **G2 双端门**：`_e2e_core.mjs` + `_e2e_call.mjs` 在**该发布候选构建**上：`fail=0`；P0 项全 `PASS`（或经认可的 `BLOCKED` + 真机抽验记录）；结果与 REPORT 数字一致；脚本头部记录 commit。
+- **G3 稳定性**：通话/时序类（CE-ACALL-02/06/07、CE-VCALL-01/02）连续 **3 跑 ≥2 全通**；不满足 → FLAKY 或不通过；发布前 1 次全量双端跑在干净端口 + fresh profile。
+- **G4 结构门**：中继日志无明文 token 泄露（CE-TXT-01/GRP-08 的中继断言）；同 ev.id 重复投递只处理一次（CE-TXT-09/ACALL-06）。
+- **G5 真机**：CE-ACALL-10 语音真机、CE-VCALL-04 视频真机、CE-VOICE-03/04 真实录音、CE-ACALL-09 切后台/断网 —— 发布前各抽 1 次并记录（可 BLOCKED 延期但须老板/Codex 书面同意）。
+- **G6 缺陷闭环**：任一 FAIL 必须台账五件套（根因：文件:行 / 修复 commit / 回归用例 / 复测证据 / brain 判例）+ 本矩阵对应行状态翻转。
+- **G7 独立审计**：DSH 在干净目录/端口**独立重跑一次**（不复用 WorkBuddy 运行目录），对比 results.json 逐项；抽样复核 3 条 PASS 的原始证据（中继日志/DB 断言/截图像素）；审计结论写入本文件与群。
+
+## 六、待补自动化（Codex 补自动化与回归，按优先级）
+
+1. `_e2e_core.mjs`：加中继明文泄露全局断言 + 气泡级 UI 断言（`[data-msg-id]`）+ `naturalWidth>0` + 语音气泡元素断言 + 发送 UI 往返（CE-TXT-10）+ 撤回负例（CE-TXT-06）+ 断线补投/重复去重（CE-TXT-08/09）。
+2. `_e2e_call.mjs`：`connected` 前置进媒体轨/静音/挂断断言；`3baca83` 后重测 CE-ACALL-06/07；加拒接/超时/忙线（CE-ACALL-08）；补视频通话（CE-VCALL-01/02/03）；跑 3 次出稳定性表。
+3. 群管理双端（CE-GRP-06）+ 群通话（CE-GRP-07）视排期。
+4. 脚本参数化 `--base/--out/--relay/--portA/--portB` 已具备；建议加 `--head <sha>` 写入报告与 results，便于台账引用。
+
+## 七、复跑步骤（现行）
+
+```
+# 1) 起被测 dev（5199，独立 worktree）：
+cd F:/AI智能体团队/程序员小T/_e2e_wt && ./node_modules/.bin/vite --port 5199 --strictPort --host 127.0.0.1
+# 2) 双端互动（脚本自起本地中继 7790；需 CDP 9371/9372 空闲）：
+node F:/AI智能体团队/程序员小T/_e2e_core.mjs --base http://127.0.0.1:5199 --out F:/AI智能体团队/程序员小T/_e2e_core
+# 3) 通话探针（本地中继 7791；CDP 9373/9374；fake media）：
+node F:/AI智能体团队/程序员小T/_e2e_call.mjs
+# 4) DSH 独立审计：干净端口/独立 out 目录重跑 + results.json 对账 + 抽样证据
+```
+
+## 八、限制声明
+
+- 本地内存中继 = 真实 NIP-01 报文与签名/加密/投递，但**无公网延迟/多中继/持久化/限流**；公网中继与 TURN 表现属 C 级。
+- headless + fake media 能验证信令/状态机/轨 live，但**不代表真实音视频质量、回声、切网、系统权限**（C 级）。
+- 媒体载荷（语音/图片/文件）为小占位，仅验「加密→中继→解密→落库→类型/元数据→渲染」链路，不代表编码/压缩/播放质量。
+- 本矩阵「首轮基线」列写的是 ae1bcd2 起点（W15）与随后修复（f1cb803 / 2a7fe26 / 3baca83）的对应状态；最终发版判定以「发布候选构建 + G2/G3 复跑」为准。
