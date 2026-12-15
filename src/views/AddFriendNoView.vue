@@ -170,7 +170,7 @@ function back() {
       <span class="nc-header__spacer"></span>
     </header>
 
-    <!-- ① 输入NC号：画布 .formpage > .nc-input + .btn-solid -->
+    <!-- ① 输入NC号：表单输入框 + 查找按钮 -->
     <div v-if="step === 'input'" class="nc-page__body nc-page__scroll nc-u-p-4">
       <input
         v-model="nc"
@@ -300,3 +300,4 @@ function back() {
 .nc-field, .nc-input { border-radius: 8px; }
 
 /* 批次2视觉接线 */</style>
+
