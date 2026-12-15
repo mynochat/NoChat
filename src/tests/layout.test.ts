@@ -164,6 +164,8 @@ describe('详情区 · 不重复挂载列表', () => {
   it('手机 /messages：单栏必须渲染列表视图', async () => {
     const w = await mountAt(390, '/messages')
     expect(w.findAll('.dummy-view')).toHaveLength(1)
+    // V080-m-03：手机单栏不得渲染 AppDetailPane 占位（否则通讯录/我/设置等页尾泄漏「选择会话」）
+    expect(w.find('.nc-detail-placeholder').exists()).toBe(false)
     w.unmount()
   })
 
@@ -180,6 +182,7 @@ describe('详情区 · 不重复挂载列表', () => {
     window.dispatchEvent(new Event('resize'))
     await w.vm.$nextTick()
     expect(w.findAll('.dummy-view')).toHaveLength(1)
+    expect(w.find('.nc-detail-placeholder').exists()).toBe(false)
     w.unmount()
   })
 })
