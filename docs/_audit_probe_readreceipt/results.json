@@ -1,0 +1,196 @@
+{
+ "summary": {
+  "time": "2026-12-15T18:15:39.285Z",
+  "base": "http://localhost:5211",
+  "relayPort": 7794,
+  "relay": {
+   "published": 53,
+   "stored": 53,
+   "subCount": 8,
+   "socketsLeft": 0
+  },
+  "total": 25,
+  "pass": 18,
+  "fail": 1,
+  "blocked": 2,
+  "partial": 2,
+  "notes": 1
+ },
+ "results": [
+  {
+   "chain": "准备",
+   "step": "双端独立 profile 建身份+接入本地中继",
+   "status": "PASS",
+   "detail": "A=bb8d248f13… B=22f963f4e5…",
+   "evidence": "relay events=0"
+  },
+  {
+   "chain": "准备",
+   "step": "好友握手 A 请求→B 发请求→A 通过→B 互加通讯录",
+   "status": "PASS",
+   "detail": "双方 contactList 均含对方",
+   "evidence": ""
+  },
+  {
+   "chain": "① 文字",
+   "step": "A→B 单聊文本送达并落库",
+   "status": "PASS",
+   "detail": "id=eff59036… text=E2E-mxp0uax1-TEXT1",
+   "evidence": ""
+  },
+  {
+   "chain": "① 文字",
+   "step": "B 聊天页 UI 显示 A 的消息",
+   "status": "PASS",
+   "detail": "DOM 命中=true",
+   "evidence": "F:\\软件开发\\NoChat.worktrees\\integration\\docs\\_audit_probe_readreceipt\\shots\\01-text-B-receive.png"
+  },
+  {
+   "chain": "① 文字",
+   "step": "引用回复（replyTo 透传）",
+   "status": "PASS",
+   "detail": "replyTo=eff59036…",
+   "evidence": ""
+  },
+  {
+   "chain": "① 文字",
+   "step": "转发（forwarded/forwardFrom 标记）",
+   "status": "PASS",
+   "detail": "forwardFrom=小甲",
+   "evidence": ""
+  },
+  {
+   "chain": "PROBE",
+   "step": "已读回执探针（msg1/A表全量/A·B DB 消息）",
+   "status": "INFO",
+   "detail": "{\"msg1\":{\"id\":\"eff590368428c60f0375eeca723f0b6666e840dd400364f25acf4f539d077e41\",\"ts\":1797358495000},\"rrSent\":true,\"table\":{\"22f963f4e56646362d405d045ed599fd9ba5fd73bb2871f5854bd0de31aa369e\":{\"upTo\":\"7b8f25965035c4efec36c77920fb5eae1f836b0e6fadfe78e14af766aec7aed6\",\"msgTs\":1797358496000,\"ts\":1797358496517}},\"aMsgs\":[{\"id\":\"eff590368428c60f0375eeca723f0b6666e840dd400364f25acf4f539d077e41\",\"ts\":1797358495000,\"text\":\"E2E-mxp0uax1-TEXT1\",\"from\":\"bb8d248f13b6709e7931c6b7b670a99edc3801d67da0082ca972b9d99da33b96\"},{\"id\":\"7b8f25965035c4efec36c77920fb5eae1f836b0e6fadfe78e14af766aec7aed6\",\"ts\":1797358496000,\"text\":\"E2E-mxp0uax1-FWD\",\"from\":\"bb8d248f13b6709e7931c6b7b670a99edc3801d67da0082ca972b9d99da33b96\"},{\"id\":\"051cbeb9cfffc60b331b5c95ccd7dc468b4eef632aedaffabacb31441ef25b0d\",\"ts\":1797358496000,\"text\":\"E2E-mxp0uax1-REPLY\",\"from\":\"bb8d248f13b6709e7931c6b7b670a99edc3801d67da0082ca972b9d99da33b96\"}",
+   "evidence": ""
+  },
+  {
+   "chain": "① 文字",
+   "step": "已读回执（B→A，A 侧已读表 reader=B.upTo=msg1）",
+   "status": "PARTIAL",
+   "detail": "sendReadReceipt=true 未命中：poll timeout, last=[{\"reader\":\"22f963f4e56646362d405d045ed599fd9ba5fd73bb2871f5854bd0de31aa369e\",\"upTo\":\"7b8f25965035c4efec36c77920fb5eae1f8",
+   "evidence": ""
+  },
+  {
+   "chain": "① 文字",
+   "step": "撤回（2 分钟内，A 发起→B 侧标记）",
+   "status": "PASS",
+   "detail": "A recall=true B={\"recalled\":true,\"plaintext\":\"\"}",
+   "evidence": ""
+  },
+  {
+   "chain": "① 文字",
+   "step": "删除仅本机（A 删→A 无、B 仍在）",
+   "status": "PASS",
+   "detail": "A存在=false B仍在=true",
+   "evidence": ""
+  },
+  {
+   "chain": "① 文字",
+   "step": "多选/批量操作 UI 手势",
+   "status": "NOTES",
+   "detail": "未纳入本轮自动化（需长按多选手势）；建议人工抽测",
+   "evidence": ""
+  },
+  {
+   "chain": "② 语音",
+   "step": "A→B 发送到达并落库（voice dur=1500）",
+   "status": "PASS",
+   "detail": "B 收到 type=voice media={\"mime\":\"audio/ogg\",\"fileName\":\"\",\"durationMs\":1500,\"dataUrlHead\":\"data:audio/ogg;base64,ZmFrZS1v\"}",
+   "evidence": ""
+  },
+  {
+   "chain": "② 语音",
+   "step": "B 聊天页 UI 呈现（voice dur=1500）",
+   "status": "PASS",
+   "detail": "{\"textHit\":false,\"imgs\":0,\"hasFileName\":false}",
+   "evidence": "F:\\软件开发\\NoChat.worktrees\\integration\\docs\\_audit_probe_readreceipt\\shots\\02-voice-B-receive.png"
+  },
+  {
+   "chain": "③ 图片",
+   "step": "A→B 发送到达并落库（image png 8x8）",
+   "status": "PASS",
+   "detail": "B 收到 type=image media={\"mime\":\"image/png\",\"fileName\":\"\",\"durationMs\":0,\"dataUrlHead\":\"data:image/png;base64,iVBORw0K\"}",
+   "evidence": ""
+  },
+  {
+   "chain": "③ 图片",
+   "step": "B 聊天页 UI 呈现（image png 8x8）",
+   "status": "PASS",
+   "detail": "{\"textHit\":false,\"imgs\":1,\"hasFileName\":false}",
+   "evidence": "F:\\软件开发\\NoChat.worktrees\\integration\\docs\\_audit_probe_readreceipt\\shots\\02-image-B-receive.png"
+  },
+  {
+   "chain": "④ 文件",
+   "step": "A→B 发送到达并落库（file 核心E2E.txt）",
+   "status": "PASS",
+   "detail": "B 收到 type=file media={\"mime\":\"text/plain\",\"fileName\":\"核心E2E.txt\",\"durationMs\":0,\"dataUrlHead\":\"data:text/plain;base64,5qC",
+   "evidence": ""
+  },
+  {
+   "chain": "④ 文件",
+   "step": "B 聊天页 UI 呈现（file 核心E2E.txt）",
+   "status": "PASS",
+   "detail": "{\"textHit\":false,\"imgs\":1,\"hasFileName\":true}",
+   "evidence": "F:\\软件开发\\NoChat.worktrees\\integration\\docs\\_audit_probe_readreceipt\\shots\\02-file-B-receive.png"
+  },
+  {
+   "chain": "⑦ 群聊",
+   "step": "A 建群 + 邀请 B 入群（B 落库成员数）",
+   "status": "PASS",
+   "detail": "gid=c42f0995… members=2",
+   "evidence": ""
+  },
+  {
+   "chain": "⑦ 群聊",
+   "step": "A 改群名 → B 侧群名同步（GROUP_META）",
+   "status": "PASS",
+   "detail": "B name=E2E测试群",
+   "evidence": ""
+  },
+  {
+   "chain": "⑦ 群聊",
+   "step": "A 群内发消息 → B 收到并落库",
+   "status": "PASS",
+   "detail": "text=E2E-mxp0uax1-GROUP-HELLO",
+   "evidence": ""
+  },
+  {
+   "chain": "⑦ 群聊",
+   "step": "B 群聊页 UI 显示群消息",
+   "status": "FAIL",
+   "detail": "DOM 命中=false",
+   "evidence": "F:\\软件开发\\NoChat.worktrees\\integration\\docs\\_audit_probe_readreceipt\\shots\\03-group-B-receive.png"
+  },
+  {
+   "chain": "⑦ 群聊",
+   "step": "A 改群公告 → B 侧同步",
+   "status": "PARTIAL",
+   "detail": "B announcement=",
+   "evidence": ""
+  },
+  {
+   "chain": "⑦ 群聊",
+   "step": "本群昵称设置/读取（端侧）",
+   "status": "PASS",
+   "detail": "getGroupNick=群昵称甲",
+   "evidence": ""
+  },
+  {
+   "chain": "⑤ 语音电话",
+   "step": "双端拨打→接听→静音/挂断（WebRTC 本地双端）",
+   "status": "BLOCKED",
+   "detail": "单机双 headless 需完成 WebRTC 信令(SDP/ICE)编排 + 媒体流验证；本脚本未覆盖（建议：Codex 单测 call-group/call-media-switch + 真机双端验收）",
+   "evidence": ""
+  },
+  {
+   "chain": "⑥ 视频电话",
+   "step": "双端视频→接通→预览→切语音/挂载",
+   "status": "BLOCKED",
+   "detail": "同上；headless fake media 可造流但未验证真实渲染/切轨；建议真机双端验收",
+   "evidence": ""
+  }
+ ]
+}

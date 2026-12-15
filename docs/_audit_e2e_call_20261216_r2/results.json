@@ -1,0 +1,283 @@
+{
+ "time": "2026-12-15T18:00:14.293Z",
+ "base": "http://localhost:5211",
+ "relay": {
+  "published": 24,
+  "stored": 24,
+  "reqs": [
+   {
+    "sid": "nochat-sub",
+    "t": 95088,
+    "nf": 2,
+    "probe": false
+   },
+   {
+    "sid": "nochat-sub",
+    "t": 97108,
+    "nf": 2,
+    "probe": false
+   },
+   {
+    "sid": "nochat-sub",
+    "t": 98248,
+    "nf": 3,
+    "probe": false
+   },
+   {
+    "sid": "nochat-sub",
+    "t": 98309,
+    "nf": 3,
+    "probe": false
+   },
+   {
+    "sid": "nochat-sub",
+    "t": 99123,
+    "nf": 3,
+    "probe": false
+   },
+   {
+    "sid": "nochat-sub",
+    "t": 955,
+    "nf": 3,
+    "probe": false
+   }
+  ],
+  "evLog": [
+   {
+    "kind": 1012,
+    "id": "6679f785",
+    "t": 97252,
+    "pub": "20a899",
+    "tags": "pnv"
+   },
+   {
+    "kind": 1008,
+    "id": "855ebd69",
+    "t": 97256,
+    "pub": "20a899",
+    "tags": "pdv"
+   },
+   {
+    "kind": 1015,
+    "id": "213b76de",
+    "t": 97313,
+    "pub": "20a899",
+    "tags": "tv"
+   },
+   {
+    "kind": 1006,
+    "id": "a3ae6dc8",
+    "t": 98084,
+    "pub": "20a899",
+    "tags": "pv"
+   },
+   {
+    "kind": 1007,
+    "id": "2e66dddd",
+    "t": 98229,
+    "pub": "b2122e",
+    "tags": "pv"
+   },
+   {
+    "kind": 1005,
+    "id": "9e9f6900",
+    "t": 98251,
+    "pub": "b2122e",
+    "tags": "poepv"
+   },
+   {
+    "kind": 1005,
+    "id": "ba1cffcc",
+    "t": 98315,
+    "pub": "20a899",
+    "tags": "poepv"
+   },
+   {
+    "kind": 1012,
+    "id": "67c73ed0",
+    "t": 99328,
+    "pub": "b2122e",
+    "tags": "pnv"
+   },
+   {
+    "kind": 1008,
+    "id": "6c70ddae",
+    "t": 99331,
+    "pub": "b2122e",
+    "tags": "pdv"
+   },
+   {
+    "kind": 1015,
+    "id": "3b3d7eb3",
+    "t": 99337,
+    "pub": "b2122e",
+    "tags": "tv"
+   },
+   {
+    "kind": 1008,
+    "id": "a0c28f0f",
+    "t": 973,
+    "pub": "20a899",
+    "tags": "pdv"
+   },
+   {
+    "kind": 1015,
+    "id": "6bf74fa8",
+    "t": 982,
+    "pub": "20a899",
+    "tags": "tv"
+   },
+   {
+    "kind": 1017,
+    "id": "9a67a4e9",
+    "t": 1000,
+    "pub": "20a899",
+    "tags": "pvdsid"
+   },
+   {
+    "kind": 1012,
+    "id": "cf62e6f1",
+    "t": 1161,
+    "pub": "20a899",
+    "tags": "pnv"
+   },
+   {
+    "kind": 1050,
+    "id": "0ea4dce5",
+    "t": 8193,
+    "pub": "b2122e",
+    "tags": "psv"
+   },
+   {
+    "kind": 1050,
+    "id": "cd8765a9",
+    "t": 8339,
+    "pub": "b2122e",
+    "tags": "psv"
+   },
+   {
+    "kind": 1050,
+    "id": "75abc99a",
+    "t": 8343,
+    "pub": "b2122e",
+    "tags": "psv"
+   },
+   {
+    "kind": 1050,
+    "id": "57f51e06",
+    "t": 8437,
+    "pub": "b2122e",
+    "tags": "psv"
+   },
+   {
+    "kind": 1050,
+    "id": "b8886a4c",
+    "t": 8807,
+    "pub": "20a899",
+    "tags": "psv"
+   },
+   {
+    "kind": 1050,
+    "id": "8e83ebc8",
+    "t": 8822,
+    "pub": "20a899",
+    "tags": "psv"
+   },
+   {
+    "kind": 1050,
+    "id": "a20d971c",
+    "t": 10167,
+    "pub": "b2122e",
+    "tags": "psv"
+   },
+   {
+    "kind": 1050,
+    "id": "2067838c",
+    "t": 10187,
+    "pub": "20a899",
+    "tags": "psv"
+   },
+   {
+    "kind": 1050,
+    "id": "bb6a05cd",
+    "t": 12120,
+    "pub": "b2122e",
+    "tags": "psv"
+   },
+   {
+    "kind": 1050,
+    "id": "55b7787e",
+    "t": 12132,
+    "pub": "20a899",
+    "tags": "psv"
+   }
+  ]
+ },
+ "results": [
+  {
+   "step": "双端建身份+接本地中继",
+   "status": "PASS",
+   "detail": "A=b2122e7f… B=20a89981…"
+  },
+  {
+   "step": "好友握手",
+   "status": "PASS",
+   "detail": ""
+  },
+  {
+   "step": "取对端 xpub",
+   "status": "PASS",
+   "detail": "B侧A.xpub=ad898f50… A侧B.xpub=21d1b2aa…"
+  },
+  {
+   "step": "A 发起语音通话 startOutgoing",
+   "status": "PASS",
+   "detail": "{\"r\":true,\"state\":\"connecting\"}"
+  },
+  {
+   "step": "B 空闲态收到来电（onIncoming 触发）",
+   "status": "PASS",
+   "detail": "{\"sid\":\"5135e4d0-d401-4f92-9dfd-c00083311038\",\"fromPub\":\"b2122e7f91ce51fb288041c729e92c462b356071fdc6c8ed3c490647dbe2c7df\",\"fromXPub\":\"ad898f5060a53128f4437b63f"
+  },
+  {
+   "step": "B 接听 acceptIncoming",
+   "status": "PASS",
+   "detail": "{\"r\":true,\"state\":\"connected\"}"
+  },
+  {
+   "step": "双方 WebRTC connected",
+   "status": "PASS",
+   "detail": "[\"connected\",\"connected\"]"
+  },
+  {
+   "step": "媒体轨道（本地+远端 live）",
+   "status": "PASS",
+   "detail": "{\"local\":{\"tracks\":[{\"kind\":\"audio\",\"state\":\"live\",\"muted\":false}],\"audioLive\":1,\"videoLive\":0},\"remote\":{\"tracks\":[{\"kind\":\"audio\",\"state\":\"live\",\"muted\":false}],\"audioLive\":1,\"videoLive\":0}}"
+  },
+  {
+   "step": "静音 setMuted(true) → 本地音轨 enabled=false",
+   "status": "PASS",
+   "detail": "audioTrack.enabled=[false]"
+  },
+  {
+   "step": "环境检查 fake 视频设备 getUserMedia(video)",
+   "status": "PASS",
+   "detail": "{\"ok\":true,\"videos\":[{\"kind\":\"video\",\"state\":\"live\"}]}"
+  },
+  {
+   "step": "通话中切视频 switchCallMode(true)",
+   "status": "PASS",
+   "detail": "switch={\"ok\":true,\"state\":\"connected\",\"tracks\":[\"audio:live\",\"video:live\"]} A=connected B=connected B远端视频轨=[{\"state\":\"live\",\"muted\":false}] pageErrs(A/B)=0/0 | pcsA=[{\"state\":\"stable\",\"conn\":\"connected\",\"ice\":\"complete\",\"ld\":\"offer\",\"rd\":\"answer\"}] pcsB=[{\"state\":\"stable\",\"conn\":\"connected\",\"ice\":\"complete\",\"ld\":\"answer\",\"rd\":\"offer\"}] | sigA=[setLocal:offer:stable->have-local-offer, setRemote:answer:have-local-offer->stable, setLocal:offer:stable->have-local-offer, setRemote:answer:have-local-offer->stable] sigB=[setRemote:offer:stable->have-remote-offer, setLocal:answer:have-remote-offer->stable, setRemote:offer:stable->have-remote-offer, setLocal:answer:have-remote-offer->stable]"
+  },
+  {
+   "step": "挂断 endCall → 双方 ended/idle",
+   "status": "PASS",
+   "detail": "[\"idle\",\"idle\"]"
+  },
+  {
+   "step": "诊断（是否真缺陷）",
+   "status": "INFO",
+   "detail": "call.ts 的 relay.onEvent 注册仅发生在私有 installIncoming()，而它只在 startOutgoing(421)/acceptIncoming(465) 被调；App 启动 prewarmIce() 只调了 installGroupCallListener()（call.ts:146），call-group 明确跳过无 g 标签的 1:1 信令 → 空闲 B 无 1:1 来电监听"
+  }
+ ]
+}

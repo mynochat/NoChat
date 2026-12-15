@@ -1,0 +1,54 @@
+{
+ "msg1": {
+  "id": "eff590368428c60f0375eeca723f0b6666e840dd400364f25acf4f539d077e41",
+  "ts": 1797358495000
+ },
+ "rrSent": true,
+ "table": {
+  "22f963f4e56646362d405d045ed599fd9ba5fd73bb2871f5854bd0de31aa369e": {
+   "upTo": "7b8f25965035c4efec36c77920fb5eae1f836b0e6fadfe78e14af766aec7aed6",
+   "msgTs": 1797358496000,
+   "ts": 1797358496517
+  }
+ },
+ "aMsgs": [
+  {
+   "id": "eff590368428c60f0375eeca723f0b6666e840dd400364f25acf4f539d077e41",
+   "ts": 1797358495000,
+   "text": "E2E-mxp0uax1-TEXT1",
+   "from": "bb8d248f13b6709e7931c6b7b670a99edc3801d67da0082ca972b9d99da33b96"
+  },
+  {
+   "id": "7b8f25965035c4efec36c77920fb5eae1f836b0e6fadfe78e14af766aec7aed6",
+   "ts": 1797358496000,
+   "text": "E2E-mxp0uax1-FWD",
+   "from": "bb8d248f13b6709e7931c6b7b670a99edc3801d67da0082ca972b9d99da33b96"
+  },
+  {
+   "id": "051cbeb9cfffc60b331b5c95ccd7dc468b4eef632aedaffabacb31441ef25b0d",
+   "ts": 1797358496000,
+   "text": "E2E-mxp0uax1-REPLY",
+   "from": "bb8d248f13b6709e7931c6b7b670a99edc3801d67da0082ca972b9d99da33b96"
+  }
+ ],
+ "bMsgs": [
+  {
+   "id": "eff590368428c60f0375eeca723f0b6666e840dd400364f25acf4f539d077e41",
+   "ts": 1797358495000,
+   "text": "E2E-mxp0uax1-TEXT1",
+   "from": "bb8d248f13b6709e7931c6b7b670a99edc3801d67da0082ca972b9d99da33b96"
+  },
+  {
+   "id": "7b8f25965035c4efec36c77920fb5eae1f836b0e6fadfe78e14af766aec7aed6",
+   "ts": 1797358496000,
+   "text": "E2E-mxp0uax1-FWD",
+   "from": "bb8d248f13b6709e7931c6b7b670a99edc3801d67da0082ca972b9d99da33b96"
+  },
+  {
+   "id": "051cbeb9cfffc60b331b5c95ccd7dc468b4eef632aedaffabacb31441ef25b0d",
+   "ts": 1797358496000,
+   "text": "E2E-mxp0uax1-REPLY",
+   "from": "bb8d248f13b6709e7931c6b7b670a99edc3801d67da0082ca972b9d99da33b96"
+  }
+ ]
+}
