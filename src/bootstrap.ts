@@ -20,29 +20,34 @@ createApp(App).use(createPinia()).use(router).use(i18n).mount('#app')
 // 现在：updateViaCache:'none' 强制每次绕过 HTTP 缓存取 sw.js；回到前台/每 15 分钟主动查更新；
 // 新 SW 接管（controllerchange）后自动刷新一次，保证页面与新资源同版本。
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    void (async () => {
-      try {
-        // 非已装 PWA：新浏览器会话先把上次残留的 Cache Storage / 旧 SW 清干净，再注册新 SW。
-        await purgeOnFreshBrowserSession()
-        const reg = await navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' })
-        const check = () => { reg.update().catch(() => { /* 离线时忽略 */ }) }
-        check()
-        window.setInterval(check, 15 * 60 * 1000)
-        document.addEventListener('visibilitychange', () => {
-          if (document.visibilityState === 'visible') check()
-        })
-        let reloaded = false
-        navigator.serviceWorker.addEventListener('controllerchange', () => {
-          if (reloaded) return
-          reloaded = true
-          if (!document.hidden) location.reload()
-        })
-      } catch { /* 注册失败不阻断应用 */ }
-    })()
-  })
+  const initSw = async () => {
+    try {
+      // 非已装 PWA：新浏览器会话先把上次残留的 Cache Storage / 旧 SW 清干净，再注册新 SW。
+      await purgeOnFreshBrowserSession()
+      // SP-13/V080-pc-02：记录注册前是否已有 controller；首次安装不 reload（避免启动白屏），仅升级时软刷新。
+      const hadController = !!navigator.serviceWorker.controller
+      const reg = await navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' })
+      const check = () => { reg.update().catch(() => { /* 离线时忽略 */ }) }
+      check()
+      window.setInterval(check, 15 * 60 * 1000)
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') check()
+      })
+      let reloaded = false
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (reloaded || !hadController) return
+        reloaded = true
+        if (!document.hidden) location.reload()
+      })
+    } catch (err) {
+      try { console.warn('[NoChat] Service Worker 注册失败：', err) } catch { /* ignore */ }
+    }
+  }
+  // V080-pc-02：动态 import 后 load 可能已触发；readyState=complete 时必须立即执行，不能再等永不发生的 load。
+  if (document.readyState === 'complete') void initSw()
+  else window.addEventListener('load', () => { void initSw() }, { once: true })
 }
-
 // 层 2：缓存自愈（2026-12-14）：服务器版本比本包新 → 清 Cache Storage + 反注册旧 SW + 重载一次。
 // 目的：手机上删掉桌面图标后再用浏览器打开，不会还跑着旧包里的旧落地逻辑。
 void runCacheGuard()
+
