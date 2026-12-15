@@ -13,7 +13,6 @@ import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { doInstall, getInstallState } from '../core/install'
 import { detectInstallGuide, desktopInstallInstructions, type InstallGuide } from '../core/install-guide'
-import { makeQr } from '../core/qr'
 import { VERSION } from '../core/update'
 import { useI18n } from '../i18n/composables/useI18n'
 
@@ -156,7 +155,8 @@ onMounted(() => {
   // 品牌首屏手机安装二维码（PC 上扫一扫装到手机）
   if (typeof location !== 'undefined') {
     const url = location.origin + location.pathname
-    makeQr(url, { width: 168, margin: 4 }).then(q => { phoneQr.value = q }).catch(() => { /* 生成失败不展示二维码 */ })
+    // SP-04：二维码生成器按需加载，不进入 /install 首屏包
+    void import('../core/qr').then(({ makeQr }) => makeQr(url, { width: 168, margin: 4 })).then(q => { phoneQr.value = q }).catch(() => { /* 生成失败不展示二维码 */ })
   }
 })
 
@@ -481,3 +481,4 @@ function goInstallGuide() { router.replace('/install?mode=desktop') }
   .pcw__cards { grid-template-columns:1fr; gap:14px; margin-top:22px; max-width:400px; }
 }
 </style>
+

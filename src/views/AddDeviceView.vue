@@ -21,7 +21,6 @@ import { getIdentity } from '../core/db'
 import { deviceType } from '../core/device'
 import { fromHex } from '../core/crypto'
 import { bytesToPhrase } from '../core/mnemonic'
-import { makeQr } from '../core/qr'
 import { prepareHandoff, waitForHandoffOffer } from '../core/handoff'
 import { useQrScanner } from '../core/qrScan'
 import type { HandoffApproval, HandoffOffer } from '../core/handoff'
@@ -200,6 +199,8 @@ async function beginClaim() {
     resetVerify()
     approval.value = null
     const claim = await store.addDeviceClaim()
+    // SP-04：二维码生成器按需加载，减少 /add-device 首屏依赖
+    const { makeQr } = await import('../core/qr')
     qr.value = await makeQr(claim.url, { width: 300, margin: 4 })
     expired.value = false
     role.value = 'new'
