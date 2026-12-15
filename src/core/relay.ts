@@ -415,7 +415,8 @@ export class RelayClient {
       try { ws.close() } catch { /* ignore */ }
     }
     this.relays = next
-    this.since = Math.floor(Date.now() / 1000) - 60 * 60 * 24 * 7
+    // since 只在首次确定，后续 configure 不再重算（否则跨秒即触发全中继重放/重发 REQ）。
+    if (!this.since) this.since = Math.floor(Date.now() / 1000) - 60 * 60 * 24 * 7
     this.refreshSubscriptionsIfChanged()
     // 关键修复：UI 的「重新连接 / 换一个」只走 store.configureRelay()，
     // 旧实现 configure 只改名单不建连，按钮点了等于没点。配置完成即补建连。
@@ -461,10 +462,15 @@ export class RelayClient {
     return filters
   }
 
+  /** 订阅签名剔除 since：时间窗不是语义变化，跨秒不得触发重发 REQ。 */
+  private subSignature(filters: any[]): string {
+    return JSON.stringify(filters.map(f => ({ ...f, since: 0 })))
+  }
+
   /** 过滤器变化时对已开 socket 重发订阅（同 subId，不新建 socket、不重复 REQ 未变签名）。 */
   private refreshSubscriptionsIfChanged() {
     const filters = this.buildSubFilters()
-    const sig = JSON.stringify(filters)
+    const sig = this.subSignature(filters)
     if (sig === this.subscriptionSig) return
     let sent = false
     for (const ws of this.sockets.values()) {
@@ -516,7 +522,7 @@ export class RelayClient {
         this.recordConnectSuccess(r.url) // 未隔离直接恢复；已隔离等探测 EOSE 再放回
         this.notifyOpen(r.url)
         const filters = this.buildSubFilters()
-        this.subscriptionSig = JSON.stringify(filters)
+        this.subscriptionSig = this.subSignature(filters)
         ws.send(JSON.stringify(['REQ', 'nochat-sub', ...filters]))
       }
       ws.onmessage = (m) => {
@@ -874,6 +880,7 @@ export class RelayClient {
 }
 
 export const relay = new RelayClient()
+
 
 
 
