@@ -1,0 +1,189 @@
+{
+ "summary": {
+  "time": "2026-12-15T23:28:42.131Z",
+  "base": "http://127.0.0.1:5200",
+  "relayPort": 7790,
+  "relay": {
+   "published": 51,
+   "stored": 51,
+   "subCount": 8,
+   "socketsLeft": 0
+  },
+  "total": 24,
+  "pass": 21,
+  "fail": 0,
+  "blocked": 2,
+  "partial": 0,
+  "notes": 1
+ },
+ "results": [
+  {
+   "chain": "准备",
+   "step": "双端独立 profile 建身份+接入本地中继",
+   "status": "PASS",
+   "detail": "A=0957e56b9e… B=117d436dad…",
+   "evidence": "relay events=0"
+  },
+  {
+   "chain": "准备",
+   "step": "好友握手 A 请求→B 发请求→A 通过→B 互加通讯录",
+   "status": "PASS",
+   "detail": "双方 contactList 均含对方",
+   "evidence": ""
+  },
+  {
+   "chain": "① 文字",
+   "step": "A→B 单聊文本送达并落库",
+   "status": "PASS",
+   "detail": "id=e38c1e4d… text=E2E-mxpc1kw3-TEXT1",
+   "evidence": ""
+  },
+  {
+   "chain": "① 文字",
+   "step": "B 聊天页 UI 显示 A 的消息",
+   "status": "PASS",
+   "detail": "DOM 命中=true",
+   "evidence": "F:\\AI智能体团队\\程序员小T\\_e2e_core_dsh_9f9d0df\\shots\\01-text-B-receive.png"
+  },
+  {
+   "chain": "① 文字",
+   "step": "引用回复（replyTo 透传）",
+   "status": "PASS",
+   "detail": "replyTo=e38c1e4d…",
+   "evidence": ""
+  },
+  {
+   "chain": "① 文字",
+   "step": "转发（forwarded/forwardFrom 标记）",
+   "status": "PASS",
+   "detail": "forwardFrom=小甲",
+   "evidence": ""
+  },
+  {
+   "chain": "① 文字",
+   "step": "已读回执（B→A，A 侧已读表含 reader=B；ChatView 自动回执+单调）",
+   "status": "PASS",
+   "detail": "msg1=e38c1e4d84 sendReadReceipt=true table=[{\"reader\":\"117d436dad373c3c649c92d5b30bd84d1e5365cb1d9804bcaf822443a1efa96b\",\"upTo\":\"09f99cb3b9fb75 A.conv=[\"e38c1e4d84@1797377310000\",\"18dcdc31d9@1797377312000\",\"09f99cb3b9@1797377312000",
+   "evidence": ""
+  },
+  {
+   "chain": "① 文字",
+   "step": "撤回（2 分钟内，A 发起→B 侧标记）",
+   "status": "PASS",
+   "detail": "A recall=true B={\"recalled\":true,\"plaintext\":\"\"}",
+   "evidence": ""
+  },
+  {
+   "chain": "① 文字",
+   "step": "删除仅本机（A 删→A 无、B 仍在）",
+   "status": "PASS",
+   "detail": "A存在=false B仍在=true",
+   "evidence": ""
+  },
+  {
+   "chain": "① 文字",
+   "step": "多选/批量操作 UI 手势",
+   "status": "NOTES",
+   "detail": "未纳入本轮自动化（需长按多选手势）；建议人工抽测",
+   "evidence": ""
+  },
+  {
+   "chain": "② 语音",
+   "step": "A→B 发送到达并落库（voice dur=1500）",
+   "status": "PASS",
+   "detail": "B 收到 type=voice media={\"mime\":\"audio/ogg\",\"fileName\":\"\",\"durationMs\":1500,\"dataUrlHead\":\"data:audio/ogg;base64,ZmFrZS1v\"}",
+   "evidence": ""
+  },
+  {
+   "chain": "② 语音",
+   "step": "B 聊天页 UI 呈现（voice dur=1500）",
+   "status": "PASS",
+   "detail": "{\"textHit\":false,\"imgs\":0,\"hasFileName\":false}",
+   "evidence": "F:\\AI智能体团队\\程序员小T\\_e2e_core_dsh_9f9d0df\\shots\\02-voice-B-receive.png"
+  },
+  {
+   "chain": "③ 图片",
+   "step": "A→B 发送到达并落库（image png 8x8）",
+   "status": "PASS",
+   "detail": "B 收到 type=image media={\"mime\":\"image/png\",\"fileName\":\"\",\"durationMs\":0,\"dataUrlHead\":\"data:image/png;base64,iVBORw0K\"}",
+   "evidence": ""
+  },
+  {
+   "chain": "③ 图片",
+   "step": "B 聊天页 UI 呈现（image png 8x8）",
+   "status": "PASS",
+   "detail": "{\"textHit\":false,\"imgs\":1,\"hasFileName\":false}",
+   "evidence": "F:\\AI智能体团队\\程序员小T\\_e2e_core_dsh_9f9d0df\\shots\\02-image-B-receive.png"
+  },
+  {
+   "chain": "④ 文件",
+   "step": "A→B 发送到达并落库（file 核心E2E.txt）",
+   "status": "PASS",
+   "detail": "B 收到 type=file media={\"mime\":\"text/plain\",\"fileName\":\"核心E2E.txt\",\"durationMs\":0,\"dataUrlHead\":\"data:text/plain;base64,5qC",
+   "evidence": ""
+  },
+  {
+   "chain": "④ 文件",
+   "step": "B 聊天页 UI 呈现（file 核心E2E.txt）",
+   "status": "PASS",
+   "detail": "{\"textHit\":false,\"imgs\":1,\"hasFileName\":true}",
+   "evidence": "F:\\AI智能体团队\\程序员小T\\_e2e_core_dsh_9f9d0df\\shots\\02-file-B-receive.png"
+  },
+  {
+   "chain": "⑦ 群聊",
+   "step": "A 建群 + 邀请 B 入群（B 落库成员数）",
+   "status": "PASS",
+   "detail": "gid=3168c035… members=2",
+   "evidence": ""
+  },
+  {
+   "chain": "⑦ 群聊",
+   "step": "A 改群名 → B 侧群名同步（GROUP_META）",
+   "status": "PASS",
+   "detail": "B name=E2E测试群",
+   "evidence": ""
+  },
+  {
+   "chain": "⑦ 群聊",
+   "step": "A 群内发消息 → B 收到并落库",
+   "status": "PASS",
+   "detail": "text=E2E-mxpc1kw3-GROUP-HELLO",
+   "evidence": ""
+  },
+  {
+   "chain": "⑦ 群聊",
+   "step": "B 群聊页 UI 显示群消息",
+   "status": "PASS",
+   "detail": "DOM 命中=true",
+   "evidence": "F:\\AI智能体团队\\程序员小T\\_e2e_core_dsh_9f9d0df\\shots\\03-group-B-receive.png"
+  },
+  {
+   "chain": "⑦ 群聊",
+   "step": "A 改群公告 → B 侧同步",
+   "status": "PASS",
+   "detail": "B announcement=群公告-E2E",
+   "evidence": ""
+  },
+  {
+   "chain": "⑦ 群聊",
+   "step": "本群昵称设置/读取（端侧）",
+   "status": "PASS",
+   "detail": "getGroupNick=群昵称甲",
+   "evidence": ""
+  },
+  {
+   "chain": "⑤ 语音电话",
+   "step": "双端拨打→接听→静音/挂断（WebRTC 本地双端）",
+   "status": "BLOCKED",
+   "detail": "单机双 headless 需完成 WebRTC 信令(SDP/ICE)编排 + 媒体流验证；本脚本未覆盖（建议：Codex 单测 call-group/call-media-switch + 真机双端验收）",
+   "evidence": ""
+  },
+  {
+   "chain": "⑥ 视频电话",
+   "step": "双端视频→接通→预览→切语音/挂载",
+   "status": "BLOCKED",
+   "detail": "同上；headless fake media 可造流但未验证真实渲染/切轨；建议真机双端验收",
+   "evidence": ""
+  }
+ ]
+}

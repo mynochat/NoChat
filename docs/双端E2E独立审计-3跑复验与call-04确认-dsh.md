@@ -72,3 +72,10 @@
 - 红→绿：`918fc76` r1–r3 挂断 `["idle","connected"]`×3、1050=8 无 bye（§二）→ `ee7e981` r7–r9 `["idle","idle"]`×3、1050=10。与另一 DSH 单跑（`双端E2E独立审计结论-0.8.0-dsh.md` §五 / 台账 §十九）互证 → **V080-call-04 CLOSED；CE-ACALL-05 PASS**（CE-ACALL-08 拒接 bye 同根因随修，行为待补测）。
 - **踩坑记录（作废跑 r4–r6，非缺陷）**：长驻 vite dev 在 01:49 源码更新（HMR）后，页面模块 URL 带 `?t=`（`App.vue → call.ts?t=… → relay.ts?t=…`），而脚本 `import('/src/core/call.ts')` 无查询串 → **模块双实例**（独立 `peer`/`installed`/`relay`）→ B 空闲态收不到来电（`state=idle` 6s）、挂断不同步。**每次 E2E 前重启 dev**；判读「来电 FAIL」先 `curl /src/App.vue` 查 `?t=`，有则重启复跑。已写矩阵 §十二。
 - 更新 §四结论：**`ee7e981` 起「通话完整」挂断阻塞解除**（CE-ACALL-05 PASS；CE-ACALL-01..04/06/07 3 跑 PASS；余：CE-ACALL-08 拒接/超时/忙线行为、真机项 CE-ACALL-09/10 与 CE-VCALL-* 真机/公网 TURN；已读回执 PARTIAL 定性=脚本断言错，按 Codex #750 由 WB 改断言）。
+
+## 六、开工轮复验：HEAD `9f9d0df`（2026-12-16 07:20–07:36 DSH，含 SP-04 第一/二刀）
+
+- 环境：`_snap_e2e_9f9d0df`@`9f9d0df`（src 同 `0e67f21`）；fresh vite dev :5200；`_e2e_core`（relay 7790 / CDP 9371-9372）+ `_e2e_call`（relay 7791 / CDP 9373-9374）；证据 `docs/_audit_e2e_dsh_20261216/9f9d0df-*`。
+- **core 24 = 21 PASS / 0 FAIL / 0 PARTIAL / 2 BLOCKED / 1 NOTES**；已读回执按 §五 定性改判后 **PASS**（脚本断言已改为「A 侧读表存在 reader=B」——WB 已改；实测 sendReadReceipt=true、upTo=最新）；群聊/公告本轮均 PASS（§五 所记 2 项抖动未复现）；BLOCKED=通话 2 项（call 探针另验）。
+- **call 13 = 12 PASS / 0 FAIL / 0 PARTIAL / 1 INFO**：切视频 PASS、挂断双端 `["idle","idle"]`；relay 1050=10 条（末两条 A bye / B 回执）；connected 超时未复现（`V080-call-03` 仍 FLAKY）。
+- 与 WB `ef030b7`（W15 §八）互证一致；`V080-call-02/04` 复验通过；CE-ACALL-08 拒接行为仍待补测。台账 §二十一。
