@@ -436,6 +436,8 @@ export class RelayClient {
   /** 立即重连（UI「重新连接」用）：清掉退避与等待中的定时器，立刻重建连接。 */
   reconnect() {
     this.disposed = false
+    // P3：显式重连时刷新 7 天窗口（since 不进签名，不触发订阅变更判断）。
+    this.since = Math.floor(Date.now() / 1000) - 60 * 60 * 24 * 7
     for (const r of this.relays) {
       const timer = this.reconnectTimers.get(r.url)
       if (timer) { clearTimeout(timer); this.reconnectTimers.delete(r.url) }
@@ -880,6 +882,7 @@ export class RelayClient {
 }
 
 export const relay = new RelayClient()
+
 
 
 

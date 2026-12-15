@@ -273,12 +273,15 @@ async function ensureRelay(timeoutMs = 8000): Promise<boolean> {
 }
 
 async function publishSignal(sig: Signal): Promise<boolean> {
+  // V080-call-04 / F1：在第一个 await 前捕获目标；endCall/rejectIncoming 之后会同步 reset() 清空 peer。
+  const target = peer
+  if (!target) return false
   const id = await getIdentity()
-  if (!id || !peer) return false
+  if (!id) return false
   if (!(await ensureRelay())) return false
-  const content = await encryptFor(peer.xPub, JSON.stringify(sig))
+  const content = await encryptFor(target.xPub, JSON.stringify(sig))
   const ev = await buildSignedEvent(id.edSeedHex, id.edPubHex, EVENT_KIND.CALL_SIGNAL,
-    [[TAGS.recipient, peer.edPub], [TAGS.shard, sig.sid], [TAGS.version, '1']], content)
+    [[TAGS.recipient, target.edPub], [TAGS.shard, sig.sid], [TAGS.version, '1']], content)
   return relay.publish(ev)
 }
 
@@ -617,6 +620,7 @@ export function reset(emitIdle = true) {
 export function callAvailable(): boolean {
   return typeof RTCPeerConnection !== 'undefined' && !!(navigator.mediaDevices?.getUserMedia)
 }
+
 
 
 

@@ -13,6 +13,13 @@ describe('空闲端 1:1 来电监听（V080-call-01）', () => {
     expect(src).toContain('seenCallSignalIds')
     expect(src).toContain('if (seenCallSignalIds.has(ev.id)) return false')
   })
+  it('V080-call-04：publishSignal 在首个 await 前捕获 peer，endCall 同步 reset 后 bye 仍可发', () => {
+    const src = readFileSync('src/core/call.ts', 'utf8')
+    const start = src.indexOf('async function publishSignal')
+    const fn = src.slice(start, src.indexOf('function waitIce', start))
+    expect(fn.indexOf('const target = peer')).toBeGreaterThan(-1)
+    expect(fn.indexOf('const target = peer')).toBeLessThan(fn.indexOf('await getIdentity()'))
+    expect(fn).not.toContain('!peer')
+  })
 })
-
 
