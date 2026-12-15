@@ -1,0 +1,566 @@
+{
+ "tag": "brand-first",
+ "url": "http://localhost:4173/",
+ "scenario": "brand",
+ "mode": "first",
+ "standalone": true,
+ "profile": "C:\\Users\\dongk\\AppData\\Local\\Temp\\_pwa_sa_brand",
+ "time": "2026-12-15T14:55:47.905Z",
+ "firstVisibleAt": 448,
+ "whiteUntilMs": 107,
+ "perf": {
+  "paints": [
+   {
+    "name": "first-paint",
+    "t": 84
+   },
+   {
+    "name": "first-contentful-paint",
+    "t": 540
+   }
+  ],
+  "fcp": 540,
+  "lcp": null,
+  "domContentLoaded": 112,
+  "load": 306,
+  "responseEnd": 75,
+  "transferSize": 1529,
+  "resources": 12,
+  "resTransfer": 330994,
+  "sw": {
+   "controller": false
+  },
+  "caches": {}
+ },
+ "swWait": {
+  "reg": false,
+  "active": false,
+  "controlled": false,
+  "caches": 0,
+  "entries": 0
+ },
+ "errors": 0,
+ "logErrors": 0,
+ "documentRequests": 1,
+ "requests": [
+  {
+   "url": "http://localhost:4173/",
+   "type": "Document",
+   "method": "GET",
+   "start": 144194026,
+   "status": 200,
+   "size": 1508,
+   "failed": false
+  },
+  {
+   "url": "http://localhost:4173/nc-logo-vector.svg",
+   "type": "Image",
+   "method": "GET",
+   "start": 144194101,
+   "status": 200,
+   "size": 13413,
+   "failed": false
+  },
+  {
+   "url": "http://localhost:4173/assets/index-QLsi1C2i.js",
+   "type": "Script",
+   "method": "GET",
+   "start": 144194101,
+   "status": 200,
+   "size": 2870,
+   "failed": false
+  },
+  {
+   "url": "http://localhost:4173/nc-manifest-v5.webmanifest",
+   "type": "Manifest",
+   "method": "GET",
+   "start": 144194105,
+   "status": 200,
+   "size": 875,
+   "failed": false
+  },
+  {
+   "url": "http://localhost:4173/assets/bootstrap-BhBcuntX.js",
+   "type": "Script",
+   "method": "GET",
+   "start": 144194135,
+   "status": 200,
+   "size": 276152,
+   "failed": false
+  },
+  {
+   "url": "http://localhost:4173/assets/bootstrap-BDZdTKqt.css",
+   "type": "Stylesheet",
+   "method": "GET",
+   "start": 144194135,
+   "status": 200,
+   "size": 16858,
+   "failed": false
+  },
+  {
+   "url": "http://localhost:4173/nc-logo-vector.svg",
+   "type": "Other",
+   "method": "GET",
+   "start": 144194336,
+   "status": 200,
+   "size": 127,
+   "failed": false
+  },
+  {
+   "url": "http://localhost:4173/nc-logo-vector.svg",
+   "type": "Other",
+   "method": "GET",
+   "start": 144194337,
+   "status": 200,
+   "size": 127,
+   "failed": false
+  },
+  {
+   "url": "http://localhost:4173/version.json",
+   "type": "Fetch",
+   "method": "GET",
+   "start": 144194511,
+   "status": 200,
+   "size": 871,
+   "failed": false
+  },
+  {
+   "url": "http://localhost:4173/assets/InstallView-DWWPtWDF.js",
+   "type": "Script",
+   "method": "GET",
+   "start": 144194513,
+   "status": 200,
+   "size": 6568,
+   "failed": false
+  },
+  {
+   "url": "http://localhost:4173/assets/qr-Cb2UKQJs.js",
+   "type": "Script",
+   "method": "GET",
+   "start": 144194513,
+   "status": 200,
+   "size": 10541,
+   "failed": false
+  },
+  {
+   "url": "http://localhost:4173/assets/InstallView-BrBSgZnS.css",
+   "type": "Stylesheet",
+   "method": "GET",
+   "start": 144194513,
+   "status": 200,
+   "size": 2542,
+   "failed": false
+  },
+  {
+   "url": "http://localhost:4173/nc-logo-vector.svg",
+   "type": "Image",
+   "method": "GET",
+   "start": 144194688,
+   "status": 200,
+   "size": 127,
+   "failed": false
+  }
+ ],
+ "samples": [
+  {
+   "t": 107,
+   "textLen": 0,
+   "appChildren": 0,
+   "head": "",
+   "hash": "",
+   "ready": "complete"
+  },
+  {
+   "t": 448,
+   "textLen": 222,
+   "appChildren": 1,
+   "head": "这台电脑还没有身份\n\n用手机上的 NoChat 接入，或输入",
+   "hash": "#/install?mode=desktop",
+   "ready": "complete"
+  },
+  {
+   "t": 779,
+   "textLen": 222,
+   "appChildren": 1,
+   "head": "这台电脑还没有身份\n\n用手机上的 NoChat 接入，或输入",
+   "hash": "#/install?mode=desktop",
+   "ready": "complete"
+  },
+  {
+   "t": 1062,
+   "textLen": 222,
+   "appChildren": 1,
+   "head": "这台电脑还没有身份\n\n用手机上的 NoChat 接入，或输入",
+   "hash": "#/install?mode=desktop",
+   "ready": "complete"
+  },
+  {
+   "t": 1282,
+   "textLen": 222,
+   "appChildren": 1,
+   "head": "这台电脑还没有身份\n\n用手机上的 NoChat 接入，或输入",
+   "hash": "#/install?mode=desktop",
+   "ready": "complete"
+  },
+  {
+   "t": 1345,
+   "textLen": 222,
+   "appChildren": 1,
+   "head": "这台电脑还没有身份\n\n用手机上的 NoChat 接入，或输入",
+   "hash": "#/install?mode=desktop",
+   "ready": "complete"
+  },
+  {
+   "t": 1390,
+   "textLen": 222,
+   "appChildren": 1,
+   "head": "这台电脑还没有身份\n\n用手机上的 NoChat 接入，或输入",
+   "hash": "#/install?mode=desktop",
+   "ready": "complete"
+  },
+  {
+   "t": 1423,
+   "textLen": 222,
+   "appChildren": 1,
+   "head": "这台电脑还没有身份\n\n用手机上的 NoChat 接入，或输入",
+   "hash": "#/install?mode=desktop",
+   "ready": "complete"
+  },
+  {
+   "t": 1453,
+   "textLen": 222,
+   "appChildren": 1,
+   "head": "这台电脑还没有身份\n\n用手机上的 NoChat 接入，或输入",
+   "hash": "#/install?mode=desktop",
+   "ready": "complete"
+  },
+  {
+   "t": 1485,
+   "textLen": 222,
+   "appChildren": 1,
+   "head": "这台电脑还没有身份\n\n用手机上的 NoChat 接入，或输入",
+   "hash": "#/install?mode=desktop",
+   "ready": "complete"
+  },
+  {
+   "t": 1516,
+   "textLen": 222,
+   "appChildren": 1,
+   "head": "这台电脑还没有身份\n\n用手机上的 NoChat 接入，或输入",
+   "hash": "#/install?mode=desktop",
+   "ready": "complete"
+  },
+  {
+   "t": 1549,
+   "textLen": 222,
+   "appChildren": 1,
+   "head": "这台电脑还没有身份\n\n用手机上的 NoChat 接入，或输入",
+   "hash": "#/install?mode=desktop",
+   "ready": "complete"
+  },
+  {
+   "t": 1578,
+   "textLen": 222,
+   "appChildren": 1,
+   "head": "这台电脑还没有身份\n\n用手机上的 NoChat 接入，或输入",
+   "hash": "#/install?mode=desktop",
+   "ready": "complete"
+  },
+  {
+   "t": 1625,
+   "textLen": 222,
+   "appChildren": 1,
+   "head": "这台电脑还没有身份\n\n用手机上的 NoChat 接入，或输入",
+   "hash": "#/install?mode=desktop",
+   "ready": "complete"
+  },
+  {
+   "t": 1657,
+   "textLen": 222,
+   "appChildren": 1,
+   "head": "这台电脑还没有身份\n\n用手机上的 NoChat 接入，或输入",
+   "hash": "#/install?mode=desktop",
+   "ready": "complete"
+  },
+  {
+   "t": 1688,
+   "textLen": 222,
+   "appChildren": 1,
+   "head": "这台电脑还没有身份\n\n用手机上的 NoChat 接入，或输入",
+   "hash": "#/install?mode=desktop",
+   "ready": "complete"
+  },
+  {
+   "t": 1735,
+   "textLen": 222,
+   "appChildren": 1,
+   "head": "这台电脑还没有身份\n\n用手机上的 NoChat 接入，或输入",
+   "hash": "#/install?mode=desktop",
+   "ready": "complete"
+  },
+  {
+   "t": 1766,
+   "textLen": 222,
+   "appChildren": 1,
+   "head": "这台电脑还没有身份\n\n用手机上的 NoChat 接入，或输入",
+   "hash": "#/install?mode=desktop",
+   "ready": "complete"
+  },
+  {
+   "t": 1798,
+   "textLen": 222,
+   "appChildren": 1,
+   "head": "这台电脑还没有身份\n\n用手机上的 NoChat 接入，或输入",
+   "hash": "#/install?mode=desktop",
+   "ready": "complete"
+  },
+  {
+   "t": 1829,
+   "textLen": 222,
+   "appChildren": 1,
+   "head": "这台电脑还没有身份\n\n用手机上的 NoChat 接入，或输入",
+   "hash": "#/install?mode=desktop",
+   "ready": "complete"
+  },
+  {
+   "t": 1860,
+   "textLen": 222,
+   "appChildren": 1,
+   "head": "这台电脑还没有身份\n\n用手机上的 NoChat 接入，或输入",
+   "hash": "#/install?mode=desktop",
+   "ready": "complete"
+  },
+  {
+   "t": 1923,
+   "textLen": 222,
+   "appChildren": 1,
+   "head": "这台电脑还没有身份\n\n用手机上的 NoChat 接入，或输入",
+   "hash": "#/install?mode=desktop",
+   "ready": "complete"
+  },
+  {
+   "t": 2003,
+   "textLen": 222,
+   "appChildren": 1,
+   "head": "这台电脑还没有身份\n\n用手机上的 NoChat 接入，或输入",
+   "hash": "#/install?mode=desktop",
+   "ready": "complete"
+  },
+  {
+   "t": 2190,
+   "textLen": 222,
+   "appChildren": 1,
+   "head": "这台电脑还没有身份\n\n用手机上的 NoChat 接入，或输入",
+   "hash": "#/install?mode=desktop",
+   "ready": "complete"
+  },
+  {
+   "t": 2238,
+   "textLen": 222,
+   "appChildren": 1,
+   "head": "这台电脑还没有身份\n\n用手机上的 NoChat 接入，或输入",
+   "hash": "#/install?mode=desktop",
+   "ready": "complete"
+  },
+  {
+   "t": 2285,
+   "textLen": 222,
+   "appChildren": 1,
+   "head": "这台电脑还没有身份\n\n用手机上的 NoChat 接入，或输入",
+   "hash": "#/install?mode=desktop",
+   "ready": "complete"
+  },
+  {
+   "t": 2347,
+   "textLen": 222,
+   "appChildren": 1,
+   "head": "这台电脑还没有身份\n\n用手机上的 NoChat 接入，或输入",
+   "hash": "#/install?mode=desktop",
+   "ready": "complete"
+  },
+  {
+   "t": 2378,
+   "textLen": 222,
+   "appChildren": 1,
+   "head": "这台电脑还没有身份\n\n用手机上的 NoChat 接入，或输入",
+   "hash": "#/install?mode=desktop",
+   "ready": "complete"
+  },
+  {
+   "t": 2424,
+   "textLen": 222,
+   "appChildren": 1,
+   "head": "这台电脑还没有身份\n\n用手机上的 NoChat 接入，或输入",
+   "hash": "#/install?mode=desktop",
+   "ready": "complete"
+  },
+  {
+   "t": 2456,
+   "textLen": 222,
+   "appChildren": 1,
+   "head": "这台电脑还没有身份\n\n用手机上的 NoChat 接入，或输入",
+   "hash": "#/install?mode=desktop",
+   "ready": "complete"
+  },
+  {
+   "t": 2486,
+   "textLen": 222,
+   "appChildren": 1,
+   "head": "这台电脑还没有身份\n\n用手机上的 NoChat 接入，或输入",
+   "hash": "#/install?mode=desktop",
+   "ready": "complete"
+  },
+  {
+   "t": 2517,
+   "textLen": 222,
+   "appChildren": 1,
+   "head": "这台电脑还没有身份\n\n用手机上的 NoChat 接入，或输入",
+   "hash": "#/install?mode=desktop",
+   "ready": "complete"
+  },
+  {
+   "t": 2547,
+   "textLen": 222,
+   "appChildren": 1,
+   "head": "这台电脑还没有身份\n\n用手机上的 NoChat 接入，或输入",
+   "hash": "#/install?mode=desktop",
+   "ready": "complete"
+  },
+  {
+   "t": 2578,
+   "textLen": 222,
+   "appChildren": 1,
+   "head": "这台电脑还没有身份\n\n用手机上的 NoChat 接入，或输入",
+   "hash": "#/install?mode=desktop",
+   "ready": "complete"
+  },
+  {
+   "t": 2624,
+   "textLen": 222,
+   "appChildren": 1,
+   "head": "这台电脑还没有身份\n\n用手机上的 NoChat 接入，或输入",
+   "hash": "#/install?mode=desktop",
+   "ready": "complete"
+  },
+  {
+   "t": 2672,
+   "textLen": 222,
+   "appChildren": 1,
+   "head": "这台电脑还没有身份\n\n用手机上的 NoChat 接入，或输入",
+   "hash": "#/install?mode=desktop",
+   "ready": "complete"
+  },
+  {
+   "t": 2704,
+   "textLen": 222,
+   "appChildren": 1,
+   "head": "这台电脑还没有身份\n\n用手机上的 NoChat 接入，或输入",
+   "hash": "#/install?mode=desktop",
+   "ready": "complete"
+  },
+  {
+   "t": 2736,
+   "textLen": 222,
+   "appChildren": 1,
+   "head": "这台电脑还没有身份\n\n用手机上的 NoChat 接入，或输入",
+   "hash": "#/install?mode=desktop",
+   "ready": "complete"
+  },
+  {
+   "t": 2800,
+   "textLen": 222,
+   "appChildren": 1,
+   "head": "这台电脑还没有身份\n\n用手机上的 NoChat 接入，或输入",
+   "hash": "#/install?mode=desktop",
+   "ready": "complete"
+  },
+  {
+   "t": 2876,
+   "textLen": 222,
+   "appChildren": 1,
+   "head": "这台电脑还没有身份\n\n用手机上的 NoChat 接入，或输入",
+   "hash": "#/install?mode=desktop",
+   "ready": "complete"
+  },
+  {
+   "t": 2923,
+   "textLen": 222,
+   "appChildren": 1,
+   "head": "这台电脑还没有身份\n\n用手机上的 NoChat 接入，或输入",
+   "hash": "#/install?mode=desktop",
+   "ready": "complete"
+  },
+  {
+   "t": 2986,
+   "textLen": 222,
+   "appChildren": 1,
+   "head": "这台电脑还没有身份\n\n用手机上的 NoChat 接入，或输入",
+   "hash": "#/install?mode=desktop",
+   "ready": "complete"
+  },
+  {
+   "t": 3034,
+   "textLen": 222,
+   "appChildren": 1,
+   "head": "这台电脑还没有身份\n\n用手机上的 NoChat 接入，或输入",
+   "hash": "#/install?mode=desktop",
+   "ready": "complete"
+  },
+  {
+   "t": 3064,
+   "textLen": 222,
+   "appChildren": 1,
+   "head": "这台电脑还没有身份\n\n用手机上的 NoChat 接入，或输入",
+   "hash": "#/install?mode=desktop",
+   "ready": "complete"
+  },
+  {
+   "t": 3094,
+   "textLen": 222,
+   "appChildren": 1,
+   "head": "这台电脑还没有身份\n\n用手机上的 NoChat 接入，或输入",
+   "hash": "#/install?mode=desktop",
+   "ready": "complete"
+  },
+  {
+   "t": 3141,
+   "textLen": 222,
+   "appChildren": 1,
+   "head": "这台电脑还没有身份\n\n用手机上的 NoChat 接入，或输入",
+   "hash": "#/install?mode=desktop",
+   "ready": "complete"
+  },
+  {
+   "t": 3220,
+   "textLen": 222,
+   "appChildren": 1,
+   "head": "这台电脑还没有身份\n\n用手机上的 NoChat 接入，或输入",
+   "hash": "#/install?mode=desktop",
+   "ready": "complete"
+  },
+  {
+   "t": 3281,
+   "textLen": 222,
+   "appChildren": 1,
+   "head": "这台电脑还没有身份\n\n用手机上的 NoChat 接入，或输入",
+   "hash": "#/install?mode=desktop",
+   "ready": "complete"
+  },
+  {
+   "t": 3376,
+   "textLen": 222,
+   "appChildren": 1,
+   "head": "这台电脑还没有身份\n\n用手机上的 NoChat 接入，或输入",
+   "hash": "#/install?mode=desktop",
+   "ready": "complete"
+  },
+  {
+   "t": 3472,
+   "textLen": 222,
+   "appChildren": 1,
+   "head": "这台电脑还没有身份\n\n用手机上的 NoChat 接入，或输入",
+   "hash": "#/install?mode=desktop",
+   "ready": "complete"
+  }
+ ]
+}

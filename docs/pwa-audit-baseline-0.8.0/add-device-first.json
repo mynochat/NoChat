@@ -1,0 +1,473 @@
+{
+ "tag": "add-device-first",
+ "url": "http://localhost:4173/#/add-device",
+ "scenario": "add-device",
+ "mode": "first",
+ "profile": "C:\\Users\\dongk\\AppData\\Local\\Temp\\_pwa_prof_add-device",
+ "time": "2026-12-15T14:35:34.302Z",
+ "firstVisibleAt": 642,
+ "whiteUntilMs": 160,
+ "perf": {
+  "paints": [
+   {
+    "name": "first-paint",
+    "t": 152
+   },
+   {
+    "name": "first-contentful-paint",
+    "t": 860
+   }
+  ],
+  "fcp": 860,
+  "lcp": null,
+  "domContentLoaded": 183,
+  "load": 276,
+  "responseEnd": 138,
+  "transferSize": 1529,
+  "resources": 14,
+  "resTransfer": 387251,
+  "sw": {
+   "controller": false
+  },
+  "caches": {}
+ },
+ "errors": 0,
+ "logErrors": 0,
+ "documentRequests": 1,
+ "requests": [
+  {
+   "url": "http://localhost:4173/",
+   "type": "Document",
+   "method": "GET",
+   "start": 143011102,
+   "status": 200,
+   "size": 1508,
+   "failed": false
+  },
+  {
+   "url": "http://localhost:4173/nc-logo-vector.svg",
+   "type": "Image",
+   "method": "GET",
+   "start": 143011239,
+   "status": 200,
+   "size": 13413,
+   "failed": false
+  },
+  {
+   "url": "http://localhost:4173/assets/index-QLsi1C2i.js",
+   "type": "Script",
+   "method": "GET",
+   "start": 143011239,
+   "status": 200,
+   "size": 2870,
+   "failed": false
+  },
+  {
+   "url": "http://localhost:4173/nc-manifest-v5.webmanifest",
+   "type": "Manifest",
+   "method": "GET",
+   "start": 143011244,
+   "status": 200,
+   "size": 875,
+   "failed": false
+  },
+  {
+   "url": "http://localhost:4173/assets/bootstrap-BhBcuntX.js",
+   "type": "Script",
+   "method": "GET",
+   "start": 143011278,
+   "status": 200,
+   "size": 276152,
+   "failed": false
+  },
+  {
+   "url": "http://localhost:4173/assets/bootstrap-BDZdTKqt.css",
+   "type": "Stylesheet",
+   "method": "GET",
+   "start": 143011282,
+   "status": 200,
+   "size": 16858,
+   "failed": false
+  },
+  {
+   "url": "http://localhost:4173/nc-logo-vector.svg",
+   "type": "Other",
+   "method": "GET",
+   "start": 143011383,
+   "status": 200,
+   "size": 127,
+   "failed": false
+  },
+  {
+   "url": "http://localhost:4173/nc-logo-vector.svg",
+   "type": "Other",
+   "method": "GET",
+   "start": 143011384,
+   "status": 200,
+   "size": 127,
+   "failed": false
+  },
+  {
+   "url": "http://localhost:4173/version.json",
+   "type": "Fetch",
+   "method": "GET",
+   "start": 143011922,
+   "status": 200,
+   "size": 871,
+   "failed": false
+  },
+  {
+   "url": "http://localhost:4173/assets/AddDeviceView-CvdTCbXk.js",
+   "type": "Script",
+   "method": "GET",
+   "start": 143011923,
+   "status": 200,
+   "size": 6406,
+   "failed": false
+  },
+  {
+   "url": "http://localhost:4173/assets/qr-Cb2UKQJs.js",
+   "type": "Script",
+   "method": "GET",
+   "start": 143011923,
+   "status": 200,
+   "size": 10541,
+   "failed": false
+  },
+  {
+   "url": "http://localhost:4173/assets/qrScan-BUrhMWlN.js",
+   "type": "Script",
+   "method": "GET",
+   "start": 143011923,
+   "status": 200,
+   "size": 48636,
+   "failed": false
+  },
+  {
+   "url": "http://localhost:4173/assets/AddDeviceView-RVIPnJvx.css",
+   "type": "Stylesheet",
+   "method": "GET",
+   "start": 143011924,
+   "status": 200,
+   "size": 1749,
+   "failed": false
+  },
+  {
+   "url": "http://localhost:4173/assets/InstallView-DWWPtWDF.js",
+   "type": "Script",
+   "method": "GET",
+   "start": 143012052,
+   "status": 200,
+   "size": 6568,
+   "failed": false
+  },
+  {
+   "url": "http://localhost:4173/assets/InstallView-BrBSgZnS.css",
+   "type": "Stylesheet",
+   "method": "GET",
+   "start": 143012052,
+   "status": 200,
+   "size": 2542,
+   "failed": false
+  },
+  {
+   "url": "data:image/png;base64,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",
+   "type": "Image",
+   "method": "GET",
+   "start": 143012223,
+   "status": 200,
+   "size": 0,
+   "failed": false
+  }
+ ],
+ "samples": [
+  {
+   "t": 160,
+   "textLen": 0,
+   "appChildren": 0,
+   "head": "",
+   "hash": "#/add-device",
+   "ready": "complete"
+  },
+  {
+   "t": 642,
+   "textLen": 273,
+   "appChildren": 1,
+   "head": "NoChat\n畅快聊天，自由一点\n安装 NoChat 到这台",
+   "hash": "#/install",
+   "ready": "complete"
+  },
+  {
+   "t": 1377,
+   "textLen": 273,
+   "appChildren": 1,
+   "head": "NoChat\n畅快聊天，自由一点\n安装 NoChat 到这台",
+   "hash": "#/install",
+   "ready": "complete"
+  },
+  {
+   "t": 1909,
+   "textLen": 273,
+   "appChildren": 1,
+   "head": "NoChat\n畅快聊天，自由一点\n安装 NoChat 到这台",
+   "hash": "#/install",
+   "ready": "complete"
+  },
+  {
+   "t": 1984,
+   "textLen": 273,
+   "appChildren": 1,
+   "head": "NoChat\n畅快聊天，自由一点\n安装 NoChat 到这台",
+   "hash": "#/install",
+   "ready": "complete"
+  },
+  {
+   "t": 2056,
+   "textLen": 273,
+   "appChildren": 1,
+   "head": "NoChat\n畅快聊天，自由一点\n安装 NoChat 到这台",
+   "hash": "#/install",
+   "ready": "complete"
+  },
+  {
+   "t": 2433,
+   "textLen": 273,
+   "appChildren": 1,
+   "head": "NoChat\n畅快聊天，自由一点\n安装 NoChat 到这台",
+   "hash": "#/install",
+   "ready": "complete"
+  },
+  {
+   "t": 2464,
+   "textLen": 273,
+   "appChildren": 1,
+   "head": "NoChat\n畅快聊天，自由一点\n安装 NoChat 到这台",
+   "hash": "#/install",
+   "ready": "complete"
+  },
+  {
+   "t": 2496,
+   "textLen": 273,
+   "appChildren": 1,
+   "head": "NoChat\n畅快聊天，自由一点\n安装 NoChat 到这台",
+   "hash": "#/install",
+   "ready": "complete"
+  },
+  {
+   "t": 2528,
+   "textLen": 273,
+   "appChildren": 1,
+   "head": "NoChat\n畅快聊天，自由一点\n安装 NoChat 到这台",
+   "hash": "#/install",
+   "ready": "complete"
+  },
+  {
+   "t": 2560,
+   "textLen": 273,
+   "appChildren": 1,
+   "head": "NoChat\n畅快聊天，自由一点\n安装 NoChat 到这台",
+   "hash": "#/install",
+   "ready": "complete"
+  },
+  {
+   "t": 2591,
+   "textLen": 273,
+   "appChildren": 1,
+   "head": "NoChat\n畅快聊天，自由一点\n安装 NoChat 到这台",
+   "hash": "#/install",
+   "ready": "complete"
+  },
+  {
+   "t": 2627,
+   "textLen": 273,
+   "appChildren": 1,
+   "head": "NoChat\n畅快聊天，自由一点\n安装 NoChat 到这台",
+   "hash": "#/install",
+   "ready": "complete"
+  },
+  {
+   "t": 2672,
+   "textLen": 273,
+   "appChildren": 1,
+   "head": "NoChat\n畅快聊天，自由一点\n安装 NoChat 到这台",
+   "hash": "#/install",
+   "ready": "complete"
+  },
+  {
+   "t": 2716,
+   "textLen": 273,
+   "appChildren": 1,
+   "head": "NoChat\n畅快聊天，自由一点\n安装 NoChat 到这台",
+   "hash": "#/install",
+   "ready": "complete"
+  },
+  {
+   "t": 2747,
+   "textLen": 273,
+   "appChildren": 1,
+   "head": "NoChat\n畅快聊天，自由一点\n安装 NoChat 到这台",
+   "hash": "#/install",
+   "ready": "complete"
+  },
+  {
+   "t": 2778,
+   "textLen": 273,
+   "appChildren": 1,
+   "head": "NoChat\n畅快聊天，自由一点\n安装 NoChat 到这台",
+   "hash": "#/install",
+   "ready": "complete"
+  },
+  {
+   "t": 2810,
+   "textLen": 273,
+   "appChildren": 1,
+   "head": "NoChat\n畅快聊天，自由一点\n安装 NoChat 到这台",
+   "hash": "#/install",
+   "ready": "complete"
+  },
+  {
+   "t": 2842,
+   "textLen": 273,
+   "appChildren": 1,
+   "head": "NoChat\n畅快聊天，自由一点\n安装 NoChat 到这台",
+   "hash": "#/install",
+   "ready": "complete"
+  },
+  {
+   "t": 2874,
+   "textLen": 273,
+   "appChildren": 1,
+   "head": "NoChat\n畅快聊天，自由一点\n安装 NoChat 到这台",
+   "hash": "#/install",
+   "ready": "complete"
+  },
+  {
+   "t": 2909,
+   "textLen": 273,
+   "appChildren": 1,
+   "head": "NoChat\n畅快聊天，自由一点\n安装 NoChat 到这台",
+   "hash": "#/install",
+   "ready": "complete"
+  },
+  {
+   "t": 2942,
+   "textLen": 273,
+   "appChildren": 1,
+   "head": "NoChat\n畅快聊天，自由一点\n安装 NoChat 到这台",
+   "hash": "#/install",
+   "ready": "complete"
+  },
+  {
+   "t": 2983,
+   "textLen": 273,
+   "appChildren": 1,
+   "head": "NoChat\n畅快聊天，自由一点\n安装 NoChat 到这台",
+   "hash": "#/install",
+   "ready": "complete"
+  },
+  {
+   "t": 3014,
+   "textLen": 273,
+   "appChildren": 1,
+   "head": "NoChat\n畅快聊天，自由一点\n安装 NoChat 到这台",
+   "hash": "#/install",
+   "ready": "complete"
+  },
+  {
+   "t": 3046,
+   "textLen": 273,
+   "appChildren": 1,
+   "head": "NoChat\n畅快聊天，自由一点\n安装 NoChat 到这台",
+   "hash": "#/install",
+   "ready": "complete"
+  },
+  {
+   "t": 3078,
+   "textLen": 273,
+   "appChildren": 1,
+   "head": "NoChat\n畅快聊天，自由一点\n安装 NoChat 到这台",
+   "hash": "#/install",
+   "ready": "complete"
+  },
+  {
+   "t": 3125,
+   "textLen": 273,
+   "appChildren": 1,
+   "head": "NoChat\n畅快聊天，自由一点\n安装 NoChat 到这台",
+   "hash": "#/install",
+   "ready": "complete"
+  },
+  {
+   "t": 3159,
+   "textLen": 273,
+   "appChildren": 1,
+   "head": "NoChat\n畅快聊天，自由一点\n安装 NoChat 到这台",
+   "hash": "#/install",
+   "ready": "complete"
+  },
+  {
+   "t": 3209,
+   "textLen": 273,
+   "appChildren": 1,
+   "head": "NoChat\n畅快聊天，自由一点\n安装 NoChat 到这台",
+   "hash": "#/install",
+   "ready": "complete"
+  },
+  {
+   "t": 3249,
+   "textLen": 273,
+   "appChildren": 1,
+   "head": "NoChat\n畅快聊天，自由一点\n安装 NoChat 到这台",
+   "hash": "#/install",
+   "ready": "complete"
+  },
+  {
+   "t": 3280,
+   "textLen": 273,
+   "appChildren": 1,
+   "head": "NoChat\n畅快聊天，自由一点\n安装 NoChat 到这台",
+   "hash": "#/install",
+   "ready": "complete"
+  },
+  {
+   "t": 3312,
+   "textLen": 273,
+   "appChildren": 1,
+   "head": "NoChat\n畅快聊天，自由一点\n安装 NoChat 到这台",
+   "hash": "#/install",
+   "ready": "complete"
+  },
+  {
+   "t": 3343,
+   "textLen": 273,
+   "appChildren": 1,
+   "head": "NoChat\n畅快聊天，自由一点\n安装 NoChat 到这台",
+   "hash": "#/install",
+   "ready": "complete"
+  },
+  {
+   "t": 3391,
+   "textLen": 273,
+   "appChildren": 1,
+   "head": "NoChat\n畅快聊天，自由一点\n安装 NoChat 到这台",
+   "hash": "#/install",
+   "ready": "complete"
+  },
+  {
+   "t": 3434,
+   "textLen": 273,
+   "appChildren": 1,
+   "head": "NoChat\n畅快聊天，自由一点\n安装 NoChat 到这台",
+   "hash": "#/install",
+   "ready": "complete"
+  },
+  {
+   "t": 3481,
+   "textLen": 273,
+   "appChildren": 1,
+   "head": "NoChat\n畅快聊天，自由一点\n安装 NoChat 到这台",
+   "hash": "#/install",
+   "ready": "complete"
+  }
+ ]
+}
