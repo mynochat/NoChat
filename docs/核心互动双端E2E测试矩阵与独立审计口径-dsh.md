@@ -224,4 +224,11 @@ node F:/AI智能体团队/程序员小T/_e2e_call.mjs
   - ⚠️ **审计提醒（P2，潜在回归，现网暂无影响）**：`accept()` 是**所有** EVENT 的唯一入口，包括 `queryOnce` 的 subId（`relay.ts:705-714`，`onEvent` 走 handlers）→ **同一事件若已从 live 订阅收过，之后 `queryOnce` 重查会被全局去重静默丢掉**（等满 ttl 8s 返回空）。目前唯一重叠：`GROUP_META`（live 经 `#p` 收下、`chat.ts:509` 处理）↔ `group.ts:328 fetchGroupMeta()` 用 `queryOnce` 重查 → 会被丢；但 `fetchGroupMeta` **全仓无调用点（死代码）**，所以现在没有线上影响。将来启用或任何「live 收过的 kind 再 queryOnce」都会失效。
   - 建议修法：去重按 **subId 区分**（仅 `nochat-sub` / `nochat-backfill` 去重；`queryOnce` 生成的 `circle-*`/`nc-lookup-*`/`group-meta-*`/`relay-seed-*`/`nochat-version` 等 subId 放行），或给 `queryOnce` 一条 raw 旁路；并加一条单测：「live 已收的 GROUP_META 之后 fetchGroupMeta 仍能取到」。
   - 复测口径（WB 侧）：按 #714 给 mock relay 记录 `EVENT 投递 {sockId, sid, evId, ts}`，定死投递路径；`3baca83+9a3b13c` 上 `siglog-B` 应只剩 1 offer/1 answer。
+﻿
+### 4. V080-relay-01/02 修复与 DSH 独立复验（`00d5cfd` + `d65b1f9`，00:38–00:50）
 
+- 修复：`00d5cfd` configure 过滤器签名变化 → 已开 socket 同 subId `CLOSE`+`REQ`（`buildSubFilters`/`refreshSubscriptionsIfChanged`）；`d65b1f9` 新增 `rawHandlers`，`queryOnce` 改走 raw 旁路，`accept()` 对重复事件只跳过常驻 handlers（`rawHandlers` 始终回调）。
+- **新增行为回归**（DSH 补，`src/tests/relay-dedupe-queryonce.test.ts`，commit `d21a18e`，3 条；真实签名事件 + FakeWS + fake-indexeddb）：① 同 ev.id 两次投递 → 常驻 handler 只 1 次；② 之后 `queryOnce` 重查仍回调 1 次且常驻 handler 不重复；③ `configure` 新增 author → 已开 socket 收 `["CLOSE","nochat-sub"]` + `["REQ","nochat-sub",{authors:["authorX"]}]`、无新 socket、同签名不重发；④ 真实场景：live 收过 GROUP_META(rev=1 改名) 后 `fetchGroupMeta()` 仍返回 owner 正确、rev=1，且 DB 群名已更新。
+- **红→绿证明**：快照 `_snap_relay_9a3b13c`（旧版 `9a3b13c`，缺 00d5cfd/d65b1f9）3/3 失败（① `got=[]`；③ `sent` 无 CLOSE；④ `roles.rev=0`）；HEAD `d65b1f9` 3/3 通过 → 测试非空转，确实覆盖两处修复。
+- **全量门禁**（HEAD `d65b1f9` + 新测试）：`vue-tsc --noEmit` exit 0；`vitest run` **778/778**（300 suites，177s）全绿。
+- 审计备注（P3，不阻塞）：a) `configure()` 每次重算 `since=now-7d` 且 since 在签名里 → **跨秒后即使过滤器未变也会再 CLOSE+REQ 一次**（「签名不变不重发」只在同秒成立）；配合 `9a3b13c` 去重不会重复处理，只多一次历史重放流量（可把 since 固定到订阅建立时或签名排除 since）。b) `rawHandlers` 收到**所有** accepted 事件（不限 filter）：13 处 `queryOnce` 回调中 12 处有 kind/结构守卫；仅 `version-beacon.ts:46` 无 kind 守卫（先 verifyEvent 再 JSON.parse，靠 version/ts 结构兜底，当前无实害）→ 建议补 `if (ev.kind !== EVENT_KIND.VERSION_BEACON) return`。c) 00d5cfd 覆盖完整：`authors/areas/extraRecipients` 唯一赋值点就是 configure（relay.ts:392-394）。
