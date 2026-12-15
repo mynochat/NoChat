@@ -54,7 +54,7 @@
 | CE-ACALL-02 接听 connected | ✅ PASS（3/3，0 超时） | §一；call-03 抖动本轮未复现（3 跑 ≥2 口径达标） |
 | CE-ACALL-03 媒体轨 live | ✅ PASS（3/3，且 connected 前置成立） | §一 |
 | CE-ACALL-04 静音 | ✅ PASS（3/3） | §一 |
-| CE-ACALL-05 挂断同步 | ❌ **FAIL（3/3）→ V080-call-04 P1** | §二 |
+| CE-ACALL-05 挂断同步 | ❌ FAIL（918fc76 3/3）→ ✅ **修 `ee7e981` 后 3/3 PASS**（12P/0F/0P ×3，§五） | §二/§五 |
 | CE-ACALL-06 重复/迟到信令 | ✅ PASS（3/3） | §一（sigB 2 offer+2 answer，无重复） |
 | CE-ACALL-07 切视频重协商 | ✅ PASS（3/3/3）→ 建议按 #710 判 PASS | §一（待 Codex 确认采信 DSH 3 跑） |
 | CE-ACALL-08 拒接/超时/忙线 | 未覆测（拒接同根因 V080-call-04 待修后一并验） | §二 |
@@ -62,3 +62,13 @@
 | 文字/语音/图片/文件/群聊其余 | ✅ 20 项 PASS | §三 |
 
 **审计结论**：在 `918fc76` 上，通话链「来电→接听→媒体→静音→切视频（3/3 稳定）」通过；**挂断同步 P1 未过（V080-call-04）→ 「通话完整」不能签 PASS**，0.8.0 发布说明按 #710 口径如实写；互动链 20 项 PASS、1 项已读回执 PARTIAL 按 #706 口径处理。下一步：Codex 修 `publishSignal` 快照 `peer` + 回归（红证已备）→ DSH 复跑 `_e2e_call` 3 跑（断言 bye/B idle）→ 配合 WB 复测 → 关 V080-call-04；`--live` 复核等部署后执行。
+
+## 五、修复后复验（`ee7e981`）：V080-call-04 CLOSED，3 跑 12 PASS / 0 FAIL / 0 PARTIAL
+
+- 时间 2026-12-16 02:33–02:35｜HEAD `33a50f9`（=`ee7e981` 修复 + docs）｜**fresh vite dev :5200**（重启清 HMR `?t=`）｜`_e2e_call.mjs` 独立 3 跑：r7/r8/r9（relay 7800/7801/7802；CDP 9389–9394）；证据 `docs/_audit_e2e_dsh_20261216/call-r{7,8,9}-*.json`。
+- 每跑 **12 PASS / 0 FAIL / 0 PARTIAL / 1 INFO**（INFO=脚本内过时诊断文本）。
+- **挂断 PASS `["idle","idle"]` ×3**（800ms 内双端）；relay `kind=1050` 每跑 **10 条**（修前 8 + **A 的 bye + B 的礼貌回执**）：r7 t=48730(A)/48742(B)、r8 t=72720/72732、r9 t=96062/96079；evLog 末条即回执。
+- 切视频 PASS ×3（双方 connected、B 远端 video live、pcs stable、pageErr 0/0）；sigB 每跑恰 `offer,answer,offer,answer`（无重复/雪崩）。
+- 红→绿：`918fc76` r1–r3 挂断 `["idle","connected"]`×3、1050=8 无 bye（§二）→ `ee7e981` r7–r9 `["idle","idle"]`×3、1050=10。与另一 DSH 单跑（`双端E2E独立审计结论-0.8.0-dsh.md` §五 / 台账 §十九）互证 → **V080-call-04 CLOSED；CE-ACALL-05 PASS**（CE-ACALL-08 拒接 bye 同根因随修，行为待补测）。
+- **踩坑记录（作废跑 r4–r6，非缺陷）**：长驻 vite dev 在 01:49 源码更新（HMR）后，页面模块 URL 带 `?t=`（`App.vue → call.ts?t=… → relay.ts?t=…`），而脚本 `import('/src/core/call.ts')` 无查询串 → **模块双实例**（独立 `peer`/`installed`/`relay`）→ B 空闲态收不到来电（`state=idle` 6s）、挂断不同步。**每次 E2E 前重启 dev**；判读「来电 FAIL」先 `curl /src/App.vue` 查 `?t=`，有则重启复跑。已写矩阵 §十二。
+- 更新 §四结论：**`ee7e981` 起「通话完整」挂断阻塞解除**（CE-ACALL-05 PASS；CE-ACALL-01..04/06/07 3 跑 PASS；余：CE-ACALL-08 拒接/超时/忙线行为、真机项 CE-ACALL-09/10 与 CE-VCALL-* 真机/公网 TURN；已读回执 PARTIAL 定性=脚本断言错，按 Codex #750 由 WB 改断言）。

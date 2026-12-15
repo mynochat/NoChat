@@ -1,0 +1,276 @@
+{
+ "time": "2026-12-15T18:29:35.095Z",
+ "base": "http://127.0.0.1:5200",
+ "relay": {
+  "published": 23,
+  "stored": 23,
+  "reqs": [
+   {
+    "sid": "nochat-sub",
+    "t": 59651,
+    "nf": 2,
+    "probe": false
+   },
+   {
+    "sid": "nochat-sub",
+    "t": 60583,
+    "nf": 2,
+    "probe": false
+   },
+   {
+    "sid": "nochat-sub",
+    "t": 61973,
+    "nf": 3,
+    "probe": false
+   },
+   {
+    "sid": "nochat-sub",
+    "t": 61987,
+    "nf": 3,
+    "probe": false
+   },
+   {
+    "sid": "nochat-sub",
+    "t": 62333,
+    "nf": 3,
+    "probe": false
+   },
+   {
+    "sid": "nochat-sub",
+    "t": 63844,
+    "nf": 3,
+    "probe": false
+   }
+  ],
+  "evLog": [
+   {
+    "kind": 1006,
+    "id": "74c74ee0",
+    "t": 61636,
+    "pub": "2524fa",
+    "tags": "pv"
+   },
+   {
+    "kind": 1007,
+    "id": "3d5470f7",
+    "t": 61961,
+    "pub": "5dcbf3",
+    "tags": "pv"
+   },
+   {
+    "kind": 1005,
+    "id": "3fcabed6",
+    "t": 61979,
+    "pub": "5dcbf3",
+    "tags": "poepv"
+   },
+   {
+    "kind": 1005,
+    "id": "4022b1b7",
+    "t": 61994,
+    "pub": "2524fa",
+    "tags": "poepv"
+   },
+   {
+    "kind": 1012,
+    "id": "892a1b13",
+    "t": 62348,
+    "pub": "5dcbf3",
+    "tags": "pnv"
+   },
+   {
+    "kind": 1008,
+    "id": "a1020c5d",
+    "t": 62362,
+    "pub": "5dcbf3",
+    "tags": "pdv"
+   },
+   {
+    "kind": 1015,
+    "id": "0fba7591",
+    "t": 62368,
+    "pub": "5dcbf3",
+    "tags": "tv"
+   },
+   {
+    "kind": 1017,
+    "id": "070db013",
+    "t": 62390,
+    "pub": "5dcbf3",
+    "tags": "pvdsid"
+   },
+   {
+    "kind": 1008,
+    "id": "eb6523af",
+    "t": 63849,
+    "pub": "2524fa",
+    "tags": "pdv"
+   },
+   {
+    "kind": 1015,
+    "id": "36d5df30",
+    "t": 63856,
+    "pub": "2524fa",
+    "tags": "tv"
+   },
+   {
+    "kind": 1017,
+    "id": "cab82ea5",
+    "t": 63881,
+    "pub": "2524fa",
+    "tags": "pvdsid"
+   },
+   {
+    "kind": 1005,
+    "id": "fbeb61ec",
+    "t": 63893,
+    "pub": "2524fa",
+    "tags": "poepv"
+   },
+   {
+    "kind": 1012,
+    "id": "4e4d26db",
+    "t": 64037,
+    "pub": "2524fa",
+    "tags": "pnv"
+   },
+   {
+    "kind": 1050,
+    "id": "1eebabb6",
+    "t": 68130,
+    "pub": "5dcbf3",
+    "tags": "psv"
+   },
+   {
+    "kind": 1050,
+    "id": "f2cb8fdf",
+    "t": 68198,
+    "pub": "5dcbf3",
+    "tags": "psv"
+   },
+   {
+    "kind": 1050,
+    "id": "f197b479",
+    "t": 68250,
+    "pub": "5dcbf3",
+    "tags": "psv"
+   },
+   {
+    "kind": 1050,
+    "id": "5867e133",
+    "t": 68346,
+    "pub": "5dcbf3",
+    "tags": "psv"
+   },
+   {
+    "kind": 1050,
+    "id": "651af860",
+    "t": 68864,
+    "pub": "2524fa",
+    "tags": "psv"
+   },
+   {
+    "kind": 1050,
+    "id": "10e47b96",
+    "t": 68870,
+    "pub": "2524fa",
+    "tags": "psv"
+   },
+   {
+    "kind": 1050,
+    "id": "ba4b0f94",
+    "t": 70664,
+    "pub": "5dcbf3",
+    "tags": "psv"
+   },
+   {
+    "kind": 1050,
+    "id": "3a3b7827",
+    "t": 70684,
+    "pub": "2524fa",
+    "tags": "psv"
+   },
+   {
+    "kind": 1050,
+    "id": "bdf05cf7",
+    "t": 72720,
+    "pub": "5dcbf3",
+    "tags": "psv"
+   },
+   {
+    "kind": 1050,
+    "id": "1ad234ce",
+    "t": 72732,
+    "pub": "2524fa",
+    "tags": "psv"
+   }
+  ]
+ },
+ "results": [
+  {
+   "step": "双端建身份+接本地中继",
+   "status": "PASS",
+   "detail": "A=5dcbf38f… B=2524fa35…"
+  },
+  {
+   "step": "好友握手",
+   "status": "PASS",
+   "detail": ""
+  },
+  {
+   "step": "取对端 xpub",
+   "status": "PASS",
+   "detail": "B侧A.xpub=4f3f57e7… A侧B.xpub=3dafdf2b…"
+  },
+  {
+   "step": "A 发起语音通话 startOutgoing",
+   "status": "PASS",
+   "detail": "{\"r\":true,\"state\":\"connecting\"}"
+  },
+  {
+   "step": "B 空闲态收到来电（onIncoming 触发）",
+   "status": "PASS",
+   "detail": "{\"sid\":\"d3b4cfbf-d5a7-4e4a-8f7b-a663106cfe7f\",\"fromPub\":\"5dcbf38f02bd678427d46e6def3f4b67a1c1da33db85b3048f472daec930d295\",\"fromXPub\":\"4f3f57e7cadd460b73cabbcd3"
+  },
+  {
+   "step": "B 接听 acceptIncoming",
+   "status": "PASS",
+   "detail": "{\"r\":true,\"state\":\"connected\"}"
+  },
+  {
+   "step": "双方 WebRTC connected",
+   "status": "PASS",
+   "detail": "[\"connected\",\"connected\"]"
+  },
+  {
+   "step": "媒体轨道（本地+远端 live）",
+   "status": "PASS",
+   "detail": "{\"local\":{\"tracks\":[{\"kind\":\"audio\",\"state\":\"live\",\"muted\":false}],\"audioLive\":1,\"videoLive\":0},\"remote\":{\"tracks\":[{\"kind\":\"audio\",\"state\":\"live\",\"muted\":false}],\"audioLive\":1,\"videoLive\":0}}"
+  },
+  {
+   "step": "静音 setMuted(true) → 本地音轨 enabled=false",
+   "status": "PASS",
+   "detail": "audioTrack.enabled=[false]"
+  },
+  {
+   "step": "环境检查 fake 视频设备 getUserMedia(video)",
+   "status": "PASS",
+   "detail": "{\"ok\":true,\"videos\":[{\"kind\":\"video\",\"state\":\"live\"}]}"
+  },
+  {
+   "step": "通话中切视频 switchCallMode(true)",
+   "status": "PASS",
+   "detail": "switch={\"ok\":true,\"state\":\"connected\",\"tracks\":[\"audio:live\",\"video:live\"]} A=connected B=connected B远端视频轨=[{\"state\":\"live\",\"muted\":false}] pageErrs(A/B)=0/0 | pcsA=[{\"state\":\"stable\",\"conn\":\"connected\",\"ice\":\"complete\",\"ld\":\"offer\",\"rd\":\"answer\"}] pcsB=[{\"state\":\"stable\",\"conn\":\"connected\",\"ice\":\"complete\",\"ld\":\"answer\",\"rd\":\"offer\"}] | sigA=[setLocal:offer:stable->have-local-offer, setRemote:answer:have-local-offer->stable, setLocal:offer:stable->have-local-offer, setRemote:answer:have-local-offer->stable] sigB=[setRemote:offer:stable->have-remote-offer, setLocal:answer:have-remote-offer->stable, setRemote:offer:stable->have-remote-offer, setLocal:answer:have-remote-offer->stable]"
+  },
+  {
+   "step": "挂断 endCall → 双方 ended/idle",
+   "status": "PASS",
+   "detail": "[\"idle\",\"idle\"]"
+  },
+  {
+   "step": "诊断（是否真缺陷）",
+   "status": "INFO",
+   "detail": "call.ts 的 relay.onEvent 注册仅发生在私有 installIncoming()，而它只在 startOutgoing(421)/acceptIncoming(465) 被调；App 启动 prewarmIce() 只调了 installGroupCallListener()（call.ts:146），call-group 明确跳过无 g 标签的 1:1 信令 → 空闲 B 无 1:1 来电监听"
+  }
+ ]
+}

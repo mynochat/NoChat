@@ -1,0 +1,196 @@
+{
+ "reqs": [
+  {
+   "sid": "nochat-sub",
+   "t": 32430,
+   "nf": 2,
+   "probe": false
+  },
+  {
+   "sid": "nochat-sub",
+   "t": 36963,
+   "nf": 2,
+   "probe": false
+  },
+  {
+   "sid": "nochat-sub",
+   "t": 38497,
+   "nf": 3,
+   "probe": false
+  },
+  {
+   "sid": "nochat-sub",
+   "t": 38514,
+   "nf": 3,
+   "probe": false
+  },
+  {
+   "sid": "nochat-sub",
+   "t": 38837,
+   "nf": 3,
+   "probe": false
+  },
+  {
+   "sid": "nochat-sub",
+   "t": 40787,
+   "nf": 3,
+   "probe": false
+  }
+ ],
+ "evLog": [
+  {
+   "kind": 1006,
+   "id": "33a125bb",
+   "t": 38157,
+   "pub": "0f9096",
+   "tags": "pv"
+  },
+  {
+   "kind": 1007,
+   "id": "f10ad6c8",
+   "t": 38483,
+   "pub": "697a36",
+   "tags": "pv"
+  },
+  {
+   "kind": 1005,
+   "id": "331f1af3",
+   "t": 38502,
+   "pub": "697a36",
+   "tags": "poepv"
+  },
+  {
+   "kind": 1005,
+   "id": "fcc71d9d",
+   "t": 38520,
+   "pub": "0f9096",
+   "tags": "poepv"
+  },
+  {
+   "kind": 1012,
+   "id": "7bc55e8f",
+   "t": 38847,
+   "pub": "697a36",
+   "tags": "pnv"
+  },
+  {
+   "kind": 1008,
+   "id": "cbb1ecb0",
+   "t": 38901,
+   "pub": "697a36",
+   "tags": "pdv"
+  },
+  {
+   "kind": 1015,
+   "id": "c4fdcb44",
+   "t": 38907,
+   "pub": "697a36",
+   "tags": "tv"
+  },
+  {
+   "kind": 1017,
+   "id": "db3993da",
+   "t": 38928,
+   "pub": "697a36",
+   "tags": "pvdsid"
+  },
+  {
+   "kind": 1008,
+   "id": "5d2d18d8",
+   "t": 40807,
+   "pub": "0f9096",
+   "tags": "pdv"
+  },
+  {
+   "kind": 1015,
+   "id": "87f053a4",
+   "t": 40817,
+   "pub": "0f9096",
+   "tags": "tv"
+  },
+  {
+   "kind": 1017,
+   "id": "4e1382ab",
+   "t": 40839,
+   "pub": "0f9096",
+   "tags": "pvdsid"
+  },
+  {
+   "kind": 1012,
+   "id": "8c7f6cc2",
+   "t": 40998,
+   "pub": "0f9096",
+   "tags": "pnv"
+  },
+  {
+   "kind": 1050,
+   "id": "f21d00a9",
+   "t": 44920,
+   "pub": "697a36",
+   "tags": "psv"
+  },
+  {
+   "kind": 1050,
+   "id": "81e3fd34",
+   "t": 44990,
+   "pub": "697a36",
+   "tags": "psv"
+  },
+  {
+   "kind": 1050,
+   "id": "a952ed5e",
+   "t": 45054,
+   "pub": "697a36",
+   "tags": "psv"
+  },
+  {
+   "kind": 1050,
+   "id": "54278d77",
+   "t": 45141,
+   "pub": "697a36",
+   "tags": "psv"
+  },
+  {
+   "kind": 1050,
+   "id": "d65fdefe",
+   "t": 45365,
+   "pub": "0f9096",
+   "tags": "psv"
+  },
+  {
+   "kind": 1050,
+   "id": "8113b1dc",
+   "t": 45372,
+   "pub": "0f9096",
+   "tags": "psv"
+  },
+  {
+   "kind": 1050,
+   "id": "1db43c2a",
+   "t": 46692,
+   "pub": "697a36",
+   "tags": "psv"
+  },
+  {
+   "kind": 1050,
+   "id": "e59f2a61",
+   "t": 46711,
+   "pub": "0f9096",
+   "tags": "psv"
+  },
+  {
+   "kind": 1050,
+   "id": "ca81b545",
+   "t": 48730,
+   "pub": "697a36",
+   "tags": "psv"
+  },
+  {
+   "kind": 1050,
+   "id": "9b4bb6ac",
+   "t": 48742,
+   "pub": "0f9096",
+   "tags": "psv"
+  }
+ ]
+}

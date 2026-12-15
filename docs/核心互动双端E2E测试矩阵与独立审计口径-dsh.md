@@ -81,10 +81,10 @@
 | CE-ACALL-02 | 接听→双方 connected | `acceptIncoming` 后 `getState()` 双 connected（≤12s） | A-API | **PASS**（DSH 独立 3 跑 3/3 connected、0 超时；早期 3 跑 2 通/1 次超时=call-03 抖动，§十一） | P0（3 跑 ≥2） |
 | CE-ACALL-03 | 媒体轨 live | **在 connected 前提下**：本地 audio live 且远端 audio live（A/B 都查） | A-API | PASS（但 run4 出现 connected=FAIL 时该项仍 PASS → 判据需前置 connected，见 §三）；DSH 独立 3 跑 3/3（connected 前置成立，§十一） | P0 |
 | CE-ACALL-04 | 静音 | `setMuted(true)` → 本地音轨 `enabled=false`，恢复后可 true | A-API | PASS（DSH 3 跑 3/3，§十一） | P1 |
-| CE-ACALL-05 | 挂断 | 任一端 `endCall` → 双方 `ended/idle`，轨 closed | A-API | **FAIL（P1）→ V080-call-04**：`endCall` 后 A=idle、B 仍 connected（bye 没发出；DSH 3 跑 3/3 + 另一 DSH 同证，§十一） | P0 |
+| CE-ACALL-05 | 挂断 | 任一端 `endCall` → 双方 `ended/idle`，轨 closed | A-API | ✅ **PASS（修 `ee7e981` 后）**：本线 3 跑 3/3 `["idle","idle"]` + relay 新增 2 条 1050（A bye + B 回执）；修前 918fc76 3/3 FAIL `["idle","connected"]`（§十一/§十二 + 另一 DSH §十九） | P0 |
 | CE-ACALL-06 | 重复/迟到信令去重 | 同 `ev.id` 重复投递/重复 answer/过期 offer 被忽略，不进 catch 置 error；重协商成功 | A-API | **PASS**（`9a3b13c`+`d65b1f9`+`1afa48e` 上 DSH 独立 3 跑 3/3：sigB=2 offer+2 answer 无重复，§十一） | P0 |
 | CE-ACALL-07 | 通话中切视频（重协商） | `switchCallMode(true)` → 双方 connected + video live 轨（A/B 均查）、远端视频轨出现、不 error | A-API | **PASS**（DSH 独立 3 跑 3/3：切视频后双方 connected、远端 video live、pcs stable、无 error；按 #710「3 跑 ≥2 通且切视频稳定」→ 建议判 PASS，待 Codex 确认；§十一） | P0（#710 已拍板） |
-| CE-ACALL-08 | 拒接/超时/忙线 | 拒接→主叫收到 ended；无应答超时→回 idle；通话中再来电→忙线提示 | A-API + B | 未覆盖（拒接 bye 同 V080-call-04 根因，修后一并验） | P1 |
+| CE-ACALL-08 | 拒接/超时/忙线 | 拒接→主叫收到 ended；无应答超时→回 idle；通话中再来电→忙线提示 | A-API + B | 未覆盖（拒接 bye 同 V080-call-04 根因已随 `ee7e981` 修复；拒接/超时/忙线行为待补脚本或单测） | P1 |
 | CE-ACALL-09 | 关闭/切后台/断网恢复 | 通话中切后台再回、断网重连（call-rescue/callkeep） | C | 未覆盖（单测 call-rescue/callkeep B） | P1（真机） |
 | CE-ACALL-10 | 真机双端 + 公网中继/TURN | 两真机互拨，听得到、可静音、可挂断；TURN 凭证可用 | C | **BLOCKED**（需真机/公网 TURN；run 注：本地中继 + headless fake media 不等价） | P0 发布前真机抽验 1 次 |
 
@@ -245,3 +245,14 @@ node F:/AI智能体团队/程序员小T/_e2e_call.mjs
   - 影响：对端停留在通话中、麦克风/摄像头占用（仅 ICE 超时兜底，需数秒~数十秒）→ **「通话完整」不能签 PASS**。
 - **核心互动 `_e2e_core.mjs` 1 跑**（relay 7793、CDP 9375/9376）：`total 24 / PASS 20 / FAIL 0 / PARTIAL 1 / BLOCKED 2 / NOTES 1`；relay pub/stored 56/56、subCount 8、socketsLeft 0。文字/语音/图片/文件/群聊 20 项全 PASS（与 WB 22:48 同向）。PARTIAL=已读回执（`sendReadReceipt=true`、A 有记录但 `upTo=44981404…` ≠ msg1 `87208a8b…`；按 #706 口径不记缺陷，但独立审计不冒充 PASS，CE-TXT-04 自动化断言待 WB 修脚本/Codex 明示）。BLOCKED 2 = 核心脚本不含 ⑤⑥（已由 `_e2e_call` 覆盖）。
 - 结论：`918fc76` 上通话链除挂断外 3/3 通过；**V080-call-04（P1）未过 → 「通话完整」不能签 PASS**；互动链 20 项 PASS。下一步：Codex 修 `publishSignal` 快照 → DSH 复跑 `_e2e_call` 3 跑（bye/B idle 断言）→ 关 V080-call-04；`--live` 等部署后复核。
+
+## 十二、V080-call-04 修复复验（`ee7e981`）3 跑 + E2E 脚本运行规范（2026-12-16 02:35）
+
+- 修复 `ee7e981`：`publishSignal` 首 await 前 `const target = peer`（后续加密/标签全用 `target`）；`reconnect()` 重算 since。被测 HEAD `33a50f9`（= `ee7e981` + docs）。
+- **本线独立 3 跑**（r7/r8/r9；relay 7800/7801/7802；CDP 9389–9394；out `_e2e_call_dsh_r{7,8,9}`；**fresh vite dev :5200**）：各 **12 PASS / 0 FAIL / 0 PARTIAL / 1 INFO**（INFO=脚本内过时诊断文本，忽略）。
+  - 挂断：**`["idle","idle"]` ×3**（800ms 内双端）；relay evLog `kind=1050` 每跑 **10 条**（修前 8 + A 的 bye + B 收到 bye 的礼貌回执；如 r7 t=48730(A)/48742(B)，evLog 末条=回执）。
+  - 切视频/重协商：PASS ×3（双端 connected、远端 video live、pcs stable、pageErr 0/0、sigB 恰 2 offer+2 answer 无重复）。
+  - 与另一 DSH 单跑（台账 §十九 / `双端E2E独立审计结论-0.8.0-dsh.md` §五：12P/0F、挂断 PASS、1050=10）互证 → **CE-ACALL-05 → PASS（修后 3/3 + 1）**；**V080-call-04 CLOSED**。红→绿：`918fc76` r1–r3 挂断 `["idle","connected"]`×3、1050=8 无 bye → `ee7e981` r7–r9 `["idle","idle"]`×3、1050=10。
+- **E2E 脚本运行规范（本次踩坑，必守）**：`_e2e_call.mjs` / `_e2e_core.mjs` 用 `import('/src/core/*.ts')`（**无查询串**）并挂 `window.__call`。若 vite dev 运行期间源码被改过（HMR），页面模块 URL 会带 `?t=<ts>`（App.vue → `call.ts?t=…` → `relay.ts?t=…`），脚本的无查询串 import 得到**第二个模块实例**（独立 `peer`/`installed`/`relay` 单例）→ B 空闲态收不到来电（6s 超时、`B state=idle`，r4/r5/r6 即此**假象**，非缺陷）、挂断状态不同步。
+  - **规则**：每次跑 E2E 前**重启 vite dev**（或确保 dev 启动后源码未变）；判读「来电 FAIL / 挂断不同步」先 `curl http://127.0.0.1:<port>/src/App.vue` 看是否含 `?t=`，有则重启 dev 复跑。
+  - r4–r6（长驻 dev，HMR 后）已作废，仅留作踩坑样本（out `_e2e_call_dsh_r4..r6`），不进入任何结论。
