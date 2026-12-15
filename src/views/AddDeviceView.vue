@@ -22,7 +22,6 @@ import { deviceType } from '../core/device'
 import { fromHex } from '../core/crypto'
 import { bytesToPhrase } from '../core/mnemonic'
 import { prepareHandoff, waitForHandoffOffer } from '../core/handoff'
-import { useQrScanner } from '../core/qrScan'
 import type { HandoffApproval, HandoffOffer } from '../core/handoff'
 import { useI18n } from '../i18n/composables/useI18n'
 import { VERSION } from '../core/update'
@@ -67,10 +66,26 @@ const videoEl = ref<HTMLVideoElement | null>(null)
 const scanMsg = ref('')
 const manualOpen = ref(false)
 const manualClaim = ref('')
-const { state: scanState, start: startScan, stop: stopScan } = useQrScanner({
-  video: videoEl,
-  onCode: onScanCode
-})
+// SP-04：qrScan（含内置 jsQR 47KB）仅在实际需要扫设备码时按需加载，登录码页冷启不拉。
+const scanState = ref('idle')
+let scanApi: { start: () => void | Promise<void>; stop: () => void } | null = null
+let scanLoading: Promise<void> | null = null
+async function ensureScanner(): Promise<void> {
+  if (scanApi) return
+  if (!scanLoading) {
+    scanLoading = import('../core/qrScan').then(({ useQrScanner }) => {
+      const api = useQrScanner({ video: videoEl, onCode: onScanCode })
+      watch(api.state, v => { scanState.value = v }, { immediate: true })
+      scanApi = { start: () => api.start(), stop: () => api.stop() }
+    })
+  }
+  await scanLoading
+}
+async function startScan(): Promise<void> {
+  await ensureScanner()
+  await scanApi?.start()
+}
+function stopScan(): void { scanApi?.stop() }
 const scanHint = computed(() => {
   if (scanState.value === 'denied') return t('pair.cam.denied')
   if (scanState.value === 'unsupported') return t('pair.cam.noCamera')
@@ -781,3 +796,4 @@ onUnmounted(() => { cancelWait?.(); stopTick(); stopScan() })
 .nc-sas { border-radius: 12px; }
 .nc-invite__ok { border-radius: 999px; }
 </style>
+
