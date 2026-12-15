@@ -1,0 +1,571 @@
+{
+ "tag": "add-device-first",
+ "url": "http://localhost:4173/#/add-device",
+ "scenario": "add-device",
+ "mode": "first",
+ "standalone": false,
+ "profile": "C:\\Users\\dongk\\AppData\\Local\\Temp\\pwa-audit-add-device-aob2vX",
+ "time": "2026-12-15T19:43:44.025Z",
+ "firstVisibleAt": 55,
+ "whiteUntilMs": 0,
+ "perf": {
+  "paints": [
+   {
+    "name": "first-paint",
+    "t": 100
+   },
+   {
+    "name": "first-contentful-paint",
+    "t": 100
+   }
+  ],
+  "fcp": 100,
+  "lcp": null,
+  "domContentLoaded": 81,
+  "load": 101,
+  "responseEnd": 36,
+  "transferSize": 2150,
+  "resources": 12,
+  "resTransfer": 331017,
+  "sw": {
+   "controller": true
+  },
+  "caches": {
+   "workbox-precache-v2-http://localhost:4173/": 148
+  }
+ },
+ "swWait": null,
+ "errors": 0,
+ "logErrors": 2,
+ "documentRequests": 1,
+ "requests": [
+  {
+   "url": "http://localhost:4173/",
+   "type": "Document",
+   "method": "GET",
+   "start": 161500798,
+   "status": 200,
+   "size": 2129,
+   "failed": false
+  },
+  {
+   "url": "http://localhost:4173/nc-logo-vector.svg",
+   "type": "Image",
+   "method": "GET",
+   "start": 161500833,
+   "status": 200,
+   "size": 13413,
+   "failed": false
+  },
+  {
+   "url": "http://localhost:4173/assets/index-dnINUlCa.js",
+   "type": "Script",
+   "method": "GET",
+   "start": 161500834,
+   "status": 200,
+   "size": 2873,
+   "failed": false
+  },
+  {
+   "url": "http://localhost:4173/nc-manifest-v5.webmanifest",
+   "type": "Manifest",
+   "method": "GET",
+   "start": 161500849,
+   "status": 200,
+   "size": 875,
+   "failed": false
+  },
+  {
+   "url": "http://localhost:4173/assets/bootstrap-1vgccoi4.js",
+   "type": "Script",
+   "method": "GET",
+   "start": 161500876,
+   "status": 200,
+   "size": 276732,
+   "failed": false
+  },
+  {
+   "url": "http://localhost:4173/assets/bootstrap-DBg8MLNT.css",
+   "type": "Stylesheet",
+   "method": "GET",
+   "start": 161500876,
+   "status": 200,
+   "size": 16993,
+   "failed": false
+  },
+  {
+   "url": "http://localhost:4173/nc-logo-vector.svg",
+   "type": "Other",
+   "method": "GET",
+   "start": 161500902,
+   "status": 200,
+   "size": 127,
+   "failed": false
+  },
+  {
+   "url": "http://localhost:4173/nc-logo-vector.svg",
+   "type": "Other",
+   "method": "GET",
+   "start": 161500902,
+   "status": 200,
+   "size": 127,
+   "failed": false
+  },
+  {
+   "url": "http://localhost:4173/nc-logo-vector.svg",
+   "type": "Image",
+   "method": "GET",
+   "start": 161501053,
+   "status": 200,
+   "size": 127,
+   "failed": false
+  },
+  {
+   "url": "http://localhost:4173/assets/AddDeviceView-BK0wlrnS.js",
+   "type": "Script",
+   "method": "GET",
+   "start": 161501054,
+   "status": 200,
+   "size": 6637,
+   "failed": false
+  },
+  {
+   "url": "http://localhost:4173/assets/AddDeviceView-B5EjSbzM.css",
+   "type": "Stylesheet",
+   "method": "GET",
+   "start": 161501054,
+   "status": 200,
+   "size": 1748,
+   "failed": false
+  },
+  {
+   "url": "http://localhost:4173/assets/qr-BU3px5nF.js",
+   "type": "Script",
+   "method": "GET",
+   "start": 161501359,
+   "status": 200,
+   "size": 10570,
+   "failed": false
+  },
+  {
+   "url": "data:image/png;base64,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",
+   "type": "Image",
+   "method": "GET",
+   "start": 161501444,
+   "status": 200,
+   "size": 0,
+   "failed": false
+  },
+  {
+   "url": "http://localhost:4173/version.json",
+   "type": "Fetch",
+   "method": "GET",
+   "start": 161503554,
+   "status": 200,
+   "size": 871,
+   "failed": false
+  }
+ ],
+ "samples": [
+  {
+   "t": 55,
+   "textLen": 282,
+   "appChildren": 1,
+   "head": "登录码\n登录码\n\n请用手机上的 NoChat 扫一扫扫描下方",
+   "hash": "#/add-device",
+   "ready": "complete"
+  },
+  {
+   "t": 727,
+   "textLen": 282,
+   "appChildren": 1,
+   "head": "登录码\n登录码\n\n请用手机上的 NoChat 扫一扫扫描下方",
+   "hash": "#/add-device",
+   "ready": "complete"
+  },
+  {
+   "t": 1288,
+   "textLen": 282,
+   "appChildren": 1,
+   "head": "登录码\n登录码\n\n请用手机上的 NoChat 扫一扫扫描下方",
+   "hash": "#/add-device",
+   "ready": "complete"
+  },
+  {
+   "t": 1490,
+   "textLen": 282,
+   "appChildren": 1,
+   "head": "登录码\n登录码\n\n请用手机上的 NoChat 扫一扫扫描下方",
+   "hash": "#/add-device",
+   "ready": "complete"
+  },
+  {
+   "t": 1523,
+   "textLen": 282,
+   "appChildren": 1,
+   "head": "登录码\n登录码\n\n请用手机上的 NoChat 扫一扫扫描下方",
+   "hash": "#/add-device",
+   "ready": "complete"
+  },
+  {
+   "t": 1554,
+   "textLen": 282,
+   "appChildren": 1,
+   "head": "登录码\n登录码\n\n请用手机上的 NoChat 扫一扫扫描下方",
+   "hash": "#/add-device",
+   "ready": "complete"
+  },
+  {
+   "t": 1585,
+   "textLen": 282,
+   "appChildren": 1,
+   "head": "登录码\n登录码\n\n请用手机上的 NoChat 扫一扫扫描下方",
+   "hash": "#/add-device",
+   "ready": "complete"
+  },
+  {
+   "t": 1617,
+   "textLen": 282,
+   "appChildren": 1,
+   "head": "登录码\n登录码\n\n请用手机上的 NoChat 扫一扫扫描下方",
+   "hash": "#/add-device",
+   "ready": "complete"
+  },
+  {
+   "t": 1649,
+   "textLen": 282,
+   "appChildren": 1,
+   "head": "登录码\n登录码\n\n请用手机上的 NoChat 扫一扫扫描下方",
+   "hash": "#/add-device",
+   "ready": "complete"
+  },
+  {
+   "t": 1681,
+   "textLen": 282,
+   "appChildren": 1,
+   "head": "登录码\n登录码\n\n请用手机上的 NoChat 扫一扫扫描下方",
+   "hash": "#/add-device",
+   "ready": "complete"
+  },
+  {
+   "t": 1728,
+   "textLen": 282,
+   "appChildren": 1,
+   "head": "登录码\n登录码\n\n请用手机上的 NoChat 扫一扫扫描下方",
+   "hash": "#/add-device",
+   "ready": "complete"
+  },
+  {
+   "t": 1759,
+   "textLen": 282,
+   "appChildren": 1,
+   "head": "登录码\n登录码\n\n请用手机上的 NoChat 扫一扫扫描下方",
+   "hash": "#/add-device",
+   "ready": "complete"
+  },
+  {
+   "t": 1806,
+   "textLen": 282,
+   "appChildren": 1,
+   "head": "登录码\n登录码\n\n请用手机上的 NoChat 扫一扫扫描下方",
+   "hash": "#/add-device",
+   "ready": "complete"
+  },
+  {
+   "t": 1854,
+   "textLen": 282,
+   "appChildren": 1,
+   "head": "登录码\n登录码\n\n请用手机上的 NoChat 扫一扫扫描下方",
+   "hash": "#/add-device",
+   "ready": "complete"
+  },
+  {
+   "t": 1898,
+   "textLen": 282,
+   "appChildren": 1,
+   "head": "登录码\n登录码\n\n请用手机上的 NoChat 扫一扫扫描下方",
+   "hash": "#/add-device",
+   "ready": "complete"
+  },
+  {
+   "t": 1945,
+   "textLen": 282,
+   "appChildren": 1,
+   "head": "登录码\n登录码\n\n请用手机上的 NoChat 扫一扫扫描下方",
+   "hash": "#/add-device",
+   "ready": "complete"
+  },
+  {
+   "t": 2007,
+   "textLen": 282,
+   "appChildren": 1,
+   "head": "登录码\n登录码\n\n请用手机上的 NoChat 扫一扫扫描下方",
+   "hash": "#/add-device",
+   "ready": "complete"
+  },
+  {
+   "t": 2258,
+   "textLen": 282,
+   "appChildren": 1,
+   "head": "登录码\n登录码\n\n请用手机上的 NoChat 扫一扫扫描下方",
+   "hash": "#/add-device",
+   "ready": "complete"
+  },
+  {
+   "t": 2319,
+   "textLen": 282,
+   "appChildren": 1,
+   "head": "登录码\n登录码\n\n请用手机上的 NoChat 扫一扫扫描下方",
+   "hash": "#/add-device",
+   "ready": "complete"
+  },
+  {
+   "t": 2412,
+   "textLen": 282,
+   "appChildren": 1,
+   "head": "登录码\n登录码\n\n请用手机上的 NoChat 扫一扫扫描下方",
+   "hash": "#/add-device",
+   "ready": "complete"
+  },
+  {
+   "t": 2474,
+   "textLen": 282,
+   "appChildren": 1,
+   "head": "登录码\n登录码\n\n请用手机上的 NoChat 扫一扫扫描下方",
+   "hash": "#/add-device",
+   "ready": "complete"
+  },
+  {
+   "t": 2505,
+   "textLen": 282,
+   "appChildren": 1,
+   "head": "登录码\n登录码\n\n请用手机上的 NoChat 扫一扫扫描下方",
+   "hash": "#/add-device",
+   "ready": "complete"
+  },
+  {
+   "t": 2536,
+   "textLen": 282,
+   "appChildren": 1,
+   "head": "登录码\n登录码\n\n请用手机上的 NoChat 扫一扫扫描下方",
+   "hash": "#/add-device",
+   "ready": "complete"
+  },
+  {
+   "t": 2567,
+   "textLen": 282,
+   "appChildren": 1,
+   "head": "登录码\n登录码\n\n请用手机上的 NoChat 扫一扫扫描下方",
+   "hash": "#/add-device",
+   "ready": "complete"
+  },
+  {
+   "t": 2613,
+   "textLen": 282,
+   "appChildren": 1,
+   "head": "登录码\n登录码\n\n请用手机上的 NoChat 扫一扫扫描下方",
+   "hash": "#/add-device",
+   "ready": "complete"
+  },
+  {
+   "t": 2656,
+   "textLen": 282,
+   "appChildren": 1,
+   "head": "登录码\n登录码\n\n请用手机上的 NoChat 扫一扫扫描下方",
+   "hash": "#/add-device",
+   "ready": "complete"
+  },
+  {
+   "t": 2691,
+   "textLen": 282,
+   "appChildren": 1,
+   "head": "登录码\n登录码\n\n请用手机上的 NoChat 扫一扫扫描下方",
+   "hash": "#/add-device",
+   "ready": "complete"
+  },
+  {
+   "t": 2722,
+   "textLen": 282,
+   "appChildren": 1,
+   "head": "登录码\n登录码\n\n请用手机上的 NoChat 扫一扫扫描下方",
+   "hash": "#/add-device",
+   "ready": "complete"
+  },
+  {
+   "t": 2753,
+   "textLen": 282,
+   "appChildren": 1,
+   "head": "登录码\n登录码\n\n请用手机上的 NoChat 扫一扫扫描下方",
+   "hash": "#/add-device",
+   "ready": "complete"
+  },
+  {
+   "t": 2783,
+   "textLen": 282,
+   "appChildren": 1,
+   "head": "登录码\n登录码\n\n请用手机上的 NoChat 扫一扫扫描下方",
+   "hash": "#/add-device",
+   "ready": "complete"
+  },
+  {
+   "t": 2817,
+   "textLen": 282,
+   "appChildren": 1,
+   "head": "登录码\n登录码\n\n请用手机上的 NoChat 扫一扫扫描下方",
+   "hash": "#/add-device",
+   "ready": "complete"
+  },
+  {
+   "t": 2863,
+   "textLen": 282,
+   "appChildren": 1,
+   "head": "登录码\n登录码\n\n请用手机上的 NoChat 扫一扫扫描下方",
+   "hash": "#/add-device",
+   "ready": "complete"
+  },
+  {
+   "t": 2894,
+   "textLen": 282,
+   "appChildren": 1,
+   "head": "登录码\n登录码\n\n请用手机上的 NoChat 扫一扫扫描下方",
+   "hash": "#/add-device",
+   "ready": "complete"
+  },
+  {
+   "t": 2926,
+   "textLen": 282,
+   "appChildren": 1,
+   "head": "登录码\n登录码\n\n请用手机上的 NoChat 扫一扫扫描下方",
+   "hash": "#/add-device",
+   "ready": "complete"
+  },
+  {
+   "t": 2957,
+   "textLen": 282,
+   "appChildren": 1,
+   "head": "登录码\n登录码\n\n请用手机上的 NoChat 扫一扫扫描下方",
+   "hash": "#/add-device",
+   "ready": "complete"
+  },
+  {
+   "t": 2989,
+   "textLen": 282,
+   "appChildren": 1,
+   "head": "登录码\n登录码\n\n请用手机上的 NoChat 扫一扫扫描下方",
+   "hash": "#/add-device",
+   "ready": "complete"
+  },
+  {
+   "t": 3020,
+   "textLen": 282,
+   "appChildren": 1,
+   "head": "登录码\n登录码\n\n请用手机上的 NoChat 扫一扫扫描下方",
+   "hash": "#/add-device",
+   "ready": "complete"
+  },
+  {
+   "t": 3053,
+   "textLen": 282,
+   "appChildren": 1,
+   "head": "登录码\n登录码\n\n请用手机上的 NoChat 扫一扫扫描下方",
+   "hash": "#/add-device",
+   "ready": "complete"
+  },
+  {
+   "t": 3097,
+   "textLen": 282,
+   "appChildren": 1,
+   "head": "登录码\n登录码\n\n请用手机上的 NoChat 扫一扫扫描下方",
+   "hash": "#/add-device",
+   "ready": "complete"
+  },
+  {
+   "t": 3129,
+   "textLen": 282,
+   "appChildren": 1,
+   "head": "登录码\n登录码\n\n请用手机上的 NoChat 扫一扫扫描下方",
+   "hash": "#/add-device",
+   "ready": "complete"
+  },
+  {
+   "t": 3161,
+   "textLen": 282,
+   "appChildren": 1,
+   "head": "登录码\n登录码\n\n请用手机上的 NoChat 扫一扫扫描下方",
+   "hash": "#/add-device",
+   "ready": "complete"
+  },
+  {
+   "t": 3192,
+   "textLen": 282,
+   "appChildren": 1,
+   "head": "登录码\n登录码\n\n请用手机上的 NoChat 扫一扫扫描下方",
+   "hash": "#/add-device",
+   "ready": "complete"
+  },
+  {
+   "t": 3223,
+   "textLen": 282,
+   "appChildren": 1,
+   "head": "登录码\n登录码\n\n请用手机上的 NoChat 扫一扫扫描下方",
+   "hash": "#/add-device",
+   "ready": "complete"
+  },
+  {
+   "t": 3255,
+   "textLen": 282,
+   "appChildren": 1,
+   "head": "登录码\n登录码\n\n请用手机上的 NoChat 扫一扫扫描下方",
+   "hash": "#/add-device",
+   "ready": "complete"
+  },
+  {
+   "t": 3289,
+   "textLen": 282,
+   "appChildren": 1,
+   "head": "登录码\n登录码\n\n请用手机上的 NoChat 扫一扫扫描下方",
+   "hash": "#/add-device",
+   "ready": "complete"
+  },
+  {
+   "t": 3348,
+   "textLen": 282,
+   "appChildren": 1,
+   "head": "登录码\n登录码\n\n请用手机上的 NoChat 扫一扫扫描下方",
+   "hash": "#/add-device",
+   "ready": "complete"
+  },
+  {
+   "t": 3380,
+   "textLen": 282,
+   "appChildren": 1,
+   "head": "登录码\n登录码\n\n请用手机上的 NoChat 扫一扫扫描下方",
+   "hash": "#/add-device",
+   "ready": "complete"
+  },
+  {
+   "t": 3412,
+   "textLen": 282,
+   "appChildren": 1,
+   "head": "登录码\n登录码\n\n请用手机上的 NoChat 扫一扫扫描下方",
+   "hash": "#/add-device",
+   "ready": "complete"
+  },
+  {
+   "t": 3443,
+   "textLen": 282,
+   "appChildren": 1,
+   "head": "登录码\n登录码\n\n请用手机上的 NoChat 扫一扫扫描下方",
+   "hash": "#/add-device",
+   "ready": "complete"
+  },
+  {
+   "t": 3474,
+   "textLen": 282,
+   "appChildren": 1,
+   "head": "登录码\n登录码\n\n请用手机上的 NoChat 扫一扫扫描下方",
+   "hash": "#/add-device",
+   "ready": "complete"
+  }
+ ]
+}
