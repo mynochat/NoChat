@@ -1,0 +1,45 @@
+{
+ "log": [
+  {
+   "fn": "setRemote",
+   "type": "offer",
+   "sb": "stable",
+   "t": 96380,
+   "ok": 1,
+   "sa": "have-remote-offer"
+  },
+  {
+   "fn": "setLocal",
+   "type": "answer",
+   "sb": "have-remote-offer",
+   "t": 96383,
+   "ok": 1,
+   "sa": "stable"
+  },
+  {
+   "fn": "setRemote",
+   "type": "offer",
+   "sb": "stable",
+   "t": 97695,
+   "ok": 1,
+   "sa": "have-remote-offer"
+  },
+  {
+   "fn": "setLocal",
+   "type": "answer",
+   "sb": "have-remote-offer",
+   "t": 97702,
+   "ok": 1,
+   "sa": "stable"
+  }
+ ],
+ "pcs": [
+  {
+   "state": "stable",
+   "conn": "connected",
+   "ice": "complete",
+   "ld": "answer",
+   "rd": "offer"
+  }
+ ]
+}

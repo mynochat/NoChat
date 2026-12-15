@@ -77,14 +77,14 @@
 
 | ID | 场景 | 断言 | 等级 | 基线 | 门禁 |
 |---|---|---|---|---|---|
-| CE-ACALL-01 | 空闲端收来电 | B **未先拨出**、冷启动空闲，A `startOutgoing` 后 B `onIncoming` 触发（≤6s） | A-API | 首轮 BLOCKED→**修 f1cb803 后 PASS**（V080-call-01） | P0 |
-| CE-ACALL-02 | 接听→双方 connected | `acceptIncoming` 后 `getState()` 双 connected（≤12s） | A-API | 3 跑 2 通（1 次超时=call-03 抖动） | P0（3 跑 ≥2） |
-| CE-ACALL-03 | 媒体轨 live | **在 connected 前提下**：本地 audio live 且远端 audio live（A/B 都查） | A-API | PASS（但 run4 出现 connected=FAIL 时该项仍 PASS → 判据需前置 connected，见 §三） | P0 |
-| CE-ACALL-04 | 静音 | `setMuted(true)` → 本地音轨 `enabled=false`，恢复后可 true | A-API | PASS | P1 |
-| CE-ACALL-05 | 挂断 | 任一端 `endCall` → 双方 `ended/idle`，轨 closed | A-API | 部分（受重协商失败影响） | P0 |
-| CE-ACALL-06 | 重复/迟到信令去重 | 同 `ev.id` 重复投递/重复 answer/过期 offer 被忽略，不进 catch 置 error；重协商成功 | A-API | 首轮复现（V080-call-02）→ `3baca83` 待复测 | P0 |
-| CE-ACALL-07 | 通话中切视频（重协商） | `switchCallMode(true)` → 双方 connected + video live 轨（A/B 均查）、远端视频轨出现、不 error | A-API | PARTIAL/error（call-02 同根因，待 `3baca83` 复测） | P0（或降级 P1 由 Codex 拍板） |
-| CE-ACALL-08 | 拒接/超时/忙线 | 拒接→主叫收到 ended；无应答超时→回 idle；通话中再来电→忙线提示 | A-API + B | 未覆盖 | P1 |
+| CE-ACALL-01 | 空闲端收来电 | B **未先拨出**、冷启动空闲，A `startOutgoing` 后 B `onIncoming` 触发（≤6s） | A-API | 首轮 BLOCKED→**修 f1cb803 后 PASS**（V080-call-01）；DSH 独立 3 跑 3/3 PASS（§十一） | P0 |
+| CE-ACALL-02 | 接听→双方 connected | `acceptIncoming` 后 `getState()` 双 connected（≤12s） | A-API | **PASS**（DSH 独立 3 跑 3/3 connected、0 超时；早期 3 跑 2 通/1 次超时=call-03 抖动，§十一） | P0（3 跑 ≥2） |
+| CE-ACALL-03 | 媒体轨 live | **在 connected 前提下**：本地 audio live 且远端 audio live（A/B 都查） | A-API | PASS（但 run4 出现 connected=FAIL 时该项仍 PASS → 判据需前置 connected，见 §三）；DSH 独立 3 跑 3/3（connected 前置成立，§十一） | P0 |
+| CE-ACALL-04 | 静音 | `setMuted(true)` → 本地音轨 `enabled=false`，恢复后可 true | A-API | PASS（DSH 3 跑 3/3，§十一） | P1 |
+| CE-ACALL-05 | 挂断 | 任一端 `endCall` → 双方 `ended/idle`，轨 closed | A-API | **FAIL（P1）→ V080-call-04**：`endCall` 后 A=idle、B 仍 connected（bye 没发出；DSH 3 跑 3/3 + 另一 DSH 同证，§十一） | P0 |
+| CE-ACALL-06 | 重复/迟到信令去重 | 同 `ev.id` 重复投递/重复 answer/过期 offer 被忽略，不进 catch 置 error；重协商成功 | A-API | **PASS**（`9a3b13c`+`d65b1f9`+`1afa48e` 上 DSH 独立 3 跑 3/3：sigB=2 offer+2 answer 无重复，§十一） | P0 |
+| CE-ACALL-07 | 通话中切视频（重协商） | `switchCallMode(true)` → 双方 connected + video live 轨（A/B 均查）、远端视频轨出现、不 error | A-API | **PASS**（DSH 独立 3 跑 3/3：切视频后双方 connected、远端 video live、pcs stable、无 error；按 #710「3 跑 ≥2 通且切视频稳定」→ 建议判 PASS，待 Codex 确认；§十一） | P0（#710 已拍板） |
+| CE-ACALL-08 | 拒接/超时/忙线 | 拒接→主叫收到 ended；无应答超时→回 idle；通话中再来电→忙线提示 | A-API + B | 未覆盖（拒接 bye 同 V080-call-04 根因，修后一并验） | P1 |
 | CE-ACALL-09 | 关闭/切后台/断网恢复 | 通话中切后台再回、断网重连（call-rescue/callkeep） | C | 未覆盖（单测 call-rescue/callkeep B） | P1（真机） |
 | CE-ACALL-10 | 真机双端 + 公网中继/TURN | 两真机互拨，听得到、可静音、可挂断；TURN 凭证可用 | C | **BLOCKED**（需真机/公网 TURN；run 注：本地中继 + headless fake media 不等价） | P0 发布前真机抽验 1 次 |
 
@@ -233,3 +233,15 @@ node F:/AI智能体团队/程序员小T/_e2e_call.mjs
 - **全量门禁**（HEAD `b7fd359`，含 `1afa48e`，+ 新测试；00:38 运行）：`vue-tsc --noEmit` exit 0；`vitest run` **778/778**（300 suites，177s）全绿。
 - 审计备注（P3，不阻塞）：a) `configure()` 每次重算 `since=now-7d` 且 since 在签名里 → **跨秒后即使过滤器未变也会再 CLOSE+REQ 一次**（「签名不变不重发」只在同秒成立）；配合 `9a3b13c` 去重不会重复处理，只多一次历史重放流量（可把 since 固定到订阅建立时或签名排除 since）。b) `rawHandlers` 收到**所有** accepted 事件（不限 filter）：13 处 `queryOnce` 回调中 12 处有 kind/结构守卫；仅 `version-beacon.ts:46` 无 kind 守卫（先 verifyEvent 再 JSON.parse，靠 version/ts 结构兜底，当前无实害）→ 建议补 `if (ev.kind !== EVENT_KIND.VERSION_BEACON) return`。c) 00d5cfd 覆盖完整：`authors/areas/extraRecipients` 唯一赋值点就是 configure（relay.ts:392-394）。
 - **与另一 DSH 复验合流（00:57）**：relay-01 的二次缺陷（`since` 进签名 → 跨秒 configure 重发 REQ）由另一 DSH 检出（台账 §十六，`b7fd359`）→ Codex `1afa48e` 修（since 只初算一次 + `subSignature` 剔除 since）→ 另一 DSH 复验通过并 CLOSED（`95ea96f`）；本文件 §十.4 备注 a) 随之闭环。**残留 P3**：since 长期不刷新 → 长驻页面重连后重放窗口 >7 天（显式 reconnect() 时重算、不进签名）；`acceptedEventIds` 为模块级 Set 跨实例共享（单例无碍，已注明）。
+
+## 十一、DSH 独立复验：通话 3 跑 + 核心互动跑 + V080-call-04 确认（2026-12-16 01:35）
+
+- 被测 HEAD `918fc76`（代码 = `9a3b13c`+`d65b1f9`+`1afa48e`）；独立 `vite dev :5200`、relay 7793/7794/7795/7796、CDP 9375–9382、独立 out；复用 WB 脚本只读（参数全改）。产物 `docs/_audit_e2e_dsh_20261216/`；详文 `docs/双端E2E独立审计-3跑复验与call-04确认-dsh.md`。
+- **通话 `_e2e_call.mjs` 3 跑**（r1/r2/r3）：各 **11 PASS / 0 FAIL / 1 PARTIAL / 1 INFO**。
+  - CE-ACALL-01/02/03/04/06/07：**3/3 PASS**；CE-ACALL-02 本轮 3/3 connected、0 超时（call-03 抖动未复现）；CE-ACALL-06/07：每跑 sigB 恰 `offer,answer,offer,answer`（语音 + 切视频重协商），无重复；切视频后双方 connected、远端 video live、pcs stable、pageErrs 0/0。**按 #710 口径（3 跑 ≥2 通且切视频稳定）建议 CE-ACALL-07 判 PASS**（DSH 独立 3 跑；是否需 WB 侧亦 3 跑由 Codex 定）。
+  - **CE-ACALL-05 挂断：FAIL 3/3 → 新缺陷 `V080-call-04`（P1）**：`endCall` 后 `["idle","connected"]`；relay evLog `kind=1050` 共 8 条，末条即切视频那条（83618/97708/20750），其后 **0 条事件** → `bye` 从不上线（不是 800ms 时序）。WB run3/4/5 分别为 `[idle,error]`/`[idle,error]`/`[idle,connecting]` → 一直存在，非 `9a3b13c`/`1afa48e` 引入。
+  - 根因（与另一 DSH 01:28 报告 §二 F1 独立同结论）：`endCall()`（call.ts:601-604）`void publishSignal({t:'bye'})` 后同步 `reset()`（清 `peer=null`）；`publishSignal()`（call.ts:275-283）首 `await getIdentity()` 后才读 `peer` → 直接 `return false`，bye 不发。同竞态：`rejectIncoming()`（:512-518）、收到 bye 的礼貌回执（:406-417）；忙线拒接（:361-372）用的是 `.finally()` 恢复 `peer`，不受影响。
+  - 修法（最小）：`publishSignal` 第一个 `await` 之前同步快照 `const target = peer`，后续用 `target`。回归：`_e2e_call` 挂断断言改为 `endCall` 后 ≤1s B∈{ended,idle} 且 relay 新增 ≥1 条 1050 `bye`；单测 mock relay 断言 `endCall()` 发布 `t:'bye'`（现必红，红证=本次 3 跑）；拒接同断言（CE-ACALL-08）。
+  - 影响：对端停留在通话中、麦克风/摄像头占用（仅 ICE 超时兜底，需数秒~数十秒）→ **「通话完整」不能签 PASS**。
+- **核心互动 `_e2e_core.mjs` 1 跑**（relay 7793、CDP 9375/9376）：`total 24 / PASS 20 / FAIL 0 / PARTIAL 1 / BLOCKED 2 / NOTES 1`；relay pub/stored 56/56、subCount 8、socketsLeft 0。文字/语音/图片/文件/群聊 20 项全 PASS（与 WB 22:48 同向）。PARTIAL=已读回执（`sendReadReceipt=true`、A 有记录但 `upTo=44981404…` ≠ msg1 `87208a8b…`；按 #706 口径不记缺陷，但独立审计不冒充 PASS，CE-TXT-04 自动化断言待 WB 修脚本/Codex 明示）。BLOCKED 2 = 核心脚本不含 ⑤⑥（已由 `_e2e_call` 覆盖）。
+- 结论：`918fc76` 上通话链除挂断外 3/3 通过；**V080-call-04（P1）未过 → 「通话完整」不能签 PASS**；互动链 20 项 PASS。下一步：Codex 修 `publishSignal` 快照 → DSH 复跑 `_e2e_call` 3 跑（bye/B idle 断言）→ 关 V080-call-04；`--live` 等部署后复核。
