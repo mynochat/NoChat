@@ -1,0 +1,1259 @@
+{
+  "meta": {
+    "time": "2026-12-15T19:44:43.663Z",
+    "dir": "F:/AI智能体团队/程序员小T/_snap_pwa4/dist",
+    "head": "0e67f21",
+    "port": 5211,
+    "wait": 4000,
+    "ua": "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Mobile Safari/537.36",
+    "note": "冷启=全新 profile；暖启=同 profile 第二次打开（SW 缓存命中）；shellAt=#app 首个非「正在打开…」正文时刻"
+  },
+  "records": [
+    {
+      "label": "phone-root-cold",
+      "end": "phone",
+      "path": "",
+      "hash": "",
+      "throttle": "none",
+      "pass": "cold",
+      "wallMs": 4171,
+      "fcp": 120,
+      "lcp": 484,
+      "shellAt": 421,
+      "bootShellAt": 82,
+      "appFirstTextAt": 82,
+      "ttfb": 24,
+      "dcl": 114,
+      "load": 164,
+      "docEnc": 1851,
+      "navCount": 1,
+      "navType": "navigate",
+      "jsCount": 4,
+      "jsBytes": 295089,
+      "jsTransfer": 296289,
+      "resCount": 12,
+      "totalBytes": 368960,
+      "longtaskSum": 50,
+      "longtaskMax": 50,
+      "longtaskCount": 1,
+      "ctrl": true,
+      "swRegs": 1,
+      "standalone": false,
+      "title": "安装 NoChat · NoChat",
+      "hashAfter": "#/install",
+      "shellText": "把 NoChat 装到手机桌面浏览器支持一键安装安装到 Android 主屏幕点右上角菜单（⋮ 或 ≡）选择「安装应用」或「添加到主屏幕」确认安装Chrome/Edge/Sam ung 等支持 PWA 安装；部分旧版浏览器菜单文案不同。你手",
+      "bodyText": "把 NoChat 装到手机桌面\n\n浏览器支持一键安装\n\n安装到 Android 主屏幕\n\n点右上角菜单（⋮ 或 ≡）\n选择「安装应用」或「添加到主屏幕」\n确认安装\n\nChrome/Edge/Sam ung 等支持 PWA 安装；部分旧版浏览器菜单文案不同。\n\n你手机里已经装过 NoChat？直接从桌面图标打开就行，\n这",
+      "appHtml": 1484,
+      "top": [
+        {
+          "n": "bootstrap-Ct9VAsFK.js",
+          "enc": 276140,
+          "s": 113,
+          "d": 86,
+          "i": "script"
+        },
+        {
+          "n": "bootstrap-C4UXkJrX.css",
+          "enc": 16619,
+          "s": 114,
+          "d": 47,
+          "i": "link"
+        },
+        {
+          "n": "nc-logo-vector.svg",
+          "enc": 13092,
+          "s": 63,
+          "d": 29,
+          "i": "link"
+        },
+        {
+          "n": "nc-logo-vector.svg",
+          "enc": 13092,
+          "s": 168,
+          "d": 26,
+          "i": "other"
+        },
+        {
+          "n": "nc-logo-vector.svg",
+          "enc": 13092,
+          "s": 169,
+          "d": 37,
+          "i": "other"
+        },
+        {
+          "n": "nc-logo-vector.svg",
+          "enc": 13092,
+          "s": 324,
+          "d": 37,
+          "i": "img"
+        },
+        {
+          "n": "qr-BU3px5nF.js",
+          "enc": 10198,
+          "s": 421,
+          "d": 6,
+          "i": "script"
+        },
+        {
+          "n": "InstallView-Cqbf0-5a.js",
+          "enc": 6247,
+          "s": 325,
+          "d": 36,
+          "i": "script"
+        }
+      ],
+      "waterfall": [
+        {
+          "n": "nc-logo-vector.svg",
+          "s": 63,
+          "d": 29,
+          "enc": 13092,
+          "i": "link"
+        },
+        {
+          "n": "index-BoAWXXxW.js",
+          "s": 64,
+          "d": 31,
+          "enc": 2504,
+          "i": "script"
+        },
+        {
+          "n": "nc-manifest-v5.webmanifest",
+          "s": 87,
+          "d": 69,
+          "enc": 352,
+          "i": "link"
+        },
+        {
+          "n": "bootstrap-Ct9VAsFK.js",
+          "s": 113,
+          "d": 86,
+          "enc": 276140,
+          "i": "script"
+        },
+        {
+          "n": "bootstrap-C4UXkJrX.css",
+          "s": 114,
+          "d": 47,
+          "enc": 16619,
+          "i": "link"
+        },
+        {
+          "n": "nc-logo-vector.svg",
+          "s": 168,
+          "d": 26,
+          "enc": 13092,
+          "i": "other"
+        },
+        {
+          "n": "nc-logo-vector.svg",
+          "s": 169,
+          "d": 37,
+          "enc": 13092,
+          "i": "other"
+        },
+        {
+          "n": "nc-logo-vector.svg",
+          "s": 324,
+          "d": 37,
+          "enc": 13092,
+          "i": "img"
+        },
+        {
+          "n": "InstallView-Cqbf0-5a.js",
+          "s": 325,
+          "d": 36,
+          "enc": 6247,
+          "i": "script"
+        },
+        {
+          "n": "InstallView-Cy6nDTkV.css",
+          "s": 326,
+          "d": 22,
+          "enc": 2178,
+          "i": "link"
+        },
+        {
+          "n": "qr-BU3px5nF.js",
+          "s": 421,
+          "d": 6,
+          "enc": 10198,
+          "i": "script"
+        },
+        {
+          "n": "version.json",
+          "s": 2833,
+          "d": 9,
+          "enc": 503,
+          "i": "fetch"
+        }
+      ]
+    },
+    {
+      "label": "phone-root-warm",
+      "end": "phone",
+      "path": "",
+      "hash": "",
+      "throttle": "none",
+      "pass": "warm",
+      "wallMs": 4125,
+      "fcp": 76,
+      "lcp": 264,
+      "shellAt": 252,
+      "bootShellAt": 55,
+      "appFirstTextAt": 55,
+      "ttfb": 33,
+      "dcl": 94,
+      "load": 117,
+      "docEnc": 3551,
+      "navCount": 1,
+      "navType": "navigate",
+      "jsCount": 4,
+      "jsBytes": 945693,
+      "jsTransfer": 0,
+      "resCount": 11,
+      "totalBytes": 1155512,
+      "longtaskSum": 0,
+      "longtaskMax": 0,
+      "longtaskCount": 0,
+      "ctrl": true,
+      "swRegs": 1,
+      "standalone": false,
+      "title": "安装 NoChat · NoChat",
+      "hashAfter": "#/install",
+      "shellText": "把 NoChat 装到手机桌面浏览器支持一键安装安装到 Android 主屏幕点右上角菜单（⋮ 或 ≡）选择「安装应用」或「添加到主屏幕」确认安装Chrome/Edge/Sam ung 等支持 PWA 安装；部分旧版浏览器菜单文案不同。你手",
+      "bodyText": "把 NoChat 装到手机桌面\n\n浏览器支持一键安装\n\n安装到 Android 主屏幕\n\n点右上角菜单（⋮ 或 ≡）\n选择「安装应用」或「添加到主屏幕」\n确认安装\n\nChrome/Edge/Sam ung 等支持 PWA 安装；部分旧版浏览器菜单文案不同。\n\n你手机里已经装过 NoChat？直接从桌面图标打开就行，\n这",
+      "appHtml": 1484,
+      "top": [
+        {
+          "n": "bootstrap-Ct9VAsFK.js",
+          "enc": 897476,
+          "s": 93,
+          "d": 57,
+          "i": "script"
+        },
+        {
+          "n": "bootstrap-C4UXkJrX.css",
+          "enc": 96445,
+          "s": 94,
+          "d": 21,
+          "i": "link"
+        },
+        {
+          "n": "nc-logo-vector.svg",
+          "enc": 32550,
+          "s": 47,
+          "d": 51,
+          "i": "link"
+        },
+        {
+          "n": "nc-logo-vector.svg",
+          "enc": 32550,
+          "s": 122,
+          "d": 23,
+          "i": "other"
+        },
+        {
+          "n": "nc-logo-vector.svg",
+          "enc": 32550,
+          "s": 207,
+          "d": 25,
+          "i": "img"
+        },
+        {
+          "n": "qr-BU3px5nF.js",
+          "enc": 26028,
+          "s": 253,
+          "d": 10,
+          "i": "script"
+        },
+        {
+          "n": "InstallView-Cqbf0-5a.js",
+          "enc": 17183,
+          "s": 207,
+          "d": 25,
+          "i": "script"
+        },
+        {
+          "n": "InstallView-Cy6nDTkV.css",
+          "enc": 11074,
+          "s": 207,
+          "d": 31,
+          "i": "link"
+        }
+      ],
+      "waterfall": [
+        {
+          "n": "nc-logo-vector.svg",
+          "s": 47,
+          "d": 51,
+          "enc": 32550,
+          "i": "link"
+        },
+        {
+          "n": "index-BoAWXXxW.js",
+          "s": 47,
+          "d": 45,
+          "enc": 5006,
+          "i": "script"
+        },
+        {
+          "n": "nc-manifest-v5.webmanifest",
+          "s": 61,
+          "d": 36,
+          "enc": 596,
+          "i": "link"
+        },
+        {
+          "n": "bootstrap-Ct9VAsFK.js",
+          "s": 93,
+          "d": 57,
+          "enc": 897476,
+          "i": "script"
+        },
+        {
+          "n": "bootstrap-C4UXkJrX.css",
+          "s": 94,
+          "d": 21,
+          "enc": 96445,
+          "i": "link"
+        },
+        {
+          "n": "nc-logo-vector.svg",
+          "s": 122,
+          "d": 23,
+          "enc": 32550,
+          "i": "other"
+        },
+        {
+          "n": "nc-logo-vector.svg",
+          "s": 207,
+          "d": 25,
+          "enc": 32550,
+          "i": "img"
+        },
+        {
+          "n": "InstallView-Cqbf0-5a.js",
+          "s": 207,
+          "d": 25,
+          "enc": 17183,
+          "i": "script"
+        },
+        {
+          "n": "InstallView-Cy6nDTkV.css",
+          "s": 207,
+          "d": 31,
+          "enc": 11074,
+          "i": "link"
+        },
+        {
+          "n": "qr-BU3px5nF.js",
+          "s": 253,
+          "d": 10,
+          "enc": 26028,
+          "i": "script"
+        },
+        {
+          "n": "version.json",
+          "s": 2707,
+          "d": 11,
+          "enc": 503,
+          "i": "fetch"
+        }
+      ]
+    },
+    {
+      "label": "phone-install-cold",
+      "end": "phone",
+      "path": "",
+      "hash": "#/install",
+      "throttle": "none",
+      "pass": "cold",
+      "wallMs": 4146,
+      "fcp": 180,
+      "lcp": 508,
+      "shellAt": 422,
+      "bootShellAt": 136,
+      "appFirstTextAt": 136,
+      "ttfb": 121,
+      "dcl": 149,
+      "load": 200,
+      "docEnc": 1851,
+      "navCount": 1,
+      "navType": "navigate",
+      "jsCount": 4,
+      "jsBytes": 295089,
+      "jsTransfer": 296289,
+      "resCount": 12,
+      "totalBytes": 368960,
+      "longtaskSum": 52,
+      "longtaskMax": 52,
+      "longtaskCount": 1,
+      "ctrl": true,
+      "swRegs": 1,
+      "standalone": false,
+      "title": "安装 NoChat · NoChat",
+      "hashAfter": "#/install",
+      "shellText": "把 NoChat 装到手机桌面浏览器支持一键安装安装到 Android 主屏幕点右上角菜单（⋮ 或 ≡）选择「安装应用」或「添加到主屏幕」确认安装Chrome/Edge/Sam ung 等支持 PWA 安装；部分旧版浏览器菜单文案不同。你手",
+      "bodyText": "把 NoChat 装到手机桌面\n\n浏览器支持一键安装\n\n安装到 Android 主屏幕\n\n点右上角菜单（⋮ 或 ≡）\n选择「安装应用」或「添加到主屏幕」\n确认安装\n\nChrome/Edge/Sam ung 等支持 PWA 安装；部分旧版浏览器菜单文案不同。\n\n你手机里已经装过 NoChat？直接从桌面图标打开就行，\n这",
+      "appHtml": 1484,
+      "top": [
+        {
+          "n": "bootstrap-Ct9VAsFK.js",
+          "enc": 276140,
+          "s": 148,
+          "d": 92,
+          "i": "script"
+        },
+        {
+          "n": "bootstrap-C4UXkJrX.css",
+          "enc": 16619,
+          "s": 149,
+          "d": 48,
+          "i": "link"
+        },
+        {
+          "n": "nc-logo-vector.svg",
+          "enc": 13092,
+          "s": 128,
+          "d": 15,
+          "i": "link"
+        },
+        {
+          "n": "nc-logo-vector.svg",
+          "enc": 13092,
+          "s": 205,
+          "d": 29,
+          "i": "other"
+        },
+        {
+          "n": "nc-logo-vector.svg",
+          "enc": 13092,
+          "s": 231,
+          "d": 15,
+          "i": "other"
+        },
+        {
+          "n": "nc-logo-vector.svg",
+          "enc": 13092,
+          "s": 357,
+          "d": 7,
+          "i": "img"
+        },
+        {
+          "n": "qr-BU3px5nF.js",
+          "enc": 10198,
+          "s": 423,
+          "d": 4,
+          "i": "script"
+        },
+        {
+          "n": "InstallView-Cqbf0-5a.js",
+          "enc": 6247,
+          "s": 358,
+          "d": 11,
+          "i": "script"
+        }
+      ],
+      "waterfall": [
+        {
+          "n": "nc-logo-vector.svg",
+          "s": 128,
+          "d": 15,
+          "enc": 13092,
+          "i": "link"
+        },
+        {
+          "n": "index-BoAWXXxW.js",
+          "s": 128,
+          "d": 16,
+          "enc": 2504,
+          "i": "script"
+        },
+        {
+          "n": "bootstrap-Ct9VAsFK.js",
+          "s": 148,
+          "d": 92,
+          "enc": 276140,
+          "i": "script"
+        },
+        {
+          "n": "bootstrap-C4UXkJrX.css",
+          "s": 149,
+          "d": 48,
+          "enc": 16619,
+          "i": "link"
+        },
+        {
+          "n": "nc-manifest-v5.webmanifest",
+          "s": 170,
+          "d": 58,
+          "enc": 352,
+          "i": "link"
+        },
+        {
+          "n": "nc-logo-vector.svg",
+          "s": 205,
+          "d": 29,
+          "enc": 13092,
+          "i": "other"
+        },
+        {
+          "n": "nc-logo-vector.svg",
+          "s": 231,
+          "d": 15,
+          "enc": 13092,
+          "i": "other"
+        },
+        {
+          "n": "nc-logo-vector.svg",
+          "s": 357,
+          "d": 7,
+          "enc": 13092,
+          "i": "img"
+        },
+        {
+          "n": "InstallView-Cqbf0-5a.js",
+          "s": 358,
+          "d": 11,
+          "enc": 6247,
+          "i": "script"
+        },
+        {
+          "n": "InstallView-Cy6nDTkV.css",
+          "s": 358,
+          "d": 10,
+          "enc": 2178,
+          "i": "link"
+        },
+        {
+          "n": "qr-BU3px5nF.js",
+          "s": 423,
+          "d": 4,
+          "enc": 10198,
+          "i": "script"
+        },
+        {
+          "n": "version.json",
+          "s": 2873,
+          "d": 3,
+          "enc": 503,
+          "i": "fetch"
+        }
+      ]
+    },
+    {
+      "label": "phone-add-device-cold",
+      "end": "phone",
+      "path": "",
+      "hash": "#/add-device",
+      "throttle": "none",
+      "pass": "cold",
+      "wallMs": 4089,
+      "fcp": 80,
+      "lcp": 420,
+      "shellAt": 322,
+      "bootShellAt": 48,
+      "appFirstTextAt": 48,
+      "ttfb": 12,
+      "dcl": 84,
+      "load": 95,
+      "docEnc": 1851,
+      "navCount": 1,
+      "navType": "navigate",
+      "jsCount": 4,
+      "jsBytes": 295111,
+      "jsTransfer": 296311,
+      "resCount": 12,
+      "totalBytes": 368190,
+      "longtaskSum": 52,
+      "longtaskMax": 52,
+      "longtaskCount": 1,
+      "ctrl": true,
+      "swRegs": 1,
+      "standalone": false,
+      "title": "登录这台设备 · NoChat",
+      "hashAfter": "#/add-device",
+      "shellText": "登录码登录码请用手机上的 NoChat 扫一扫扫描下方登录码02:57登录码 3 分钟内有效 · 仅限单次使用白底黑码 · 静区≥4模块 · 请用 NoChat 扫一扫手机上确认，才会接入手机打开 NoChat 扫一扫，扫描登录码手机确认请",
+      "bodyText": "登录码\n登录码\n\n请用手机上的 NoChat 扫一扫扫描下方登录码\n\n02:57\n\n登录码 3 分钟内有效 · 仅限单次使用\n\n白底黑码 · 静区≥4模块 · 请用 NoChat 扫一扫\n\n手机上确认，才会接入\n手机打开 NoChat 扫一扫，扫描登录码\n手机确认请求并显示 12 词身份码\n电脑上核对两端 12 词一致",
+      "appHtml": 11034,
+      "top": [
+        {
+          "n": "bootstrap-Ct9VAsFK.js",
+          "enc": 276140,
+          "s": 83,
+          "d": 47,
+          "i": "script"
+        },
+        {
+          "n": "bootstrap-C4UXkJrX.css",
+          "enc": 16619,
+          "s": 83,
+          "d": 9,
+          "i": "link"
+        },
+        {
+          "n": "nc-logo-vector.svg",
+          "enc": 13092,
+          "s": 34,
+          "d": 39,
+          "i": "link"
+        },
+        {
+          "n": "nc-logo-vector.svg",
+          "enc": 13092,
+          "s": 100,
+          "d": 24,
+          "i": "other"
+        },
+        {
+          "n": "nc-logo-vector.svg",
+          "enc": 13092,
+          "s": 101,
+          "d": 28,
+          "i": "other"
+        },
+        {
+          "n": "nc-logo-vector.svg",
+          "enc": 13092,
+          "s": 237,
+          "d": 13,
+          "i": "img"
+        },
+        {
+          "n": "qr-BU3px5nF.js",
+          "enc": 10198,
+          "s": 366,
+          "d": 4,
+          "i": "script"
+        },
+        {
+          "n": "AddDeviceView-n9kSbKD4.js",
+          "enc": 6269,
+          "s": 238,
+          "d": 11,
+          "i": "script"
+        }
+      ],
+      "waterfall": [
+        {
+          "n": "nc-logo-vector.svg",
+          "s": 34,
+          "d": 39,
+          "enc": 13092,
+          "i": "link"
+        },
+        {
+          "n": "index-BoAWXXxW.js",
+          "s": 35,
+          "d": 38,
+          "enc": 2504,
+          "i": "script"
+        },
+        {
+          "n": "nc-manifest-v5.webmanifest",
+          "s": 51,
+          "d": 23,
+          "enc": 352,
+          "i": "link"
+        },
+        {
+          "n": "bootstrap-Ct9VAsFK.js",
+          "s": 83,
+          "d": 47,
+          "enc": 276140,
+          "i": "script"
+        },
+        {
+          "n": "bootstrap-C4UXkJrX.css",
+          "s": 83,
+          "d": 9,
+          "enc": 16619,
+          "i": "link"
+        },
+        {
+          "n": "nc-logo-vector.svg",
+          "s": 100,
+          "d": 24,
+          "enc": 13092,
+          "i": "other"
+        },
+        {
+          "n": "nc-logo-vector.svg",
+          "s": 101,
+          "d": 28,
+          "enc": 13092,
+          "i": "other"
+        },
+        {
+          "n": "nc-logo-vector.svg",
+          "s": 237,
+          "d": 13,
+          "enc": 13092,
+          "i": "img"
+        },
+        {
+          "n": "AddDeviceView-n9kSbKD4.js",
+          "s": 238,
+          "d": 11,
+          "enc": 6269,
+          "i": "script"
+        },
+        {
+          "n": "AddDeviceView-CTkDtABp.css",
+          "s": 239,
+          "d": 10,
+          "enc": 1386,
+          "i": "link"
+        },
+        {
+          "n": "qr-BU3px5nF.js",
+          "s": 366,
+          "d": 4,
+          "enc": 10198,
+          "i": "script"
+        },
+        {
+          "n": "version.json",
+          "s": 2741,
+          "d": 3,
+          "enc": 503,
+          "i": "fetch"
+        }
+      ]
+    },
+    {
+      "label": "pc-root-cold",
+      "end": "pc",
+      "path": "",
+      "hash": "",
+      "throttle": "none",
+      "pass": "cold",
+      "wallMs": 4123,
+      "fcp": 140,
+      "lcp": 516,
+      "shellAt": 393,
+      "bootShellAt": 76,
+      "appFirstTextAt": 76,
+      "ttfb": 41,
+      "dcl": 118,
+      "load": 150,
+      "docEnc": 1851,
+      "navCount": 1,
+      "navType": "navigate",
+      "jsCount": 4,
+      "jsBytes": 295089,
+      "jsTransfer": 296289,
+      "resCount": 12,
+      "totalBytes": 368960,
+      "longtaskSum": 53,
+      "longtaskMax": 53,
+      "longtaskCount": 1,
+      "ctrl": true,
+      "swRegs": 1,
+      "standalone": false,
+      "title": "安装 NoChat · NoChat",
+      "hashAfter": "#/install?mode=desktop",
+      "shellText": "一种更安静的聊天方式想聊就聊去中心化 永不封号某些平台，动不动就封号、禁言。这不能说，那不能做。这不能发，那不能转。聊个天——凭什么要看别人的脸色？我们受够了！NoChat！我们的聊天自己做主！密文传输，不设服务器好友聊天，不受监管惟一账号",
+      "bodyText": "一种更安静的聊天方式\n想聊就聊\n去中心化 永不封号\n\n某些平台，动不动就封号、禁言。\n\n这不能说，那不能做。\n\n这不能发，那不能转。\n\n聊个天——凭什么要看别人的脸色？\n\n我们受够了！NoChat！\n我们的聊天自己做主！\n\n密文传输，不设服务器\n好友聊天，不受监管\n惟一账号，永不被封\n\n12 词身份码只在本机校验\n\nv",
+      "appHtml": 6330,
+      "top": [
+        {
+          "n": "bootstrap-Ct9VAsFK.js",
+          "enc": 276140,
+          "s": 117,
+          "d": 70,
+          "i": "script"
+        },
+        {
+          "n": "bootstrap-C4UXkJrX.css",
+          "enc": 16619,
+          "s": 118,
+          "d": 16,
+          "i": "link"
+        },
+        {
+          "n": "nc-logo-vector.svg",
+          "enc": 13092,
+          "s": 69,
+          "d": 41,
+          "i": "link"
+        },
+        {
+          "n": "nc-logo-vector.svg",
+          "enc": 13092,
+          "s": 155,
+          "d": 20,
+          "i": "other"
+        },
+        {
+          "n": "nc-logo-vector.svg",
+          "enc": 13092,
+          "s": 158,
+          "d": 29,
+          "i": "other"
+        },
+        {
+          "n": "nc-logo-vector.svg",
+          "enc": 13092,
+          "s": 311,
+          "d": 52,
+          "i": "img"
+        },
+        {
+          "n": "qr-BU3px5nF.js",
+          "enc": 10198,
+          "s": 393,
+          "d": 24,
+          "i": "script"
+        },
+        {
+          "n": "InstallView-Cqbf0-5a.js",
+          "enc": 6247,
+          "s": 312,
+          "d": 45,
+          "i": "script"
+        }
+      ],
+      "waterfall": [
+        {
+          "n": "nc-logo-vector.svg",
+          "s": 69,
+          "d": 41,
+          "enc": 13092,
+          "i": "link"
+        },
+        {
+          "n": "index-BoAWXXxW.js",
+          "s": 69,
+          "d": 41,
+          "enc": 2504,
+          "i": "script"
+        },
+        {
+          "n": "nc-manifest-v5.webmanifest",
+          "s": 85,
+          "d": 26,
+          "enc": 352,
+          "i": "link"
+        },
+        {
+          "n": "bootstrap-Ct9VAsFK.js",
+          "s": 117,
+          "d": 70,
+          "enc": 276140,
+          "i": "script"
+        },
+        {
+          "n": "bootstrap-C4UXkJrX.css",
+          "s": 118,
+          "d": 16,
+          "enc": 16619,
+          "i": "link"
+        },
+        {
+          "n": "nc-logo-vector.svg",
+          "s": 155,
+          "d": 20,
+          "enc": 13092,
+          "i": "other"
+        },
+        {
+          "n": "nc-logo-vector.svg",
+          "s": 158,
+          "d": 29,
+          "enc": 13092,
+          "i": "other"
+        },
+        {
+          "n": "nc-logo-vector.svg",
+          "s": 311,
+          "d": 52,
+          "enc": 13092,
+          "i": "img"
+        },
+        {
+          "n": "InstallView-Cqbf0-5a.js",
+          "s": 312,
+          "d": 45,
+          "enc": 6247,
+          "i": "script"
+        },
+        {
+          "n": "InstallView-Cy6nDTkV.css",
+          "s": 313,
+          "d": 41,
+          "enc": 2178,
+          "i": "link"
+        },
+        {
+          "n": "qr-BU3px5nF.js",
+          "s": 393,
+          "d": 24,
+          "enc": 10198,
+          "i": "script"
+        },
+        {
+          "n": "version.json",
+          "s": 2819,
+          "d": 3,
+          "enc": 503,
+          "i": "fetch"
+        }
+      ]
+    },
+    {
+      "label": "phone-root-slow4g-cold",
+      "end": "phone",
+      "path": "",
+      "hash": "",
+      "throttle": "slow4g",
+      "pass": "cold",
+      "wallMs": 4208,
+      "fcp": 240,
+      "lcp": 2580,
+      "shellAt": 2515,
+      "bootShellAt": 198,
+      "appFirstTextAt": 198,
+      "ttfb": 154,
+      "dcl": 390,
+      "load": 718,
+      "docEnc": 1851,
+      "navCount": 1,
+      "navType": "navigate",
+      "jsCount": 4,
+      "jsBytes": 295089,
+      "jsTransfer": 296289,
+      "resCount": 11,
+      "totalBytes": 368457,
+      "longtaskSum": 59,
+      "longtaskMax": 59,
+      "longtaskCount": 1,
+      "ctrl": true,
+      "swRegs": 1,
+      "standalone": false,
+      "title": "安装 NoChat · NoChat",
+      "hashAfter": "#/install",
+      "shellText": "把 NoChat 装到手机桌面浏览器支持一键安装安装到 Android 主屏幕点右上角菜单（⋮ 或 ≡）选择「安装应用」或「添加到主屏幕」确认安装Chrome/Edge/Sam ung 等支持 PWA 安装；部分旧版浏览器菜单文案不同。你手",
+      "bodyText": "把 NoChat 装到手机桌面\n\n浏览器支持一键安装\n\n安装到 Android 主屏幕\n\n点右上角菜单（⋮ 或 ≡）\n选择「安装应用」或「添加到主屏幕」\n确认安装\n\nChrome/Edge/Sam ung 等支持 PWA 安装；部分旧版浏览器菜单文案不同。\n\n你手机里已经装过 NoChat？直接从桌面图标打开就行，\n这",
+      "appHtml": 1484,
+      "top": [
+        {
+          "n": "bootstrap-Ct9VAsFK.js",
+          "enc": 276140,
+          "s": 389,
+          "d": 1788,
+          "i": "script"
+        },
+        {
+          "n": "bootstrap-C4UXkJrX.css",
+          "enc": 16619,
+          "s": 389,
+          "d": 324,
+          "i": "link"
+        },
+        {
+          "n": "nc-logo-vector.svg",
+          "enc": 13092,
+          "s": 190,
+          "d": 259,
+          "i": "link"
+        },
+        {
+          "n": "nc-logo-vector.svg",
+          "enc": 13092,
+          "s": 721,
+          "d": 288,
+          "i": "other"
+        },
+        {
+          "n": "nc-logo-vector.svg",
+          "enc": 13092,
+          "s": 721,
+          "d": 459,
+          "i": "other"
+        },
+        {
+          "n": "nc-logo-vector.svg",
+          "enc": 13092,
+          "s": 2260,
+          "d": 286,
+          "i": "img"
+        },
+        {
+          "n": "qr-BU3px5nF.js",
+          "enc": 10198,
+          "s": 2515,
+          "d": 207,
+          "i": "script"
+        },
+        {
+          "n": "InstallView-Cqbf0-5a.js",
+          "enc": 6247,
+          "s": 2261,
+          "d": 243,
+          "i": "script"
+        }
+      ],
+      "waterfall": [
+        {
+          "n": "nc-logo-vector.svg",
+          "s": 190,
+          "d": 259,
+          "enc": 13092,
+          "i": "link"
+        },
+        {
+          "n": "index-BoAWXXxW.js",
+          "s": 190,
+          "d": 196,
+          "enc": 2504,
+          "i": "script"
+        },
+        {
+          "n": "nc-manifest-v5.webmanifest",
+          "s": 229,
+          "d": 161,
+          "enc": 352,
+          "i": "link"
+        },
+        {
+          "n": "bootstrap-Ct9VAsFK.js",
+          "s": 389,
+          "d": 1788,
+          "enc": 276140,
+          "i": "script"
+        },
+        {
+          "n": "bootstrap-C4UXkJrX.css",
+          "s": 389,
+          "d": 324,
+          "enc": 16619,
+          "i": "link"
+        },
+        {
+          "n": "nc-logo-vector.svg",
+          "s": 721,
+          "d": 288,
+          "enc": 13092,
+          "i": "other"
+        },
+        {
+          "n": "nc-logo-vector.svg",
+          "s": 721,
+          "d": 459,
+          "enc": 13092,
+          "i": "other"
+        },
+        {
+          "n": "nc-logo-vector.svg",
+          "s": 2260,
+          "d": 286,
+          "enc": 13092,
+          "i": "img"
+        },
+        {
+          "n": "InstallView-Cqbf0-5a.js",
+          "s": 2261,
+          "d": 243,
+          "enc": 6247,
+          "i": "script"
+        },
+        {
+          "n": "InstallView-Cy6nDTkV.css",
+          "s": 2261,
+          "d": 197,
+          "enc": 2178,
+          "i": "link"
+        },
+        {
+          "n": "qr-BU3px5nF.js",
+          "s": 2515,
+          "d": 207,
+          "enc": 10198,
+          "i": "script"
+        }
+      ]
+    },
+    {
+      "label": "phone-root-4g-cold",
+      "end": "phone",
+      "path": "",
+      "hash": "",
+      "throttle": "4g",
+      "pass": "cold",
+      "wallMs": 4094,
+      "fcp": 128,
+      "lcp": 1152,
+      "shellAt": 1085,
+      "bootShellAt": 93,
+      "appFirstTextAt": 93,
+      "ttfb": 59,
+      "dcl": 172,
+      "load": 314,
+      "docEnc": 1851,
+      "navCount": 1,
+      "navType": "navigate",
+      "jsCount": 4,
+      "jsBytes": 295089,
+      "jsTransfer": 296289,
+      "resCount": 12,
+      "totalBytes": 368960,
+      "longtaskSum": 0,
+      "longtaskMax": 0,
+      "longtaskCount": 0,
+      "ctrl": true,
+      "swRegs": 1,
+      "standalone": false,
+      "title": "安装 NoChat · NoChat",
+      "hashAfter": "#/install",
+      "shellText": "把 NoChat 装到手机桌面浏览器支持一键安装安装到 Android 主屏幕点右上角菜单（⋮ 或 ≡）选择「安装应用」或「添加到主屏幕」确认安装Chrome/Edge/Sam ung 等支持 PWA 安装；部分旧版浏览器菜单文案不同。你手",
+      "bodyText": "把 NoChat 装到手机桌面\n\n浏览器支持一键安装\n\n安装到 Android 主屏幕\n\n点右上角菜单（⋮ 或 ≡）\n选择「安装应用」或「添加到主屏幕」\n确认安装\n\nChrome/Edge/Sam ung 等支持 PWA 安装；部分旧版浏览器菜单文案不同。\n\n你手机里已经装过 NoChat？直接从桌面图标打开就行，\n这",
+      "appHtml": 1484,
+      "top": [
+        {
+          "n": "bootstrap-Ct9VAsFK.js",
+          "enc": 276140,
+          "s": 171,
+          "d": 751,
+          "i": "script"
+        },
+        {
+          "n": "bootstrap-C4UXkJrX.css",
+          "enc": 16619,
+          "s": 172,
+          "d": 138,
+          "i": "link"
+        },
+        {
+          "n": "nc-logo-vector.svg",
+          "enc": 13092,
+          "s": 86,
+          "d": 104,
+          "i": "link"
+        },
+        {
+          "n": "nc-logo-vector.svg",
+          "enc": 13092,
+          "s": 319,
+          "d": 117,
+          "i": "other"
+        },
+        {
+          "n": "nc-logo-vector.svg",
+          "enc": 13092,
+          "s": 319,
+          "d": 196,
+          "i": "other"
+        },
+        {
+          "n": "nc-logo-vector.svg",
+          "enc": 13092,
+          "s": 986,
+          "d": 102,
+          "i": "img"
+        },
+        {
+          "n": "qr-BU3px5nF.js",
+          "enc": 10198,
+          "s": 1085,
+          "d": 72,
+          "i": "script"
+        },
+        {
+          "n": "InstallView-Cqbf0-5a.js",
+          "enc": 6247,
+          "s": 987,
+          "d": 87,
+          "i": "script"
+        }
+      ],
+      "waterfall": [
+        {
+          "n": "nc-logo-vector.svg",
+          "s": 86,
+          "d": 104,
+          "enc": 13092,
+          "i": "link"
+        },
+        {
+          "n": "index-BoAWXXxW.js",
+          "s": 86,
+          "d": 82,
+          "enc": 2504,
+          "i": "script"
+        },
+        {
+          "n": "nc-manifest-v5.webmanifest",
+          "s": 102,
+          "d": 59,
+          "enc": 352,
+          "i": "link"
+        },
+        {
+          "n": "bootstrap-Ct9VAsFK.js",
+          "s": 171,
+          "d": 751,
+          "enc": 276140,
+          "i": "script"
+        },
+        {
+          "n": "bootstrap-C4UXkJrX.css",
+          "s": 172,
+          "d": 138,
+          "enc": 16619,
+          "i": "link"
+        },
+        {
+          "n": "nc-logo-vector.svg",
+          "s": 319,
+          "d": 117,
+          "enc": 13092,
+          "i": "other"
+        },
+        {
+          "n": "nc-logo-vector.svg",
+          "s": 319,
+          "d": 196,
+          "enc": 13092,
+          "i": "other"
+        },
+        {
+          "n": "nc-logo-vector.svg",
+          "s": 986,
+          "d": 102,
+          "enc": 13092,
+          "i": "img"
+        },
+        {
+          "n": "InstallView-Cqbf0-5a.js",
+          "s": 987,
+          "d": 87,
+          "enc": 6247,
+          "i": "script"
+        },
+        {
+          "n": "InstallView-Cy6nDTkV.css",
+          "s": 987,
+          "d": 65,
+          "enc": 2178,
+          "i": "link"
+        },
+        {
+          "n": "qr-BU3px5nF.js",
+          "s": 1085,
+          "d": 72,
+          "enc": 10198,
+          "i": "script"
+        },
+        {
+          "n": "version.json",
+          "s": 3490,
+          "d": 77,
+          "enc": 503,
+          "i": "fetch"
+        }
+      ]
+    }
+  ]
+}
