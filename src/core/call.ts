@@ -329,6 +329,11 @@ function newPeerConnection(): RTCPeerConnection {
 
 /** 收到通话信令：只处理发给本机、且 kind 为 CALL_SIGNAL 的事件。 */
 async function handleCallSignal(ev: WireEvent): Promise<boolean> {
+  if (ev.id) {
+    if (seenCallSignalIds.has(ev.id)) return false
+    seenCallSignalIds.add(ev.id)
+    if (seenCallSignalIds.size > 512) { const first = seenCallSignalIds.values().next().value; if (first) seenCallSignalIds.delete(first) }
+  }
   const id = await getIdentity()
   if (!id || ev.pub === id.edPubHex) return false // 自己发的，忽略
   if (ev.kind !== EVENT_KIND.CALL_SIGNAL) return false
@@ -413,6 +418,8 @@ async function handleCallSignal(ev: WireEvent): Promise<boolean> {
   return false
 }
 
+// V080-call-02：同一签名信令事件可能被多订阅/多 socket 重复投递；入口按 ev.id 去重（有界），避免重复 offer/answer 造成协商雪崩。
+const seenCallSignalIds = new Set<string>()
 function installIncoming() {
   if (installed) return
   installed = true
@@ -610,5 +617,6 @@ export function reset(emitIdle = true) {
 export function callAvailable(): boolean {
   return typeof RTCPeerConnection !== 'undefined' && !!(navigator.mediaDevices?.getUserMedia)
 }
+
 
 
