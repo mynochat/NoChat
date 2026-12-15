@@ -166,6 +166,9 @@ export type RelayStatus = 'connected' | 'partial' | 'connecting' | 'offline'
 // 指数退避：5s → 10s → 20s → 40s → 60s 封顶，避免抖动时反复重连刷屏
 const BACKOFF_MS = [5000, 10000, 20000, 40000, 60000]
 
+// V080-call-02 根因层：中继重放/多中继会把同一已验证事件重复投递；全局按 ev.id 有界去重（LRU 2048）。
+const acceptedEventIds = new Set<string>()
+
 export class RelayClient {
   private sockets = new Map<string, WebSocket>()
   private handlers = new Set<Handler>()
@@ -715,6 +718,11 @@ export class RelayClient {
     const norm = fromWireEvent(ev as unknown as Record<string, unknown>)
     if (!norm) return
     if (!(await verifyEvent(norm))) return
+    if (norm.id) {
+      if (acceptedEventIds.has(norm.id)) return
+      acceptedEventIds.add(norm.id)
+      if (acceptedEventIds.size > 2048) { const first = acceptedEventIds.values().next().value; if (first) acceptedEventIds.delete(first) }
+    }
     this.handlers.forEach(h => h(norm))
   }
 
@@ -833,3 +841,4 @@ export class RelayClient {
 }
 
 export const relay = new RelayClient()
+
