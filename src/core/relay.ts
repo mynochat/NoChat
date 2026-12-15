@@ -172,6 +172,8 @@ const acceptedEventIds = new Set<string>()
 export class RelayClient {
   private sockets = new Map<string, WebSocket>()
   private handlers = new Set<Handler>()
+  /** queryOnce 专用原始通道：不受全局 ev.id 去重影响（重复历史查询仍需回调）。 */
+  private rawHandlers = new Set<Handler>()
   private myPub = ''
   private authors: string[] = []
   /** 遇见：订阅的区域列表（kind 1061 的 a 标签） */
@@ -730,7 +732,8 @@ export class RelayClient {
   queryOnce(filters: any[], subId: string, onEvent: (ev: WireEvent) => void, ttlMs = 8000): () => void {
     const req = JSON.stringify(['REQ', subId, ...filters])
     for (const ws of this.sockets.values()) if (ws.readyState === WebSocket.OPEN) ws.send(req)
-    const off = this.onEvent(ev => onEvent(ev))
+    this.rawHandlers.add(onEvent)
+    const off = () => { this.rawHandlers.delete(onEvent) }
     const timer = setTimeout(() => {
       for (const ws of this.sockets.values()) if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(['CLOSE', subId]))
       off()
@@ -743,12 +746,17 @@ export class RelayClient {
     const norm = fromWireEvent(ev as unknown as Record<string, unknown>)
     if (!norm) return
     if (!(await verifyEvent(norm))) return
+    let duplicate = false
     if (norm.id) {
-      if (acceptedEventIds.has(norm.id)) return
-      acceptedEventIds.add(norm.id)
-      if (acceptedEventIds.size > 2048) { const first = acceptedEventIds.values().next().value; if (first) acceptedEventIds.delete(first) }
+      if (acceptedEventIds.has(norm.id)) duplicate = true
+      else {
+        acceptedEventIds.add(norm.id)
+        if (acceptedEventIds.size > 2048) { const first = acceptedEventIds.values().next().value; if (first) acceptedEventIds.delete(first) }
+      }
     }
-    this.handlers.forEach(h => h(norm))
+    // 常驻订阅：dup 不再投递；queryOnce 原始查询：即便事件曾实时收过也照常回调（V080-relay-02）
+    if (!duplicate) this.handlers.forEach(h => h(norm))
+    this.rawHandlers.forEach(h => h(norm))
   }
 
   /**
@@ -866,5 +874,6 @@ export class RelayClient {
 }
 
 export const relay = new RelayClient()
+
 
 
