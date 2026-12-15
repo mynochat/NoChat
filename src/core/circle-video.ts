@@ -12,6 +12,7 @@ import { CIRCLE_TTL_MS } from './circle'
 import type { Profile } from './types'
 
 export const VIDEO_MAX_BYTES = 15 * 1024 * 1024
+export const VIDEO_CAPTION_MAX = 1000
 export const VIDEO_CHUNK_BYTES = 48 * 1024
 const MANIFESTS_KEY = 'circle:video-manifests'
 const BLOBS_KEY = 'circle:video-blobs'
@@ -31,7 +32,7 @@ export interface CircleVideoManifest {
   /** P1 长视频桥：视频本体在外部 URL，清单只传加密元数据（chunkCount=0）。 */
   source?: { type: 'url' | 'ipfs' | 'blossom'; url: string; sha256?: string; size?: number }
   /** P2 视频号：public = 公开视频（无信封、签名可验）；缺省 contacts。 */
-  visibility?: 'contacts' | 'public'
+  visibility?: 'contacts' | 'public' | 'self'
   /** 公开视频的明文文案（仅 public，contacts 走 captionCipher）。 */
   caption?: string
   captionCipher: string      // 用 postKey 加密的文案
@@ -104,7 +105,7 @@ export async function publishCircleVideo(blob: Blob, opts: {
   const postKey = randomB64(32)
   const mime = opts.mime || blob.type || 'video/webm'
   const durationSec = Math.max(0, Math.round(opts.durationSec || 0))
-  const captionCipher = await encryptSym(postKey, (opts.caption || '').slice(0, 200))
+  const captionCipher = await encryptSym(postKey, (opts.caption || '').slice(0, VIDEO_CAPTION_MAX))
 
   // 明文 → 48KB 分片 → 逐片 AES-GCM(postKey) → base64 密文
   const bytes = new Uint8Array(await blob.arrayBuffer())
@@ -142,7 +143,7 @@ export async function publishCircleVideo(blob: Blob, opts: {
       chunkContents[i]))
   }
 
-  const video: CircleVideo = { q, author: id.edPubHex, createdAt, mime, size: bytes.length, durationSec, caption: (opts.caption || '').slice(0, 200), cachedFrom: 'self' }
+  const video: CircleVideo = { q, author: id.edPubHex, createdAt, mime, size: bytes.length, durationSec, caption: (opts.caption || '').slice(0, VIDEO_CAPTION_MAX), cachedFrom: 'self' }
   const localUrl = URL.createObjectURL(blob)
   video.localUrl = localUrl
   await saveLocalVideo(video, blob)
@@ -161,16 +162,17 @@ export async function publishCircleVideo(blob: Blob, opts: {
  */
 export async function publishCircleVideoLink(input: {
   url: string; mime?: string; durationSec?: number; caption?: string; sha256?: string; size?: number
-  visibility?: 'contacts' | 'public'
+  visibility?: 'contacts' | 'public' | 'self'
 }): Promise<{ q: string; video: CircleVideo; manifestEvent: WireEvent }> {
   const id = await getIdentity()
   if (!id) throw new Error('no identity')
+  if (input.visibility === 'self') throw new Error('self visibility is local-only, not published')
   const url = String(input.url || '').trim()
   if (!/^https?:\/\/[^\s]+$/i.test(url)) throw new Error('invalid video url')
   const q = randomHex(16)
   const createdAt = Date.now()
   const postKey = randomB64(32)
-  const captionCipher = await encryptSym(postKey, (input.caption || '').slice(0, 200))
+  const captionCipher = await encryptSym(postKey, (input.caption || '').slice(0, VIDEO_CAPTION_MAX))
   const mime = input.mime || 'video/mp4'
   const durationSec = Math.max(0, Math.round(input.durationSec || 0))
   const size = Math.max(0, Math.round(input.size || 0))
@@ -184,7 +186,7 @@ export async function publishCircleVideoLink(input: {
     chunkCount: 0, chunkHashes: [], captionCipher, env, sig: '',
     source: { type: 'url', url, sha256: input.sha256 || '', size },
     visibility: isPublic ? 'public' : 'contacts',
-    caption: isPublic ? (input.caption || '').slice(0, 200) : undefined
+    caption: isPublic ? (input.caption || '').slice(0, VIDEO_CAPTION_MAX) : undefined
   }
   manifest.sig = await sign(id.edSeedHex, manifestCanonical(manifest))
   const expireAtSec = Math.floor((Date.now() + CIRCLE_TTL_MS) / 1000)
@@ -194,7 +196,7 @@ export async function publishCircleVideoLink(input: {
   relay.publish(manifestEvent)
   const video: CircleVideo = {
     q, author: id.edPubHex, createdAt, mime, size, durationSec,
-    caption: (input.caption || '').slice(0, 200), remoteUrl: url, cachedFrom: 'self'
+    caption: (input.caption || '').slice(0, VIDEO_CAPTION_MAX), remoteUrl: url, cachedFrom: 'self'
   }
   await saveLocalVideo(video, new Blob([], { type: mime }))
   await saveVideoKey(q, postKey)
@@ -478,3 +480,5 @@ export function parseCircleVideoManifest(content: string): CircleVideoManifest |
 export function circleVideoManifestCanonical(m: Omit<CircleVideoManifest, 'sig'>): string {
   return manifestCanonical(m)
 }
+
+
