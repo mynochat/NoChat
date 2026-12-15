@@ -381,6 +381,8 @@ async function handleCallSignal(ev: WireEvent): Promise<boolean> {
   }
   if (sig.t === 'answer') {
     if (!pc || sig.sid !== mySession) return false
+    // V080-call-02：只接受本端处于 have-local-offer 时的 answer；重协商/重复/迟到的 answer 不再 setRemoteDescription 触发 error。
+    if (pc.signalingState !== 'have-local-offer') return false
     clearOutgoingTimer() // 对方接听了，撤掉主叫超时
     try {
       await pc.setRemoteDescription(JSON.parse(sig.sdp))
@@ -608,4 +610,5 @@ export function reset(emitIdle = true) {
 export function callAvailable(): boolean {
   return typeof RTCPeerConnection !== 'undefined' && !!(navigator.mediaDevices?.getUserMedia)
 }
+
 
