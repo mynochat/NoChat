@@ -41,9 +41,10 @@ export async function loadVideoDraft(): Promise<VideoDraft | null> {
   const raw = await getKV<VideoDraft | null>(DRAFT_KEY)
   return raw && typeof raw.caption === 'string' ? raw : null
 }
-export async function saveVideoDraft(d: Omit<VideoDraft, 'savedAt'> & { savedAt?: number }): Promise<VideoDraft> {
+export async function saveVideoDraft(d: Omit<VideoDraft, 'savedAt' | 'topics'> & { topics?: string[]; savedAt?: number }): Promise<VideoDraft> {
   const saved: VideoDraft = { caption: String(d.caption || '').slice(0, VIDEO_CAPTION_MAX), title: String(d.title || ''), visibility: d.visibility || 'contacts', topics: parseTopics(d.caption || ''), savedAt: d.savedAt ?? Date.now(), failed: d.failed }
   await setKV(DRAFT_KEY, saved)
   return saved
 }
 export async function clearVideoDraft(): Promise<void> { await delKV(DRAFT_KEY) }
+
