@@ -21,7 +21,7 @@ onMounted(() => store.refresh())
 
 <template>
   <section class="nc-page nc-page--list">
-    <header class="nc-header nc-header--top">
+    <header class="nc-header nc-header--center">
       <button class="nc-icon-btn" aria-label="返回" @click="router.push('/contacts')">
         <NcIcon name="arrow-left" :size="24"  />
       </button>
