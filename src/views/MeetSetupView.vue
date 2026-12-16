@@ -151,16 +151,7 @@ async function doConfirm() {
         <NcIcon name="arrow-left" :size="24" />
       </button>
       <span class="nc-header__title">{{ t('meet.setup.title') }}</span>
-      <button
-        v-if="badge || status?.activeChats || status?.pendingHellos"
-        class="nc-icon-btn nc-meet-setup__inbox"
-        :aria-label="t('meet.setup.inbox')"
-        @click="router.push('/meet/hellos')"
-      >
-        <NcIcon name="inbox" :size="22" />
-        <span v-if="badge" class="nc-meet-badge">{{ badge > 99 ? '99+' : badge }}</span>
-      </button>
-      <span v-else class="nc-header__spacer"></span>
+      <span class="nc-header__spacer"></span>
     </header>
 
     <div v-if="expired" class="nc-meet-setup__expired">
@@ -169,6 +160,17 @@ async function doConfirm() {
     </div>
 
     <div class="nc-page__body nc-page__scroll nc-meet-setup__body">
+      <!-- #1093：页眉不放图标；收件箱入口改为页内行 -->
+      <button
+        v-if="badge || status?.activeChats || status?.pendingHellos"
+        type="button"
+        class="nc-meet-setup__inboxrow"
+        @click="router.push('/meet/hellos')"
+      >
+        <span class="nc-meet-setup__inboxrow-label">{{ t('meet.setup.inbox') }}</span>
+        <span v-if="badge" class="nc-meet-badge">{{ badge > 99 ? '99+' : badge }}</span>
+        <NcIcon name="chevron-right" :size="14" />
+      </button>
       <section class="nc-meet-setup__block">
         <h2 class="nc-meet-setup__h">{{ t('meet.setup.location') }}</h2>
         <div class="nc-meet-setup__selects">
@@ -265,7 +267,9 @@ async function doConfirm() {
 </template>
 
 <style scoped>
-.nc-meet-setup__inbox { position: relative; }
+.nc-meet-setup__inboxrow { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: var(--space-4); padding: 12px var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); color: var(--text); font-size: var(--font-sm); font-family: inherit; text-align: left; cursor: pointer; }
+.nc-meet-setup__inboxrow-label { flex: 1; min-width: 0; }
+.nc-meet-setup__inboxrow .nc-meet-badge { position: static; }
 .nc-meet-badge { position: absolute; top: 4px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--primary); color: var(--on-primary); font-size: 10px; line-height: 16px; text-align: center; }
 .nc-meet-setup__expired { flex: none; margin: var(--space-3) var(--space-4) 0; padding: var(--space-3); border-radius: var(--radius-sm); background: #fff8e5; color: #7a5b00; font-size: var(--font-sm); }
 .nc-meet-setup__expired-sub { display: block; margin-top: 4px; color: var(--text-tertiary); font-size: var(--font-xs); }

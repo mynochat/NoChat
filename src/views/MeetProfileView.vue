@@ -20,7 +20,6 @@ const profile = ref<MeetProfile | null>(null)
 const loading = ref(true)
 const chatExists = ref(false)
 const helloState = ref<'none' | 'sent' | 'replied'>('none')
-const menuOpen = ref(false)
 const toast = ref('')
 const offline = computed(() => relay.getStatus() === 'offline')
 
@@ -66,7 +65,6 @@ function back() {
   else router.replace('/meet')
 }
 async function hidePerson() {
-  menuOpen.value = false
   if (!profile.value) return
   if (!window.confirm(t('meet.profile.hideConfirm'))) return
   await store.meetForget(profile.value.tempPub)
@@ -82,7 +80,7 @@ async function hidePerson() {
         <NcIcon name="arrow-left" :size="24" />
       </button>
       <span class="nc-header__title">{{ t('meet.profile.title') }}</span>
-      <button class="nc-icon-btn" :aria-label="t('aria.more')" @click="menuOpen = !menuOpen">···</button>
+      <span class="nc-header__spacer"></span>
     </header>
 
     <div v-if="offline" class="nc-meet-profile__net">{{ t('meet.profile.network') }}</div>
@@ -141,10 +139,7 @@ async function hidePerson() {
         @click="chatExists || helloState === 'replied' ? goChat() : goHello()"
       >{{ cta.label }}</button>
       <p class="nc-meet-profile__hint">{{ t('meet.profile.helloHint') }}</p>
-    </div>
-
-    <div v-if="menuOpen" class="nc-meet-menu" @click.self="menuOpen = false">
-      <button type="button" class="nc-meet-menu__item" @click="hidePerson">{{ t('meet.profile.hide') }}</button>
+      <button type="button" class="nc-meet-profile__hide" @click="hidePerson">{{ t('meet.profile.hide') }}</button>
     </div>
 
     <div v-if="toast" class="nc-toast">{{ toast }}</div>
@@ -177,4 +172,5 @@ async function hidePerson() {
 .nc-meet-menu { position: fixed; top: 52px; right: 12px; z-index: 240; min-width: 160px; padding: var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
 .nc-meet-menu__item { width: 100%; padding: 10px 12px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--danger); font-size: var(--font-sm); text-align: left; cursor: pointer; }
 .nc-meet-menu__item:hover { background: var(--danger-soft); }
+.nc-meet-profile__hide { display: block; width: 100%; margin-top: var(--space-3); padding: 8px; border: 0; background: transparent; color: var(--text-tertiary); font-size: var(--font-sm); font-family: inherit; cursor: pointer; }
 </style>

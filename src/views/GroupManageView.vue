@@ -73,9 +73,7 @@ onMounted(async () => {
         <NcIcon name="arrow-left" :size="20" />
       </button>
       <span class="nc-header__title">{{ t('group.manage.title') }}</span>
-      <button class="nc-icon-btn g-more" aria-label="更多" @click="go('info')">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
-      </button>
+      <span class="nc-header__spacer"></span>
     </header>
 
     <div class="nc-page__body nc-page__scroll g-body">

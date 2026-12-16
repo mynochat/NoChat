@@ -121,7 +121,8 @@ describe('页面审查 P0 第二批（C 消费端越权拦截）', () => {
     expect(me).toMatch(/v-if="isPhone"[^>]*@click="router\.push\('\/add-friend\/scan'\)"/)
     const qr = read('src/views/MyQrView.vue')
     expect(qr).toContain("deviceType() === 'phone'")
-    expect((qr.match(/v-if="isPhone"/g) || []).length).toBeGreaterThanOrEqual(2)
+    // #1093：页眉图标已去，扫一扫只保留页内入口（仍仅手机显示）
+    expect(qr).toMatch(/v-if="isPhone"[^>]*@click="router\.push\('\/add-friend\/scan'\)"/)
     const scan = read('src/views/FriendScanView.vue')
     expect(scan).toContain("deviceType() !== 'phone'")
     expect(scan).toContain('请在手机上操作')

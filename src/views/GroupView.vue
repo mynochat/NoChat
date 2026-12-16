@@ -260,9 +260,6 @@ onUnmounted(() => { if (timer) window.clearInterval(timer); if (recorder?.state 
       <div class="nc-u-clickable-title" @click="showManage = true">
         <div class="nc-header__title">{{ groupName }} <span class="nc-header__sub">{{ t('group.memberCount', { count: memberCount }) }}</span></div>
       </div>
-      <button class="nc-icon-btn" aria-label="群聊功能" @click="showEntries = true">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-4v-.2a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.6-1H3v-4h.2a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9L4.2 7 7 4.2l.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.6V3h4v.2a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1L19.8 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2v4h-.2a1.7 1.7 0 0 0-1.6 1Z"/></svg>
-      </button>
     </header>
 
     <div ref="listEl" class="nc-chat__messages">
@@ -313,6 +310,9 @@ onUnmounted(() => { if (timer) window.clearInterval(timer); if (recorder?.state 
         <button v-for="e in EMOJIS" :key="e" @click="sendEmoji(e)">{{ e }}</button>
       </div>
     </div>
+
+    <!-- #1093：页眉不放图标；群聊功能入口改为页内右下角悬浮按钮 -->
+    <button type="button" class="g-entries-fab" aria-label="群聊功能" @click="showEntries = true">群聊功能</button>
 
     <!-- 群管理抽屉 -->
     <div v-if="showManage" class="nc-overlay" @click.self="showManage = false">
@@ -407,7 +407,8 @@ onUnmounted(() => { if (timer) window.clearInterval(timer); if (recorder?.state 
 .nc-sheet { border-radius: 12px; border: 1px solid var(--border); }
 
 .g-body { padding: 16px; }
-.nc-bubble { border-radius: 12px; }
+.nc-page--chat { position: relative; }
+.g-entries-fab { position: absolute; right: 12px; bottom: calc(118px + var(--safe-bottom, 0px)); z-index: 5; padding: 6px 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text-secondary); font-size: var(--font-xs); font-family: inherit; box-shadow: 0 4px 14px rgba(0, 0, 0, .12); cursor: pointer; }
 .nc-bubble--image img { border-radius: 8px; }
 </style>
 

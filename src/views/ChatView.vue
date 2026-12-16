@@ -560,11 +560,12 @@ onUnmounted(() => {
         <NcIcon name="arrow-left" :size="24"  />
       </button>
       <span class="nc-header__title">{{ title }}</span>
-      <button v-if="isSelf && store.directAvailable" class="nc-direct-entry" @click="openDirect">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7Z"/></svg>
-        {{ t('chat.direct.title') }}
-      </button>
     </header>
+
+    <button v-if="isSelf && store.directAvailable" class="nc-direct-entry nc-direct-fab" @click="openDirect">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7Z"/></svg>
+      {{ t('chat.direct.title') }}
+    </button>
 
     <div v-if="selectMode" class="nc-select-bar">
       <span class="nc-select-bar__count">已选 {{ selectedCount }} 条</span>
@@ -785,6 +786,9 @@ onUnmounted(() => {
 
 /* #1105：气泡样式统一走 theme.css 的 AgentChat 同款（不再局部覆盖成灰底方泡） */
 .nc-page--chat .nc-chat__time { font-size: 12px; color: var(--text-tertiary); }
+/* #1093：页眉不放图标；直连传文件入口改为会话页右下角悬浮按钮 */
+.nc-page--chat { position: relative; }
+.nc-page--chat .nc-direct-fab { position: absolute; right: 14px; bottom: calc(118px + var(--safe-bottom, 0px)); z-index: 5; padding: 7px 12px; font-size: var(--font-sm); background: var(--surface); box-shadow: 0 4px 14px rgba(0, 0, 0, .12); }
 
 
 .nc-mutual-bar {

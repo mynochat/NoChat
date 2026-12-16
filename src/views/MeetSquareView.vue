@@ -104,13 +104,7 @@ function hello(tempPub: string, alias: string) {
         <NcIcon name="arrow-left" :size="24" />
       </button>
       <span class="nc-header__title">{{ t('meet.square.title') }}</span>
-      <button class="nc-icon-btn nc-meet-square__inbox" :aria-label="t('meet.setup.inbox')" @click="router.push('/meet/hellos')">
-        <NcIcon name="inbox" :size="22" />
-        <span v-if="badge" class="nc-meet-badge">{{ badge > 99 ? '99+' : badge }}</span>
-      </button>
-      <button class="nc-icon-btn" :aria-label="t('common.refresh')" :disabled="refreshing" @click="refresh">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
-      </button>
+      <span class="nc-header__spacer"></span>
     </header>
 
     <div v-if="refreshing" class="nc-meet-square__bar"></div>
@@ -121,7 +115,14 @@ function hello(tempPub: string, alias: string) {
       <button class="nc-btn nc-btn--primary nc-btn--sm" @click="router.push('/meet/setup')">{{ t('meet.square.goOnline') }}</button>
     </div>
 
-    <div class="nc-meet-square__area">{{ loading ? t('common.loading') : areaLabel }}</div>
+    <!-- #1093：页眉不放图标；收件箱 / 刷新 改为地区行内的文字按钮 -->
+    <div class="nc-meet-square__area">
+      <span>{{ loading ? t('common.loading') : areaLabel }}</span>
+      <span class="nc-meet-square__acts">
+        <button type="button" class="nc-meet-square__act" @click="router.push('/meet/hellos')">{{ t('meet.setup.inbox') }}<span v-if="badge" class="nc-meet-badge">{{ badge > 99 ? '99+' : badge }}</span></button>
+        <button type="button" class="nc-meet-square__act" :disabled="refreshing" @click="refresh">{{ t('common.refresh') }}</button>
+      </span>
+    </div>
 
     <div v-if="tipOpen" class="nc-meet-square__tip">
       <span>{{ t('meet.square.tip') }}</span>
@@ -173,7 +174,11 @@ function hello(tempPub: string, alias: string) {
 .nc-meet-square__bar { flex: none; height: 2px; background: var(--primary); }
 .nc-meet-square__net { flex: none; padding: 6px var(--space-4); background: var(--danger-soft); color: var(--danger-ink); font-size: var(--font-xs); text-align: center; }
 .nc-meet-square__offline { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin: var(--space-3) var(--space-4) 0; padding: var(--space-3); border-radius: var(--radius-sm); background: var(--surface-tint); color: var(--text-secondary); font-size: var(--font-sm); }
-.nc-meet-square__area { flex: none; padding: var(--space-2) var(--space-4); background: var(--surface-tint); color: var(--text-secondary); font-size: var(--font-xs); }
+.nc-meet-square__area { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: var(--space-2) var(--space-4); background: var(--surface-tint); color: var(--text-secondary); font-size: var(--font-xs); }
+.nc-meet-square__acts { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+.nc-meet-square__act { display: inline-flex; align-items: center; gap: 4px; border: 0; background: transparent; color: var(--primary); font-size: var(--font-xs); font-family: inherit; padding: 4px 6px; cursor: pointer; }
+.nc-meet-square__act:disabled { opacity: .5; }
+.nc-meet-square__act .nc-meet-badge { position: static; }
 .nc-meet-square__tip { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin: var(--space-3) var(--space-4) 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--primary-wash); color: var(--primary); font-size: var(--font-xs); }
 .nc-meet-square__tip button { border: 0; background: transparent; color: var(--primary); font-size: 18px; line-height: 1; cursor: pointer; }
 .nc-meet-square__list { padding: 0 var(--space-4) var(--space-8); }

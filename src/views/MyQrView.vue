@@ -106,12 +106,7 @@ onMounted(build)
         <NcIcon name="arrow-left" :size="20" />
       </button>
       <span class="nc-header__title">{{ t('me.myQr') }}</span>
-      <button v-if="isPhone" class="nc-icon-btn" :aria-label="t('aria.scan')" @click="router.push('/add-friend/scan')">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M4 12v7a1 1 0 0 0 1 1h7" /><path d="M20 12V5a1 1 0 0 0-1-1h-7" />
-          <path d="M8 8h8v8H8z" opacity=".55" />
-        </svg>
-      </button>
+      <span class="nc-header__spacer"></span>
     </header>
 
     <div class="nc-page__body nc-page__scroll q-page">

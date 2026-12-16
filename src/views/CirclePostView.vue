@@ -165,9 +165,7 @@ async function publish() {
         <NcIcon name="arrow-left" :size="24"  />
       </button>
       <span class="nc-header__title">{{ t('circle.newPost') }}</span>
-      <button class="nc-icon-btn" aria-label="更多" @click="flash(t('circle.post.deleteHint'))">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
-      </button>
+      <span class="nc-header__spacer"></span>
     </header>
 
     <div class="nc-page__body nc-page__scroll p-body">

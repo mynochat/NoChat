@@ -79,14 +79,13 @@ function avatarOf(pub: string): string {
   return store.contactList.find(x => x.pubkey === pub)?.profile?.avatar || ''
 }
 
-const menuOpen = ref(false)
 const leaveOpen = ref(false)
 const leaving = ref(false)
 
 function back() { router.push(`/group/${gid.value}`) }
 function go(path: string) { router.push(`/group/${gid.value}/${path}`) }
 function closeLeave() { leaveOpen.value = false }
-function openLeave() { menuOpen.value = false; leaveOpen.value = true }
+function openLeave() { leaveOpen.value = true }
 /** 确认后才真正退群：复用既有 store.leaveGroup（与 GroupView.leave 同一路径），再回消息页 */
 async function confirmLeave() {
   if (leaving.value) return
@@ -115,9 +114,7 @@ onUnmounted(() => { window.removeEventListener('keydown', onKeydown) })
         <NcIcon name="arrow-left" :size="20" />
       </button>
       <span class="nc-header__title">{{ t('group.info.title') }}</span>
-      <button class="nc-icon-btn g-more" :aria-label="t('common.more')" @click="menuOpen = true">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
-      </button>
+      <span class="nc-header__spacer"></span>
     </header>
 
     <div class="nc-page__body nc-page__scroll g-body">
@@ -183,17 +180,21 @@ onUnmounted(() => { window.removeEventListener('keydown', onKeydown) })
       <!-- 画布 .btn-line：整宽、白底、--brand-deep 字、--brand-line 描边；本页按画布改红字红边 -->
       <button v-if="isOwner" class="g-btn-line" @click="go('manage')">{{ t('group.manage.title') }}</button>
 
+      <!-- #1093：页眉不放图标；原三点菜单的「群二维码 / 退出群聊」改为页内行 -->
+      <div class="nc-cellgrp g-links">
+        <div class="nc-cell nc-u-cursor" role="button" tabindex="0" @click="go('qr')">
+          <span class="nc-cell__label">{{ t('group.qrCode') }}</span>
+          <NcIcon name="chevron-right" :size="14" class="nc-cell__chev" />
+        </div>
+        <div class="nc-cell nc-u-cursor g-link-danger" role="button" tabindex="0" @click="openLeave">
+          <span class="nc-cell__label">{{ t('group.info.leave') }}</span>
+          <NcIcon name="chevron-right" :size="14" class="nc-cell__chev" />
+        </div>
+      </div>
+
       <p class="g-e2e">{{ t('group.info.e2e') }}</p>
     </div>
 
-    <div v-if="menuOpen" class="nc-overlay" @click.self="menuOpen = false">
-      <div class="nc-sheet">
-        <div class="nc-menu">
-          <button @click="menuOpen = false; go('qr')">{{ t('group.qrCode') }}</button>
-          <button class="g-menu-danger" @click="openLeave">{{ t('group.info.leave') }}</button>
-        </div>
-      </div>
-    </div>
 
     <!-- 退群二次确认（危险操作独立确认；取消回到群资料） -->
     <div v-if="leaveOpen" class="nc-overlay nc-overlay--center" role="dialog" aria-modal="true" @click.self="closeLeave">
@@ -213,7 +214,8 @@ onUnmounted(() => { window.removeEventListener('keydown', onKeydown) })
 /* 画布 .formpage：底 --form-bg、padding 16 */
 .g-body { padding: 16px; }
 .g-e2e { margin: 18px 4px 0; text-align: center; font-size: 12px; line-height: 1.6; color: var(--text-tertiary); }
-.g-more { margin-left: auto; }
+.g-links { margin-top: 16px; }
+.g-link-danger .nc-cell__label { color: var(--danger); }
 
 .g-hero__av { background: var(--bg-subtle); }
 .g-hero__av svg { width: 100%; height: 100%; }

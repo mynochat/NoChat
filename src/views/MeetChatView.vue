@@ -171,7 +171,6 @@ async function doConfirm() {
         </span>
         <span class="nc-meet-chat__name">{{ alias }}</span>
       </button>
-      <button class="nc-icon-btn" :aria-label="t('aria.more')" @click="menuOpen = !menuOpen">···</button>
     </header>
 
     <div class="nc-meet-chat__tip">{{ t('meet.chat.tip') }}</div>
@@ -253,12 +252,16 @@ async function doConfirm() {
       </div>
     </div>
 
+    <!-- #1093：页眉不放图标；更多菜单入口改为页内右下角悬浮按钮 -->
+    <button type="button" class="nc-meet-chat__more" @click="menuOpen = !menuOpen">{{ t('common.more') }}</button>
+
     <div v-if="toast" class="nc-toast">{{ toast }}</div>
   </section>
 </template>
 
 <style scoped>
-.nc-meet-chat { display: flex; flex-direction: column; }
+.nc-meet-chat { position: relative; display: flex; flex-direction: column; }
+.nc-meet-chat__more { position: absolute; right: 12px; bottom: calc(118px + var(--safe-bottom, 0px)); z-index: 5; padding: 6px 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text-secondary); font-size: var(--font-xs); font-family: inherit; box-shadow: 0 4px 14px rgba(0, 0, 0, .12); cursor: pointer; }
 .nc-meet-chat__peer { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; border: 0; background: transparent; cursor: pointer; }
 .nc-meet-chat__avatar { width: 28px; height: 28px; flex: none; border-radius: 8px; overflow: hidden; background: var(--surface-tint); color: var(--text-secondary); font-size: 12px; }
 .nc-meet-chat__avatar img { width: 100%; height: 100%; object-fit: cover; }
@@ -290,7 +293,7 @@ async function doConfirm() {
 .nc-meet-chat__emoji { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; margin-top: var(--space-2); padding: var(--space-2); border: 1px solid var(--row-line); border-radius: var(--radius-sm); background: var(--surface-tint); }
 .nc-meet-chat__emoji button { min-height: 36px; border: 0; border-radius: var(--radius-sm); background: transparent; font-size: 20px; cursor: pointer; }
 .nc-meet-chat__emoji button:active { background: var(--surface); }
-.nc-meet-menu { position: fixed; top: 52px; right: 12px; z-index: 240; min-width: 160px; padding: var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
+.nc-meet-menu { position: fixed; bottom: 158px; right: 12px; z-index: 240; min-width: 160px; padding: var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
 .nc-meet-menu__item { width: 100%; padding: 10px 12px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text); font-size: var(--font-sm); text-align: left; cursor: pointer; }
 .nc-meet-menu__item:hover { background: var(--surface-tint); }
 .nc-meet-menu__item--danger { color: var(--danger); }

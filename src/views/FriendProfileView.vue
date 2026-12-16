@@ -27,7 +27,6 @@ const REMARK_KEY = 'nochat-pending-remarks'
 
 const toast = ref('')
 const remarkEdit = ref('')
-const menuOpen = ref(false)
 const detailMutuals = ref<Contact[]>([])
 
 function flash(msg: string) {
@@ -109,7 +108,6 @@ async function saveRemark() {
 }
 
 async function remove() {
-  menuOpen.value = false
   if (!contact.value) return
   if (!confirm(t('contacts.removeConfirm'))) return
   try {
@@ -129,10 +127,7 @@ onMounted(() => store.refresh())
         <NcIcon name="arrow-left" :size="24"  />
       </button>
       <span class="nc-header__title">{{ state === 'applied' ? t('friend.add.pendingTitle') : t('contacts.profile.title') }}</span>
-      <button v-if="state === 'friend'" class="nc-icon-btn" aria-label="更多" @click="menuOpen = !menuOpen">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="12" cy="19" r="1.6" /></svg>
-      </button>
-      <span v-else class="nc-header__spacer"></span>
+      <span class="nc-header__spacer"></span>
     </header>
 
     <!-- 刚刚通过：画布 #friend-applied 的 .result-big -->
@@ -209,11 +204,8 @@ onMounted(() => store.refresh())
 
       <button class="nc-btn nc-btn--secondary nc-btn--block nc-u-mt-4" disabled aria-disabled="true">{{ t('mutual.introduce') }}</button>
 
-      <!-- 3 点菜单：删除好友（画布 navbar .act） -->
-      <div v-if="menuOpen" class="nc-fp__menu" role="menu">
-        <button class="nc-fp__menu-item nc-fp__menu-item--danger" role="menuitem" @click="remove">{{ t('contacts.remove') }}</button>
-        <button class="nc-fp__menu-item" role="menuitem" @click="menuOpen = false">{{ t('common.cancel') }}</button>
-      </div>
+      <!-- #1093：页眉不放图标；原三点菜单的「删除好友」改为页内按钮 -->
+      <button class="nc-fp__remove" type="button" @click="remove">{{ t('contacts.remove') }}</button>
     </div>
 
     <!-- 等待对方验证：画布 #friend-pending-self -->
@@ -263,32 +255,11 @@ onMounted(() => store.refresh())
 /* 已发申请：画布 color:--text-3、cursor:default，不可再点 */
 .nc-fp__sent:disabled { color: var(--text-tertiary); cursor: default; }
 
-/* 3 点菜单：贴右上角的小卡片 */
-.nc-fp__menu {
-  position: fixed;
-  top: calc(var(--safe-top) + 52px);
-  right: 12px;
-  z-index: 30;
-  min-width: 140px;
-  padding: 6px;
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  display: flex;
-  flex-direction: column;
+.nc-fp__remove {
+  display: block; width: 100%; margin-top: var(--space-4); padding: 12px;
+  border: 1px solid var(--border); border-radius: var(--radius-md);
+  background: var(--surface); color: var(--danger); font-size: var(--font-md); font-family: inherit; cursor: pointer;
 }
-.nc-fp__menu-item {
-  padding: 11px 12px;
-  border: 0;
-  border-radius: var(--radius-xs);
-  background: transparent;
-  font-size: 15px;
-  text-align: left;
-  color: var(--text);
-  cursor: pointer;
-}
-.nc-fp__menu-item:hover { background: var(--surface-tint); }
-.nc-fp__menu-item--danger { color: var(--danger); }
 
 .nc-profile-hero { border: 1px solid var(--border); border-radius: 12px; }
 .nc-mutual-block { margin-top: var(--space-4); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }

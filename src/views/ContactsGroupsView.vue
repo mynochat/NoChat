@@ -26,9 +26,7 @@ onMounted(() => store.refresh())
         <NcIcon name="arrow-left" :size="24"  />
       </button>
       <span class="nc-header__title">{{ t('contacts.groups') }}</span>
-      <button class="nc-icon-btn" :aria-label="t('group.create.title')" @click="router.push('/group/new')">
-        <NcIcon name="plus" :size="24"  />
-      </button>
+      <span class="nc-header__spacer"></span>
     </header>
 
     <div class="nc-page__body">
