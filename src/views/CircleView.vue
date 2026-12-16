@@ -506,7 +506,8 @@ onMounted(async () => {
         @action="goPost"
       />
     </div>
-    <button type="button" class="c-fab" @click="goPost">发动态</button>`n    <div v-if="videoToast" class="nc-toast" role="status">{{ videoToast }}</div>
+    <button type="button" class="c-fab" @click="goPost">发动态</button>
+    <div v-if="videoToast" class="nc-toast" role="status">{{ videoToast }}</div>
     <VideoPickerSheet
       v-if="pickerVisible"
       :initial-mode="pickerMode"
@@ -625,4 +626,6 @@ onMounted(async () => {
 .c-editbox { width: 100%; min-height: 74px; margin: 4px 0 6px; padding: 8px 10px; box-sizing: border-box; border: 1px solid var(--primary); border-radius: 8px; background: var(--surface); color: var(--text); font-family: inherit; font-size: 15px; line-height: 1.5; outline: none; resize: vertical; }
 .c-editacts { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 4px; }
 .c-editbtn { padding: 5px 12px; border: 1px solid var(--border, #e2e2e7); border-radius: 8px; background: var(--surface); color: var(--text-secondary); font-size: 13px; font-family: inherit; cursor: pointer; }
-.c-editbtn--primary { border-color: transparent; background: var(--primary); color: #fff; }.c-feed-page { position: relative; }`n.c-fab { position: absolute; right: 14px; bottom: calc(64px + var(--safe-bottom, 0px)); z-index: 4; padding: 9px 16px; border: 0; border-radius: 999px; background: var(--primary, #2f6fed); color: #fff; font-size: 14px; font-weight: 600; font-family: inherit; box-shadow: 0 6px 18px rgba(47,111,237,.32); cursor: pointer; }`n</style>
+.c-editbtn--primary { border-color: transparent; background: var(--primary); color: #fff; }.c-feed-page { position: relative; }
+.c-fab { position: absolute; right: 14px; bottom: calc(64px + var(--safe-bottom, 0px)); z-index: 4; padding: 9px 16px; border: 0; border-radius: 999px; background: var(--primary, #2f6fed); color: #fff; font-size: 14px; font-weight: 600; font-family: inherit; box-shadow: 0 6px 18px rgba(47,111,237,.32); cursor: pointer; }
+</style>

@@ -201,7 +201,8 @@ onMounted(() => store.refresh())
     </template>
 
     <div v-if="toast" class="nc-toast">{{ toast }}</div>
-        <button type="button" class="nc-contacts-fab" @click="router.push('/add-friend/no')">添加朋友</button>`n</section>
+        <button type="button" class="nc-contacts-fab" @click="router.push('/add-friend/no')">添加朋友</button>
+</section>
 </template>
 
 <style scoped>
@@ -219,4 +220,6 @@ onMounted(() => store.refresh())
 .nc-mutual-block__avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .nc-mutual-block__empty { margin: var(--space-3) 0 0; font-size: var(--font-xs); color: var(--text-tertiary); }
 
-.nc-contacts-page { position: relative; }`n.nc-contacts-fab { position: absolute; right: 14px; bottom: calc(64px + var(--safe-bottom, 0px)); z-index: 4; padding: 9px 16px; border: 0; border-radius: 999px; background: var(--primary, #2f6fed); color: #fff; font-size: 14px; font-weight: 600; font-family: inherit; box-shadow: 0 6px 18px rgba(47,111,237,.32); cursor: pointer; }`n</style>
+.nc-contacts-page { position: relative; }
+.nc-contacts-fab { position: absolute; right: 14px; bottom: calc(64px + var(--safe-bottom, 0px)); z-index: 4; padding: 9px 16px; border: 0; border-radius: 999px; background: var(--primary, #2f6fed); color: #fff; font-size: 14px; font-weight: 600; font-family: inherit; box-shadow: 0 6px 18px rgba(47,111,237,.32); cursor: pointer; }
+</style>

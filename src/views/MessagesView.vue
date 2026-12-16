@@ -360,7 +360,8 @@ onUnmounted(() => {
     </div>
 
     <div v-if="toast" class="nc-toast">{{ toast }}</div>
-    <button type="button" class="nc-fab" :aria-label="t('aria.newChat')" @click="showMenu = true">＋</button>`n</section>
+    <button type="button" class="nc-fab" :aria-label="t('aria.newChat')" @click="showMenu = true">＋</button>
+</section>
 </template>
 
 <style scoped>
@@ -377,5 +378,7 @@ onUnmounted(() => {
 .nc-missed-call__body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .nc-missed-call__title { font-size: 14px; color: var(--text); }
 .nc-missed-call__time { font-size: 12px; color: var(--text-tertiary); }
-.nc-msg-page { position: relative; }`n.nc-fab { position: absolute; right: 14px; bottom: calc(64px + var(--safe-bottom, 0px)); z-index: 4; width: 46px; height: 46px; border: 0; border-radius: 50%; background: var(--primary, #2f6fed); color: #fff; font-size: 26px; line-height: 1; font-family: inherit; box-shadow: 0 6px 18px rgba(47,111,237,.32); cursor: pointer; }`n</style>
+.nc-msg-page { position: relative; }
+.nc-fab { position: absolute; right: 14px; bottom: calc(64px + var(--safe-bottom, 0px)); z-index: 4; width: 46px; height: 46px; border: 0; border-radius: 50%; background: var(--primary, #2f6fed); color: #fff; font-size: 26px; line-height: 1; font-family: inherit; box-shadow: 0 6px 18px rgba(47,111,237,.32); cursor: pointer; }
+</style>
 
