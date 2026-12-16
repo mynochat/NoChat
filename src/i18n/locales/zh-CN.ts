@@ -782,7 +782,7 @@ export const zhCN = {
   'msg.summary.file': "[文件]",
   'msg.self.desc': "发给自己的消息 · 文件 · 图片",
   'msg.install.hint': "在浏览器菜单中选择「添加到主屏幕」，即可像应用一样使用。",
-  'msg.relay.down': "转话站离线。新消息暂时无法接收，你发出的消息将排队，待连接后发送。",
+  'msg.relay.down': "转话站离线 · 消息将排队补发",
   'msg.relay.switch': "换一个转话站",
   'msg.search.placeholder': "搜索联系人、群或聊天内容",
   'msg.noOne': "请先添加好友",

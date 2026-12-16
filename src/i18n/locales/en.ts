@@ -860,7 +860,7 @@ export const en = {
   'msg.summary.file': "[File]",
   'msg.self.desc': "Messages, files and images to yourself",
   'msg.install.hint': "Choose \"Add to Home Screen\" in your browser menu to use it like an app",
-  'msg.relay.down': "Relay Station offline. New messages won't arrive, and yours will queue until it reconnects.",
+  'msg.relay.down': "Relay offline · messages will queue and resend",
   'msg.relay.switch': "Switch Relay Station",
   'msg.search.placeholder': "Search contacts, groups or messages",
   'msg.noOne': "Add someone first",

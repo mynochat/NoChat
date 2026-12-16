@@ -181,9 +181,7 @@ onMounted(async () => {
   if (notice) {
     sessionStorage.removeItem('nochat_pair_notice')
     flash(notice, 3500)
-    const standalone = window.matchMedia?.('(display-mode: standalone)').matches
-      || (navigator as Navigator & { standalone?: boolean }).standalone
-    if (!standalone) setTimeout(() => flash(t('msg.install.hint'), 4500), 3800)
+
   }
   relayTimer = setInterval(() => { relayStatus.value = relay.getStatus() }, 2000)
 })
@@ -249,18 +247,10 @@ onUnmounted(() => {
       <NcEmptyState
         v-if="!store.contactList.length && !store.groupList.length"
         icon="message-square"
-        :title="t('msg.noOne')"
-        :description="t('msg.empty.desc')"
-        description-html
+        :title="t('msg.empty')"
         :action-label="t('msg.addFirst')"
         @action="router.push('/add-friend/no')"
-      >
-        <template #actions>
-          <button class="nc-btn nc-btn--ghost nc-btn--block" :aria-label="t('msg.createGroup')" @click="createGroup">{{ t('msg.createGroup') }}</button>
-          <button class="nc-btn nc-btn--ghost nc-btn--block" @click="router.push('/meet/setup')">{{ t('meet.coldStart') }}</button>
-          <button class="nc-btn nc-btn--ghost nc-btn--block" :aria-label="t('me.devices.title')" @click="router.push('/devices')">{{ t('me.devices.title') }}</button>
-        </template>
-      </NcEmptyState>
+      />
 
       <template v-else>
         <NcEmptyState

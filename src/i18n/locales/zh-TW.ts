@@ -785,7 +785,7 @@ export const zhTW = {
   'msg.summary.file': "[檔案]",
   'msg.self.desc': "發給自己的訊息 · 檔案 · 圖片",
   'msg.install.hint': "在瀏覽器選單中選擇「加入主畫面」，即可像應用程式一樣使用。",
-  'msg.relay.down': "轉話站離線。新訊息暫時無法接收，你傳出的訊息將排隊，待連線後傳送。",
+  'msg.relay.down': "轉話站離線 · 訊息將排隊補發",
   'msg.relay.switch': "換一個中繼站",
   'msg.search.placeholder': "搜尋聯絡人、群組或訊息",
   'msg.noOne': "請先加入好友",
