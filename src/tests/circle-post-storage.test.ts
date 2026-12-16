@@ -33,3 +33,11 @@ describe('自己发的圈子动态可修改/删除（#1057）', () => {
     expect(view).toContain('c-editbox')
   })
 })
+describe('圈子详情页读本机动态（#1068）', () => {
+  it('CircleDetailView 从 IndexedDB circle-posts-local 读（兼容旧 localStorage），并支持本机帖 q 评论/点赞', () => {
+    const d = readFileSync('src/views/CircleDetailView.vue', 'utf8')
+    expect(d).toContain('await getKV<CirclePost[]>(LOCAL_KEY)')
+    expect(d).toContain('(await readList()).find')
+    expect(d).toContain('if (p.q) return p.q')
+  })
+})

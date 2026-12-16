@@ -15,6 +15,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAppStore } from '../stores/app'
 import { useI18n } from '../i18n/composables/useI18n'
 import { loadCirclePosts, addCircleComment, setCircleLike, type CirclePost as CoreCirclePost } from '../core/circle'
+import { getKV } from '../core/db'
 
 const route = useRoute()
 const router = useRouter()
@@ -22,12 +23,15 @@ const store = useAppStore()
 const { t, locale } = useI18n()
 
 const POSTS_KEY = 'nochat-circle-posts'
+// #1068：与 CircleView/CirclePostView 同口径——本机动态（含图片）存 IndexedDB KV；旧 localStorage 兼容回退
+const LOCAL_KEY = 'circle-posts-local'
 const COMMENTS_KEY = 'nochat-circle-comments'
 const LIKES_KEY = 'nochat-circle-likes'
 
 interface CircleComment { name: string; text: string }
 interface CirclePost {
   id: string
+  q?: string
   owner: string
   name: string
   text: string
@@ -45,7 +49,11 @@ const myLike = ref(false)
 const draft = ref('')
 const toast = ref('')
 
-function readList(): CirclePost[] {
+async function readList(): Promise<CirclePost[]> {
+  try {
+    const kv = await getKV<CirclePost[]>(LOCAL_KEY)
+    if (Array.isArray(kv)) return kv
+  } catch { /* 回退旧 localStorage */ }
   try {
     const raw = localStorage.getItem(POSTS_KEY)
     const parsed = raw ? JSON.parse(raw) : []
@@ -80,7 +88,12 @@ function fromCore(p: CoreCirclePost): CirclePost {
 }
 
 /** 远端动态 id = `core-<q>`：q 用于 1020 评论 / 1021 点赞 */
-const coreQ = computed(() => (post.value && post.value.id.startsWith('core-')) ? post.value.id.slice(5) : '')
+const coreQ = computed(() => {
+  const p = post.value
+  if (!p) return ''
+  if (p.q) return p.q
+  return p.id.startsWith('core-') ? p.id.slice(5) : ''
+})
 
 /** 作者头像：owner 是真实联系人且设了头像就用真头像。 */
 const authorAvatar = computed(() => {
@@ -135,7 +148,7 @@ async function submit() {
 
 onMounted(async () => {
   try { await store.refresh() } catch { /* 离线也能看 */ }
-  const found = readList().find(p => p.id === postId.value)
+  const found = (await readList()).find(p => p.id === postId.value)
   if (found) {
     post.value = found
   } else {
