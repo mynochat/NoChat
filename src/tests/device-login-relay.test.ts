@@ -21,8 +21,11 @@ describe('登录码（新设备出码）必须先连上中继', () => {
     expect(cfg).toBeLessThan(wait)
   })
 
-  it('批准页脚版本号跟 VERSION 走，不写死 v0.4.0', () => {
+  it('登录确认页精简（#946/#947）：不挂版本页脚/不写死 v0.4.0；版本号仍在关于页动态显示', () => {
     expect(src).not.toMatch(/v0\.4\.0/)
-    expect(src).toMatch(/\{\{\s*VERSION\s*\}\}/)
+    expect(src).not.toMatch(/nc-dev-foot/)
+    expect(src).not.toMatch(/import \{ VERSION \}/)
+    const about = readFileSync(new URL('../views/AboutView.vue', import.meta.url), 'utf8')
+    expect(about).toMatch(/\{\{\s*VERSION\s*\}\}/)
   })
 })

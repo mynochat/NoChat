@@ -24,7 +24,6 @@ import { bytesToPhrase } from '../core/mnemonic'
 import { prepareHandoff, waitForHandoffOffer } from '../core/handoff'
 import type { HandoffApproval, HandoffOffer } from '../core/handoff'
 import { useI18n } from '../i18n/composables/useI18n'
-import { VERSION } from '../core/update'
 
 const route = useRoute()
 const router = useRouter()
