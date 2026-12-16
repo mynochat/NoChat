@@ -1,0 +1,69 @@
+{
+  "label": "pc-c88496f",
+  "at": "2026-12-16T16:19:56.733Z",
+  "dir": "F:\\AI智能体团队\\程序员小T\\_snap_head_c88496f\\dist",
+  "port": 5200,
+  "width": 1440,
+  "height": 900,
+  "profile": "F:\\AI智能体团队\\程序员小T\\_boot_identity_probe\\prof-r2",
+  "routes": [
+    {
+      "name": "contacts-groups",
+      "route": "/contacts/groups",
+      "hash": "#/contacts/groups",
+      "textLen": 80,
+      "text": "NoChat 群聊 端到端加密 通讯录 新的朋友 群聊 通讯录为空 这里还不提供查找。请先添加你认识的人。 添加第一位好友 添加朋友 群聊 还没有群聊 发起群聊",
+      "infotips": 0,
+      "honest": 0,
+      "longBlocks": [],
+      "techHits": [],
+      "slogans": [],
+      "dialogs": 0,
+      "res": [
+        "index-RrzctORN.js",
+        "bootstrap-DOcyU-sP.js",
+        "ContactsGroupsView-4BgNirjm.js"
+      ]
+    },
+    {
+      "name": "me",
+      "route": "/me",
+      "hash": "#/me",
+      "textLen": 267,
+      "text": "NoChat 我 端到端加密 我 我 6JQZJ4P9G4 资料 我的资料 我的二维码 我的身份码 朋友 新的朋友 添加朋友 账号与设备 设置 设备与安全 我 我 我 NC号 · 6JQZJ4P9G4 编辑资料 我的NC号 6JQZJ4P9G4 我的身份码 我的二维码 设置 账号与安全 隐私 我的设备 开启消息提醒 已在浏览器中关闭 来电通知 未开启 外观 语言 互助转话站（实验） 已开启 切后台会断、关页面即下线，仅作救命备用。 本机连通自检 通话中继 未配置 转话站设置 正在连接… 检查更新 关于 NoChat v0.7.2",
+      "infotips": 0,
+      "honest": 0,
+      "longBlocks": [],
+      "techHits": [],
+      "slogans": [],
+      "dialogs": 0,
+      "res": [
+        "index-RrzctORN.js",
+        "bootstrap-DOcyU-sP.js",
+        "MeView-BLX9LfnA.js",
+        "UpgradeFlow-CJd_sjdv.js",
+        "p2p-relay-poc-PAufzk-q.js"
+      ]
+    },
+    {
+      "name": "circle",
+      "route": "/circle/feed",
+      "hash": "#/circle/feed",
+      "textLen": 109,
+      "text": "NoChat 圈子 端到端加密 圈子 好友动态与视频 视频号 只看视频，上下滑着看 扫一扫 扫码加好友 遇见 附近与同好 圈子 换封面 我 我 我 DSH删帖复核bb6u2 自帖删除后不应复活 编辑 删除 刚刚 发动态",
+      "infotips": 0,
+      "honest": 0,
+      "longBlocks": [],
+      "techHits": [],
+      "slogans": [],
+      "dialogs": 0,
+      "res": [
+        "index-RrzctORN.js",
+        "bootstrap-DOcyU-sP.js",
+        "CircleView-Bvj4VY2Q.js",
+        "circle-DYp1rgnG.js",
+        "circle-video-DnXimYUc.js"
+      ]
+    }
+  ]
+}

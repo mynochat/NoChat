@@ -1,0 +1,123 @@
+{
+ "at": "2026-12-16T16:04:36.820Z",
+ "dir": "F:\\AI智能体团队\\程序员小T\\_snap_head_c88496f\\dist",
+ "steps": [
+  {
+   "step": "publish",
+   "tag": "DSH删帖复核bmkpi",
+   "setText": true,
+   "submitted": true,
+   "hash": "#/circle/feed",
+   "text": "圈子 换封面 我 我 我 DSH删帖复核bmkpi 自帖删除后不应复活 编辑 删除 刚刚 我 我 DSH删帖复核bb6u2 自帖删除后不应复活 编辑 删除 刚刚 发动态 消息 通讯录 发现 我"
+  },
+  {
+   "step": "delete",
+   "before": {
+    "rows": [
+     "我 我 DSH删帖复核bmkpi 自帖删除后不应复活 编辑 删除 刚刚",
+     "我 我 DSH删帖复核bb6u2 自帖删除后不应复活 编辑 删除 刚刚"
+    ],
+    "hit": 1
+   },
+   "delClicked": {
+    "ok": true
+   },
+   "delPoll": [
+    [
+     500,
+     0
+    ]
+   ],
+   "afterDel": {
+    "rows": [
+     "我 我 DSH删帖复核bb6u2 自帖删除后不应复活 编辑 删除 刚刚"
+    ],
+    "hit": 0
+   },
+   "kvLocal": [],
+   "kvCore": [
+    {
+     "q": "49bf62131b",
+     "deleted": true,
+     "rev": 1797437087903
+    }
+   ],
+   "text": "圈子 换封面 我 我 我 DSH删帖复核bb6u2 自帖删除后不应复活 编辑 删除 刚刚 发动态 已删除 消息 通讯录 发现 我"
+  },
+  {
+   "step": "reload1",
+   "rows": {
+    "rows": [
+     "我 我 DSH删帖复核bb6u2 自帖删除后不应复活 编辑 删除 刚刚"
+    ],
+    "hit": 0
+   },
+   "kvLocal": [],
+   "kvCore": [
+    {
+     "q": "49bf62131b",
+     "deleted": true,
+     "rev": 1797437087903
+    }
+   ],
+   "hasTag": false
+  },
+  {
+   "step": "reload2",
+   "rows": {
+    "rows": [
+     "我 我 DSH删帖复核bb6u2 自帖删除后不应复活 编辑 删除 刚刚"
+    ],
+    "hit": 0
+   },
+   "kvLocal": [],
+   "kvCore": [
+    {
+     "q": "49bf62131b",
+     "deleted": true,
+     "rev": 1797437087903
+    }
+   ],
+   "hasTag": false
+  },
+  {
+   "step": "soak-25s",
+   "rows": {
+    "rows": [
+     "我 我 DSH删帖复核bb6u2 自帖删除后不应复活 编辑 删除 刚刚"
+    ],
+    "hit": 0
+   },
+   "kvLocal": [],
+   "kvCore": [
+    {
+     "q": "49bf62131b",
+     "deleted": true,
+     "rev": 1797437087903
+    }
+   ],
+   "hasTag": false
+  },
+  {
+   "step": "reenter-circle",
+   "rows": {
+    "rows": [
+     "我 我 DSH删帖复核bb6u2 自帖删除后不应复活 编辑 删除 刚刚"
+    ],
+    "hit": 0
+   },
+   "hasTag": false
+  },
+  {
+   "step": "back-from-post",
+   "hash": "#/circle/feed",
+   "hasTag": false,
+   "rows": {
+    "rows": [
+     "我 我 DSH删帖复核bb6u2 自帖删除后不应复活 编辑 删除 刚刚"
+    ],
+    "hit": 0
+   }
+  }
+ ]
+}
