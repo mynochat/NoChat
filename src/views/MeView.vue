@@ -11,7 +11,7 @@ import { isP2PRelayEnabled, setP2PRelayEnabled, runP2PRelayPoC } from '../core/p
 import { probeNetworkVersion } from '../core/version-beacon'
 import { relay } from '../core/relay'
 import { useI18n } from '../i18n/composables/useI18n'
-import { areaShort } from '../core/meet-regions'
+import { areaShort } from '../core/meet-area'
 import { deviceType } from '../core/device'
 
 const store = useAppStore()

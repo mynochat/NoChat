@@ -7,7 +7,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAppStore } from '../stores/app'
 import { relay } from '../core/relay'
 import { remainingLabel, type MeetProfile } from '../core/meet'
-import { areaShort } from '../core/meet-regions'
+import { areaShort } from '../core/meet-area'
 import { useI18n } from '../i18n/composables/useI18n'
 
 const route = useRoute()

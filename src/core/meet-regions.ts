@@ -5,6 +5,9 @@
 // - 海外：countries-states-cities-database（223 国，一级行政区 + 每州最多 12 个代表城市）
 import { CHINA_REGIONS } from './regions-cn'
 import { WORLD_COUNTRIES } from './regions-world'
+import { areaOf } from './meet-area'
+
+export { areaOf, splitArea, areaShort } from './meet-area'
 
 export interface ChinaRegion {
   province: string
@@ -28,22 +31,6 @@ export const REGION_ROOTS: Array<{ scope: RegionScope; name: string }> = [
   ...CHINA_REGIONS.map(r => ({ scope: 'cn' as const, name: r.province })),
   ...WORLD_WITHOUT_CN.map(c => ({ scope: 'world' as const, name: c.country }))
 ].sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'))
-
-/** 区域串统一为「一级-二级-三级」；中国是省-市-区，海外是国家-州-城市。 */
-export function areaOf(root: string, second: string, third: string): string {
-  return [root, second, third].filter(Boolean).join('-')
-}
-
-export function splitArea(area: string): { root: string; second: string; third: string } {
-  const [root = '', second = '', third = ''] = String(area || '').split('-')
-  return { root, second, third }
-}
-
-/** 名片页信息行只显示后两级（中国：市 · 区；海外：州 · 城市），不含更精确信息。 */
-export function areaShort(area: string): string {
-  const { second, third } = splitArea(area)
-  return [second, third].filter(Boolean).join(' · ')
-}
 
 /** 第一级选中后的二级选项。 */
 export function secondOptions(root: string): string[] {
