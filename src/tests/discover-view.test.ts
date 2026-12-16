@@ -47,3 +47,14 @@ describe('发现页（#1044）', () => {
     expect(readFileSync('src/views/VideoFeedView.vue', 'utf8')).toContain("router.push('/circle')")
   })
 })
+describe('平板/PC 列表列发现页（#1073）', () => {
+  it('AppListPane 的 circles 分支用 DiscoverView（headless，不重复标题）；旧 CircleView 不再进列表列', () => {
+    const pane = readFileSync('src/layouts/AppListPane.vue', 'utf8')
+    expect(pane).toContain("import DiscoverView from '../views/DiscoverView.vue'")
+    expect(pane).toMatch(/<DiscoverView v-else-if="list === 'circles'" headless \/>/)
+    expect(pane).not.toContain('CircleView')
+    const d = readFileSync('src/views/DiscoverView.vue', 'utf8')
+    expect(d).toContain('headless?: boolean')
+    expect(d).toContain('v-if="!headless"')
+  })
+})

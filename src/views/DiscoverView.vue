@@ -3,6 +3,8 @@
 import NcIcon from '../components/NcIcon.vue'
 import { useRouter } from 'vue-router'
 
+// #1073：平板/PC 列表列里复用本组件时传 headless（壳已有「发现」标题，不重复画 header）
+withDefaults(defineProps<{ headless?: boolean }>(), { headless: false })
 const router = useRouter()
 const entries = [
   { key: 'circles', path: '/circle/feed', label: '圈子', desc: '好友动态与视频', tone: 'blue' },
@@ -16,7 +18,7 @@ function go(path: string) { if (router.currentRoute.value.path !== path) router.
 
 <template>
   <section class="nc-page nc-page--list discover">
-    <header class="nc-header discover__head">
+    <header v-if="!headless" class="nc-header discover__head">
       <span class="nc-header__title">发现</span>
     </header>
     <div class="discover__body">

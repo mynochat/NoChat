@@ -2,7 +2,7 @@
 // 列表列内容：一份页面逻辑三套壳——PC/平板只把现有列表视图装进窄列。
 import MessagesView from '../views/MessagesView.vue'
 import ContactsView from '../views/ContactsView.vue'
-import CircleView from '../views/CircleView.vue'
+import DiscoverView from '../views/DiscoverView.vue'
 import MeNavList from './MeNavList.vue'
 import MeetNavList from './MeetNavList.vue'
 import type { ListKind } from '../composables/useLayout'
@@ -14,7 +14,7 @@ defineProps<{ list: ListKind }>()
   <div class="nc-list-host">
     <MessagesView v-if="list === 'messages'" />
     <ContactsView v-else-if="list === 'contacts'" />
-    <CircleView v-else-if="list === 'circles'" />
+    <DiscoverView v-else-if="list === 'circles'" headless />
     <MeNavList v-else-if="list === 'me'" />
     <MeetNavList v-else-if="list === 'meet'" />
   </div>
