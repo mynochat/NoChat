@@ -18,6 +18,12 @@ describe('发现页（#1044）', () => {
     const head = c.slice(c.indexOf('<header class="c-feedtop">'), c.indexOf('</header>', c.indexOf('<header class="c-feedtop">')))
     expect((head.match(/<button/g) || []).length).toBe(2)
   })
+  it('#1045 封面头像边显示用户昵称（资料昵称，缺省为「我」）', () => {
+    const c = readFileSync('src/views/CircleView.vue', 'utf8')
+    expect(c).toContain('class="c-cover__name">{{ myName }}')
+    expect(c).toContain('myName.value = (prof?.displayName')
+    expect(c).toContain('.c-cover__name')
+  })
   it('圈子发布/详情返回落在 /circle/feed（回圈子动态），视频号返回发现页', () => {
     expect(readFileSync('src/views/CirclePostView.vue', 'utf8')).toContain("router.push('/circle/feed')")
     expect(readFileSync('src/views/CircleDetailView.vue', 'utf8')).toContain("router.push('/circle/feed')")

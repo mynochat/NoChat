@@ -217,6 +217,8 @@ function likePlayer() {
 
 /** 画布封面右下角那张头像：自己有头像用头像，否则用内置 logo（与 App / 欢迎页同一路径约定）。 */
 const myAvatar = ref('')
+/** #1045：封面头像边的用户昵称（有资料昵称用昵称，没有就显示「我」）。 */
+const myName = ref('我')
 const meAvatar = computed(() =>
   myAvatar.value || ((window as any).__NC_LOGO__ || import.meta.env.BASE_URL + 'nc-logo-vector.svg'))
 
@@ -238,7 +240,11 @@ onMounted(async () => {
   await loadVideos()
   // 自己的头像存在 profile 表里（与 MeView 一致），不在 contactList 里
   if (store.myPub) {
-    try { myAvatar.value = (await getProfile(store.myPub))?.avatar || '' } catch { /* 读不到就用 logo */ }
+    try {
+      const prof = await getProfile(store.myPub)
+      myAvatar.value = prof?.avatar || ''
+      myName.value = (prof?.displayName || '').trim() || '我'
+    } catch { /* 读不到就用 logo + 我 */ }
   }
 })
 </script>
@@ -269,6 +275,7 @@ onMounted(async () => {
           <path d="M0 198 C40 182 70 174 100 186 C132 198 150 182 180 178 C212 174 232 192 264 198 C296 204 320 188 352 184 L390 188 V210 H0 Z" fill="#3E5D86" />
         </svg>
         <span class="c-cover__me">
+          <span class="c-cover__name">{{ myName }}</span>
           <img :src="meAvatar" alt="" />
         </span>
       </div>
@@ -424,7 +431,8 @@ onMounted(async () => {
 .c-feedscroll { flex: 1; min-height: 0; overflow-y: auto; background: var(--list-bg); }
 .c-cover { height: 210px; position: relative; background: var(--brand-deep-bg); }
 .c-cover__art { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.c-cover__me { position: absolute; right: 14px; bottom: -24px; display: block; }
+.c-cover__me { position: absolute; right: 14px; bottom: -24px; display: flex; align-items: flex-end; gap: 8px; }
+.c-cover__name { margin-bottom: 30px; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #fff; font-size: 15px; font-weight: 600; line-height: 1.1; text-shadow: 0 1px 4px rgba(0, 0, 0, .38); }
 .c-cover__me img {
   width: 62px; height: 62px; display: block;
   border: 3px solid var(--surface); border-radius: var(--radius-xs);
