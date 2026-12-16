@@ -7,7 +7,7 @@ import { startVersionBeaconLoop } from './core/version-beacon'
 import { applyTheme, watchSystemTheme } from './core/theme'
 import { applyFontScale } from './core/font-size'
 import { deviceType } from './core/device'
-import { resolveEntry, resolveLanding } from './router'
+import { correctEntryAfterInit } from './router'
 import { DEFAULT_ORIGIN, LEGACY_ORIGIN } from './core/config'
 import { useI18n } from './i18n/composables/useI18n'
 import {
@@ -260,14 +260,19 @@ onMounted(async () => {
     // 有身份的老用户会被卡在登录页。init 完成后按真实身份状态纠偏一次：
     //   有身份却被落在登录页（非扫码批准/非被移出）→ 送回正常落地页；
     //   无身份却停在主壳 → 送回身份入口（手机 /identity，PC/平板 /add-device）。
-    if (store.myPub) {
-      const stuckOnEntry = (route.path === '/identity' || route.path === '/add-device')
-        && !store.deviceRemoved && !route.query.s
-      if (stuckOnEntry) replaceEntry(resolveEntry(true, navigator.userAgent, deviceType() !== 'phone' && navigator.maxTouchPoints > 1))
-    } else if (!['/identity', '/add-device', '/recovery', '/install', '/v'].some(x => route.path.startsWith(x))) {
-      // /v*（视频号 + 游客只读 /v/:pub/:q）对无身份游客开放：公开视频不需要身份（裁决④/⑦）
-      // 带上 query（如邀请码 ?c=）：建完身份 enterMain 还要靠它续上加好友流程
-      replaceEntry(resolveEntry(false, navigator.userAgent, deviceType() !== 'phone' && navigator.maxTouchPoints > 1), route.query)
+    // V080-pc-04 / #925：冷启动 '/' 重定向早于 store.init()，有身份也会先落 /install?mode=desktop；
+    // 统一交给 correctEntryAfterInit 纠偏（/identity、/add-device、/install 三处入口都回主壳）。
+    const corrected = correctEntryAfterInit({
+      path: route.path,
+      hasIdentity: !!store.myPub,
+      deviceRemoved: store.deviceRemoved,
+      hasGrantQuery: !!route.query.s,
+      ua: navigator.userAgent,
+      touchTablet: deviceType() !== 'phone' && navigator.maxTouchPoints > 1,
+    })
+    if (corrected) {
+      // 无身份时带上 query（如邀请码 ?c=）：建完身份 enterMain 还要靠它续上加好友流程
+      replaceEntry(corrected, store.myPub ? {} : route.query)
     }
     if (store.myPub && !store.recoveryConfirmed) {
       phrase.value = sessionStorage.getItem('nochat_pending_phrase') || ''

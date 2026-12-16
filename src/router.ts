@@ -54,6 +54,35 @@ export function resolveEntry(hasIdentity: boolean, ua: string, touchTablet = fal
   return '/messages'
 }
 
+/**
+ * 冷启动二次纠偏（store.init() 完成、router.isReady() 之后调用；V080-pc-04 / #925）。
+ * 根因：'/' 与通配重定向在 store.init() 之前执行，此时 myPub 还是空 → 有身份的老用户
+ * （尤其已装 PWA 从 start_url './' 冷启）会先落到 /install?mode=desktop，独立窗口里显示
+ * 「这台电脑还没有身份 / 登录码接入」；原纠偏只覆盖 /identity 与 /add-device，漏了 /install，
+ * 导致每次关掉 PWA 重开都被要求重新用登录码接入。
+ * 返回需要 replace 的目标路径；null 表示当前路由保持不动。
+ */
+export function correctEntryAfterInit(input: {
+  path: string
+  hasIdentity: boolean
+  deviceRemoved: boolean
+  hasGrantQuery: boolean
+  ua: string
+  touchTablet?: boolean
+}): string | null {
+  const { path, hasIdentity, deviceRemoved, hasGrantQuery, ua, touchTablet = false } = input
+  if (hasIdentity) {
+    if (deviceRemoved || hasGrantQuery) return null
+    if (path === '/identity' || path === '/add-device' || path === '/install') {
+      return resolveEntry(true, ua, touchTablet)
+    }
+    return null
+  }
+  // /v*（视频号 + 游客只读 /v/:pub/:q）对无身份游客开放：公开视频不需要身份（裁决④/⑦）
+  if (['/identity', '/add-device', '/recovery', '/install', '/v'].some(x => path.startsWith(x))) return null
+  return resolveEntry(false, ua, touchTablet)
+}
+
 /** 无身份时 '/' 与通配不得裸落 /messages 空壳（首启统一回欢迎页）。 */
 function landingRoute(): string {
   let hasIdentity = false
