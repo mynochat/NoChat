@@ -1,0 +1,31 @@
+﻿{
+    "commit":  "ed124e2",
+    "snapshot":  "_snap_head_ed124e2",
+    "at":  "2026-12-16T17:41:34+08:00",
+    "turn":  "G1 终验（含 94c30dc 测试修正后）",
+    "vueTscExit":  0,
+    "vitestExit":  0,
+    "buildExit":  0,
+    "vitest":  {
+                   "failedTests":  0,
+                   "passedTestSuites":  305,
+                   "passedTests":  794,
+                   "failedTestSuites":  0,
+                   "success":  true,
+                   "totalTests":  794,
+                   "files":  118,
+                   "pendingTests":  0,
+                   "totalTestSuites":  305
+               },
+    "build":  {
+                  "distFiles":  153,
+                  "modules":  58,
+                  "precacheEntries":  151
+              },
+    "commands":  [
+                     "node node_modules/vue-tsc/bin/vue-tsc.js --noEmit",
+                     "node node_modules/vitest/vitest.mjs run --maxWorkers=2",
+                     "node node_modules/vite/bin/vite.js build"
+                 ],
+    "logs":  "程序员小T\\_g1_ed124e2\\{tsc.log,vitest.json,vitest.log,build.log}"
+}

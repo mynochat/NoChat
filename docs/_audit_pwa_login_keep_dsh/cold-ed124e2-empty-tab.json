@@ -1,0 +1,48 @@
+{
+  "label": "ed124e2-empty-tab",
+  "mode": "check",
+  "at": "2026-12-16T09:40:01.988Z",
+  "dev": "http://127.0.0.1:5200",
+  "dir": "F:\\AI智能体团队\\程序员小T\\_snap_head_ed124e2\\dist",
+  "port": 5200,
+  "profile": "F:\\AI智能体团队\\程序员小T\\_boot_identity_probe\\prof-empty-tab",
+  "samples": [
+    {
+      "t": 204,
+      "hash": "",
+      "text": "NoChat 一种更安静的聊天方式"
+    },
+    {
+      "t": 431,
+      "hash": "#/",
+      "text": "NoChat 正在打开…"
+    },
+    {
+      "t": 626,
+      "hash": "#/install?mode=desktop",
+      "text": "一种更安静的聊天方式 想聊就聊 去中心化 永不封号 某些平台，动不动就封号、禁言。 这不能说，那不能做。 这不能发，那不能转。 聊个天——凭什么要看别人的脸色？ 我们受够了！NoChat！ 我们的聊天"
+    }
+  ],
+  "final": {
+    "hash": "#/install?mode=desktop",
+    "path": "/",
+    "text": "一种更安静的聊天方式 想聊就聊 去中心化 永不封号 某些平台，动不动就封号、禁言。 这不能说，那不能做。 这不能发，那不能转。 聊个天——凭什么要看别人的脸色？ 我们受够了！NoChat！ 我们的聊天自己做主！ 密文传输，不设服务器 好友聊天，不受监管 惟一账号，永不被封 12 词身份码只在本机校验 v0.7.2 · 开源客户端 · 无账号体系 NoChat",
+    "loginCode": false,
+    "noIdentityCard": false,
+    "standalone": false
+  },
+  "navCount": 1,
+  "sw": {
+    "ctrl": true,
+    "regs": 1
+  },
+  "standaloneFlag": false,
+  "verdict": {
+    "finalPath": "/install?mode=desktop",
+    "onMainShell": false,
+    "loginCodeVisible": false,
+    "noIdentityCardVisible": false,
+    "standalone": false,
+    "pass": false
+  }
+}

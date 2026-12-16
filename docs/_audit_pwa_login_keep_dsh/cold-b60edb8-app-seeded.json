@@ -1,0 +1,53 @@
+{
+  "label": "b60edb8-app-seeded",
+  "mode": "check",
+  "at": "2026-12-16T09:15:47.017Z",
+  "dev": "http://127.0.0.1:5200",
+  "dir": "F:\\AI智能体团队\\程序员小T\\_snap_g1_b60edb8\\dist",
+  "port": 5200,
+  "profile": "F:\\AI智能体团队\\程序员小T\\_boot_identity_probe\\prof-old",
+  "samples": [
+    {
+      "t": 175,
+      "hash": "",
+      "text": "NoChat 一种更安静的聊天方式"
+    },
+    {
+      "t": 1168,
+      "hash": "#/",
+      "text": "NoChat 正在打开…"
+    },
+    {
+      "t": 1387,
+      "hash": "#/install?mode=desktop",
+      "text": "NoChat 正在打开…"
+    },
+    {
+      "t": 2206,
+      "hash": "#/install?mode=desktop",
+      "text": "NoChat 分布式中继 无官方服务器 数据存本地 安全自己决定 永远不封号 去中心化设计 人人可维护 代码永远开源 12 词身份码只在本机校验 v0.7.2 · 开源客户端 · 无账号体系 这台电脑"
+    }
+  ],
+  "final": {
+    "hash": "#/install?mode=desktop",
+    "path": "/",
+    "text": "NoChat 分布式中继 无官方服务器 数据存本地 安全自己决定 永远不封号 去中心化设计 人人可维护 代码永远开源 12 词身份码只在本机校验 v0.7.2 · 开源客户端 · 无账号体系 这台电脑还没有身份 用手机上的 NoChat 接入，或输入 12 词身份码 登录码接入 手机出身份，电脑出登录码；手机扫码并核对 12 词身份码后才接入。 显示登录码 ",
+    "loginCode": true,
+    "noIdentityCard": true,
+    "standalone": true
+  },
+  "navCount": 1,
+  "sw": {
+    "ctrl": true,
+    "regs": 1
+  },
+  "standaloneFlag": true,
+  "verdict": {
+    "finalPath": "/install?mode=desktop",
+    "onMainShell": false,
+    "loginCodeVisible": true,
+    "noIdentityCardVisible": true,
+    "standalone": true,
+    "pass": false
+  }
+}

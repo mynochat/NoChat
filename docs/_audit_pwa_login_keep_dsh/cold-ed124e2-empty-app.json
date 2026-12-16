@@ -1,0 +1,83 @@
+{
+  "label": "ed124e2-empty-app",
+  "mode": "check",
+  "at": "2026-12-16T09:40:14.325Z",
+  "dev": "http://127.0.0.1:5200",
+  "dir": "F:\\AI智能体团队\\程序员小T\\_snap_head_ed124e2\\dist",
+  "port": 5200,
+  "profile": "F:\\AI智能体团队\\程序员小T\\_boot_identity_probe\\prof-empty-app",
+  "samples": [
+    {
+      "t": 198,
+      "hash": "",
+      "text": ""
+    },
+    {
+      "t": 1444,
+      "hash": "#/",
+      "text": "NoChat 正在打开…"
+    },
+    {
+      "t": 1603,
+      "hash": "#/add-device?role=new",
+      "text": "NoChat 正在打开…"
+    },
+    {
+      "t": 1760,
+      "hash": "#/add-device?role=new",
+      "text": "扫码登录 扫码登录 请用手机上的 NoChat 扫一扫下方二维码 03:00 二维码 3 分钟内有效 · 仅限单次使用 输入身份码登录 刷新二维码 · 返回"
+    },
+    {
+      "t": 2754,
+      "hash": "#/add-device?role=new",
+      "text": "扫码登录 扫码登录 请用手机上的 NoChat 扫一扫下方二维码 02:59 二维码 3 分钟内有效 · 仅限单次使用 输入身份码登录 刷新二维码 · 返回"
+    },
+    {
+      "t": 3841,
+      "hash": "#/add-device?role=new",
+      "text": "扫码登录 扫码登录 请用手机上的 NoChat 扫一扫下方二维码 02:58 二维码 3 分钟内有效 · 仅限单次使用 输入身份码登录 刷新二维码 · 返回"
+    },
+    {
+      "t": 4787,
+      "hash": "#/add-device?role=new",
+      "text": "扫码登录 扫码登录 请用手机上的 NoChat 扫一扫下方二维码 02:57 二维码 3 分钟内有效 · 仅限单次使用 输入身份码登录 刷新二维码 · 返回"
+    },
+    {
+      "t": 5732,
+      "hash": "#/add-device?role=new",
+      "text": "扫码登录 扫码登录 请用手机上的 NoChat 扫一扫下方二维码 02:56 二维码 3 分钟内有效 · 仅限单次使用 输入身份码登录 刷新二维码 · 返回"
+    },
+    {
+      "t": 6758,
+      "hash": "#/add-device?role=new",
+      "text": "扫码登录 扫码登录 请用手机上的 NoChat 扫一扫下方二维码 02:55 二维码 3 分钟内有效 · 仅限单次使用 输入身份码登录 刷新二维码 · 返回"
+    },
+    {
+      "t": 7723,
+      "hash": "#/add-device?role=new",
+      "text": "扫码登录 扫码登录 请用手机上的 NoChat 扫一扫下方二维码 02:54 二维码 3 分钟内有效 · 仅限单次使用 输入身份码登录 刷新二维码 · 返回"
+    }
+  ],
+  "final": {
+    "hash": "#/add-device?role=new",
+    "path": "/",
+    "text": "扫码登录 扫码登录 请用手机上的 NoChat 扫一扫下方二维码 02:54 二维码 3 分钟内有效 · 仅限单次使用 输入身份码登录 刷新二维码 · 返回",
+    "loginCode": false,
+    "noIdentityCard": false,
+    "standalone": true
+  },
+  "navCount": 1,
+  "sw": {
+    "ctrl": true,
+    "regs": 1
+  },
+  "standaloneFlag": true,
+  "verdict": {
+    "finalPath": "/add-device?role=new",
+    "onMainShell": false,
+    "loginCodeVisible": false,
+    "noIdentityCardVisible": false,
+    "standalone": true,
+    "pass": false
+  }
+}
