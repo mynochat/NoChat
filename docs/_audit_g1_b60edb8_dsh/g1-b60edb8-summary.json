@@ -1,0 +1,65 @@
+{
+  "date": "2026-12-16 16:05–16:13 +08:00",
+  "by": "DSH 独立复核（G1）",
+  "head": "b60edb8",
+  "headFull": "b60edb8f5ad4b445c7ce414daa1113f69bba91c4",
+  "snapshot": "F:/AI智能体团队/程序员小T/_snap_g1_b60edb8（detached worktree@b60edb8，git status --short 为空；node_modules junction 到 integration）",
+  "commands": [
+    "node node_modules/vue-tsc/bin/vue-tsc.js --noEmit",
+    "node node_modules/vitest/vitest.mjs run --maxWorkers=2 --reporter=json --outputFile=_g1_b60edb8/vitest.json",
+    "node node_modules/vite/bin/vite.js build"
+  ],
+  "exitCodes": {
+    "vueTsc": 0,
+    "vitest": 0,
+    "viteBuild": 0
+  },
+  "vueTsc": {
+    "exit": 0,
+    "stdoutBytes": 0
+  },
+  "vitest": {
+    "numTotalTestSuites": 302,
+    "numPassedTestSuites": 302,
+    "numFailedTestSuites": 0,
+    "numTotalTests": 782,
+    "numPassedTests": 782,
+    "numFailedTests": 0,
+    "numPendingTests": 0,
+    "numTodoTests": 0,
+    "success": true,
+    "files": 118,
+    "nonPassedFiles": 0,
+    "sumFileDurationMs": 101907.66455078125
+  },
+  "viteBuild": {
+    "exit": 0,
+    "lastLines": [
+      "\u0000t\u0000r\u0000a\u0000n\u0000s\u0000f\u0000o\u0000r\u0000m\u0000i\u0000n\u0000g\u0000.\u0000.\u0000.\u0000\r\u0000",
+      "\u0000\u0013' \u00005\u00008\u0000 \u0000m\u0000o\u0000d\u0000u\u0000l\u0000e\u0000s\u0000 \u0000t\u0000r\u0000a\u0000n\u0000s\u0000f\u0000o\u0000r\u0000m\u0000e\u0000d\u0000.\u0000\r\u0000",
+      "\u0000r\u0000e\u0000n\u0000d\u0000e\u0000r\u0000i\u0000n\u0000g\u0000 \u0000c\u0000h\u0000u\u0000n\u0000k\u0000s\u0000.\u0000.\u0000.\u0000\r\u0000",
+      "\u0000c\u0000o\u0000m\u0000p\u0000u\u0000t\u0000i\u0000n\u0000g\u0000 \u0000g\u0000z\u0000i\u0000p\u0000 \u0000s\u0000i\u0000z\u0000e\u0000.\u0000.\u0000.\u0000\r\u0000",
+      "\u0000d\u0000i\u0000s\u0000t\u0000/\u0000s\u0000w\u0000.\u0000m\u0000j\u0000s\u0000 \u0000 \u00001\u00009\u0000.\u00008\u00002\u0000 \u0000k\u0000B\u0000 \u0000\u0002% \u0000g\u0000z\u0000i\u0000p\u0000:\u0000 \u00006\u0000.\u00008\u00004\u0000 \u0000k\u0000B\u0000\r\u0000",
+      "\u0000\u0013' \u0000b\u0000u\u0000i\u0000l\u0000t\u0000 \u0000i\u0000n\u0000 \u00001\u0000.\u00002\u00001\u0000s\u0000\r\u0000",
+      "\u0000\r\u0000",
+      "\u0000P\u0000W\u0000A\u0000 \u0000v\u00000\u0000.\u00002\u00001\u0000.\u00002\u0000\r\u0000",
+      "\u0000m\u0000o\u0000d\u0000e\u0000 \u0000 \u0000 \u0000 \u0000 \u0000 \u0000i\u0000n\u0000j\u0000e\u0000c\u0000t\u0000M\u0000a\u0000n\u0000i\u0000f\u0000e\u0000s\u0000t\u0000\r\u0000",
+      "\u0000f\u0000o\u0000r\u0000m\u0000a\u0000t\u0000:\u0000 \u0000 \u0000 \u0000e\u0000s\u0000\r\u0000",
+      "\u0000p\u0000r\u0000e\u0000c\u0000a\u0000c\u0000h\u0000e\u0000 \u0000 \u00001\u00005\u00001\u0000 \u0000e\u0000n\u0000t\u0000r\u0000i\u0000e\u0000s\u0000 \u0000(\u00002\u00006\u00002\u00008\u0000.\u00005\u00009\u0000 \u0000K\u0000i\u0000B\u0000)\u0000\r\u0000",
+      "\u0000f\u0000i\u0000l\u0000e\u0000s\u0000 \u0000g\u0000e\u0000n\u0000e\u0000r\u0000a\u0000t\u0000e\u0000d\u0000\r\u0000",
+      "\u0000 \u0000 \u0000d\u0000i\u0000s\u0000t\u0000/\u0000s\u0000w\u0000.\u0000j\u0000s\u0000\r\u0000",
+      "\u0000"
+    ]
+  },
+  "dist": {
+    "files": 153,
+    "totalKB": 5359,
+    "top3": [
+      "bootstrap-AmD6RW-h.js 877KB",
+      "meet-regions-1BWFYTIe.js 595KB",
+      "qrScan-tO90XOgJ.js 129KB"
+    ]
+  },
+  "rawLogs": "F:/AI智能体团队/程序员小T/_g1_b60edb8/（tsc.log / vitest.log / vitest.json / build.log，未入 git）",
+  "note": "干净快照 b60edb8，不与 WB 并发（WB 用 5199/7790/9371-9373）；未与任何 dev/E2E 并发。"
+}
