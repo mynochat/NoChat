@@ -553,7 +553,7 @@ onMounted(async () => {
 
 /* 画布 .feedscroll / .cover */
 .c-feedscroll { flex: 1; min-height: 0; overflow-y: auto; background: var(--list-bg); }
-.c-cover { height: 210px; position: relative; background: var(--brand-deep-bg); overflow: hidden; }
+.c-cover { height: 210px; position: relative; background: var(--brand-deep-bg); } /* #1063：不要 overflow:hidden，否则压在封面右下、下探 -24px 的头像会被裁掉 */
 .c-cover__art, .c-cover__img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .c-cover__img { object-fit: cover; }
 .c-cover__change { position: absolute; top: 10px; right: 12px; z-index: 2; display: inline-flex; align-items: center; gap: 4px; padding: 5px 9px; border: 0; border-radius: 999px; background: rgba(0, 0, 0, .34); color: #fff; font-size: 12px; font-family: inherit; line-height: 1; cursor: pointer; -webkit-tap-highlight-color: transparent; }
