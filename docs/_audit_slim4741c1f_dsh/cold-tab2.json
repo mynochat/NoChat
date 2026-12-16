@@ -1,0 +1,49 @@
+{
+  "label": "tab2",
+  "mode": "check",
+  "at": "2026-12-16T14:21:00.596Z",
+  "dev": "http://127.0.0.1:5200",
+  "dir": "F:\\AI智能体团队\\程序员小T\\_snap_head_4741c1f\\dist",
+  "port": 5200,
+  "profile": "F:\\AI智能体团队\\程序员小T\\_boot_identity_probe\\prof-r2",
+  "samples": [
+    {
+      "t": 270,
+      "hash": "",
+      "text": "NoChat 一种更安静的聊天方式"
+    },
+    {
+      "t": 872,
+      "hash": "#/messages",
+      "text": "NoChat 正在打开…"
+    },
+    {
+      "t": 1130,
+      "hash": "#/messages",
+      "text": "NoChat 消息 端到端加密 NoChat 多端传输助手 多端传输助手 · 消息 · 文件 · 图片 新的朋友 暂时没有人请求加你 暂无消息 添加第一位好友 选择会话 仅显示你添加的联系人的消息。"
+    }
+  ],
+  "final": {
+    "hash": "#/messages",
+    "path": "/",
+    "text": "NoChat 消息 端到端加密 NoChat 多端传输助手 多端传输助手 · 消息 · 文件 · 图片 新的朋友 暂时没有人请求加你 暂无消息 添加第一位好友 选择会话 仅显示你添加的联系人的消息。",
+    "hint": "1",
+    "loginCode": false,
+    "noIdentityCard": false,
+    "standalone": false
+  },
+  "navCount": 1,
+  "sw": {
+    "ctrl": true,
+    "regs": 1
+  },
+  "standaloneFlag": false,
+  "verdict": {
+    "finalPath": "/messages",
+    "onMainShell": true,
+    "loginCodeVisible": false,
+    "noIdentityCardVisible": false,
+    "standalone": false,
+    "pass": true
+  }
+}
