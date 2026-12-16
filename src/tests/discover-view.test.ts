@@ -33,6 +33,14 @@ describe('发现页（#1044）', () => {
     expect(c).toContain('await getKV<string>(COVER_KEY)')
     expect(c).toContain('class="c-cover__img"')
   })
+  it('#1055 扫一扫进发现、我里的遇见移除、通知/互助默认开', () => {
+    expect(d).toContain("path: '/add-friend/scan', label: '扫一扫'")
+    const me = readFileSync('src/views/MeView.vue', 'utf8')
+    expect(me).not.toContain('nc-meet-entry__label')
+    const app = readFileSync('src/App.vue', 'utf8')
+    expect(app).toContain('enableNotifyDefaults')
+    expect(app).toContain('store.pushSubscribe()')
+  })
   it('圈子发布/详情返回落在 /circle/feed（回圈子动态），视频号返回发现页', () => {
     expect(readFileSync('src/views/CirclePostView.vue', 'utf8')).toContain("router.push('/circle/feed')")
     expect(readFileSync('src/views/CircleDetailView.vue', 'utf8')).toContain("router.push('/circle/feed')")

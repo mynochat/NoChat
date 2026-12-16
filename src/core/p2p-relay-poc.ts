@@ -1,4 +1,4 @@
-// P3 用户即 P2P 转话站（PoC，opt-in 默认关）。
+// P3 用户即 P2P 转话站（PoC，#1055 老板裁定：默认开启，用户可手动关闭）。
 //
 // 定位：第四层"救命备份"。不做公共 TURN 基础设施，不做 domain fronting。
 // 硬伤（必须写进 UI）：
@@ -14,7 +14,9 @@ import { DEFAULT_STUN } from './call-turn'
 const OPTIN_KEY = 'p2p-relay-optin'
 
 export async function isP2PRelayEnabled(): Promise<boolean> {
-  return !!(await getKV<boolean>(OPTIN_KEY))
+  // #1055：未设置过时默认开启；只有用户显式关过（false）才是关。
+  const saved = await getKV<boolean>(OPTIN_KEY)
+  return saved !== false
 }
 export async function setP2PRelayEnabled(on: boolean): Promise<void> {
   await setKV(OPTIN_KEY, !!on)

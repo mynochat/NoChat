@@ -222,6 +222,21 @@ onMounted(async () => {
     void onCallRejected(() => { rejectIncoming() })
   }
   navigator.serviceWorker?.addEventListener('message', onPushMessage as unknown as EventListener)
+  // #1055：来电通知/消息通知默认打开——首次用户手势自动申请通知权限；已授权则直接订阅 Web Push（用户拒绝则不再打扰）
+  const enableNotifyDefaults = async () => {
+    window.removeEventListener('pointerdown', enableNotifyDefaults, true)
+    try {
+      const ok = await store.requestNotifyPermission()
+      if (ok && !store.pushEnabled) await store.pushSubscribe()
+    } catch { /* 忽略 */ }
+  }
+  try {
+    if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+      window.addEventListener('pointerdown', enableNotifyDefaults, true)
+    } else if (typeof Notification !== 'undefined' && Notification.permission === 'granted' && !store.pushEnabled) {
+      void store.pushSubscribe()
+    }
+  } catch { /* 忽略 */ }
   // V080-pc-03：预热移到首屏后，避免启动关键路径阻塞；监听在首帧后挂载仍能接来电
   window.setTimeout(() => prewarmIce(), 350)
   document.addEventListener('keydown', onRoleButtonKey)

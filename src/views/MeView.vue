@@ -291,16 +291,7 @@ onActivated(() => { loadMyProfile(); void store.meetRefresh() })
 
       <!-- 分组二：设置与工具 -->
       <div class="nc-cellgrp">
-        <!-- v1.1：遇见主入口；一行三态 + 未读蓝角标，收件箱不在这一行 -->
-        <div class="nc-cell nc-meet-entry" role="button" tabindex="0" @click="openMeet">
-          <svg class="nc-cell__ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5.5-5.5 2 2-5.5 5.5-2Z"/></svg>
-          <span class="nc-meet-entry__label">
-            <span class="nc-cell__label">{{ t('meet.entry') }}</span>
-            <span class="nc-meet-entry__sub">{{ meetSub }}</span>
-          </span>
-          <span v-if="meetBadge" class="nc-meet-entry__badge">{{ meetBadge > 99 ? '99+' : meetBadge }}</span>
-          <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
-        </div>
+
         <!-- 通知权限（浏览器基础） -->
         <div class="nc-cell" role="button" tabindex="0" @click="enableNotify">
           <span class="nc-cell__label">{{ t('me.notify.title') }}</span>

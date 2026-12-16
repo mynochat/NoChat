@@ -7,6 +7,7 @@ const router = useRouter()
 const entries = [
   { key: 'circles', path: '/circle/feed', label: '圈子', desc: '好友动态与视频', tone: 'blue' },
   { key: 'video', path: '/v', label: '视频号', desc: '只看视频，上下滑着看', tone: 'orange' },
+  { key: 'scan', path: '/add-friend/scan', label: '扫一扫', desc: '扫码加好友', tone: 'teal' },
   { key: 'meet', path: '/meet', label: '遇见', desc: '附近与同好', tone: 'green' },
 ] as const
 
@@ -27,6 +28,9 @@ function go(path: string) { if (router.currentRoute.value.path !== path) router.
             </template>
             <template v-else-if="e.key === 'video'">
               <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3V9Z" fill="currentColor" stroke="none"/></svg>
+            </template>
+            <template v-else-if="e.key === 'scan'">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><rect x="8.5" y="8.5" width="7" height="7" rx="1"/></svg>
             </template>
             <template v-else>
               <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.6"/><path d="m15.4 8.6-2 4.8-4.8 2 2-4.8 4.8-2Z"/></svg>
@@ -60,6 +64,7 @@ function go(path: string) { if (router.currentRoute.value.path !== path) router.
 .discover-row__ic--blue { background: linear-gradient(145deg, #4f8cff, #2f6fed); }
 .discover-row__ic--orange { background: linear-gradient(145deg, #ffb04d, #f08a1c); }
 .discover-row__ic--green { background: linear-gradient(145deg, #3fd0a3, #16a37b); }
+.discover-row__ic--teal { background: linear-gradient(145deg, #35c3d6, #159bb5); }
 .discover-row__copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .discover-row__label { font-size: 16px; font-weight: 600; line-height: 1.3; }
 .discover-row__desc { font-size: 12px; line-height: 1.4; color: var(--text-tertiary, #9a9fa7); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
