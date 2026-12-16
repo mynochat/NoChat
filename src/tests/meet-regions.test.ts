@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   CHINA_REGIONS, WORLD_COUNTRIES, REGION_ROOTS,
-  areaOf, splitArea, areaShort, secondOptions, thirdOptions
+  areaOf, splitArea, areaShort, secondOptions, thirdOptions,
+  COUNTRIES, provinceOptionsFor, cityOptionsFor, districtOptionsFor, areaOf4, splitArea4
 } from '../core/meet-regions'
 
 describe('遇见全球区域预设', () => {
@@ -61,5 +62,25 @@ describe('遇见全球区域预设', () => {
     // 世界数据里原本带的中国拼音城市不可通过世界路径访问（不会出现 Anji / Beilun）
     expect(thirdOptions('浙江省', '杭州市')).not.toContain('Anji')
     expect(secondOptions('美国')).toContain('加利福尼亚州')
+  })
+})
+describe('#1081 国家与省份分离（4 级联动）', () => {
+  it('第一级只列国家，省份/城市/区县逐级联动', () => {
+    expect(COUNTRIES).toContain('中国')
+    expect(COUNTRIES).toContain('美国')
+    expect(COUNTRIES).not.toContain('浙江省')
+    expect(provinceOptionsFor('中国')).toContain('浙江省')
+    expect(provinceOptionsFor('中国')).not.toContain('美国')
+    expect(provinceOptionsFor('美国')).toContain('加利福尼亚州')
+    expect(cityOptionsFor('中国', '浙江省')).toContain('杭州市')
+    expect(districtOptionsFor('中国', '浙江省', '杭州市')).toContain('西湖区')
+    expect(cityOptionsFor('美国', '加利福尼亚州')).toContain('Los Angeles')
+    expect(districtOptionsFor('美国', '加利福尼亚州', 'Los Angeles')).toEqual([])
+  })
+  it('区域串仍三段兼容并可还原 4 级', () => {
+    expect(areaOf4('中国', '浙江省', '杭州市', '西湖区')).toBe('浙江省-杭州市-西湖区')
+    expect(splitArea4('浙江省-杭州市-西湖区')).toEqual({ country: '中国', province: '浙江省', city: '杭州市', district: '西湖区' })
+    expect(areaOf4('美国', '加利福尼亚州', 'Los Angeles', '')).toBe('美国-加利福尼亚州-Los Angeles')
+    expect(splitArea4('美国-加利福尼亚州-Los Angeles')).toEqual({ country: '美国', province: '加利福尼亚州', city: 'Los Angeles', district: '' })
   })
 })

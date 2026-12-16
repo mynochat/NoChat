@@ -62,3 +62,43 @@ export function thirdOptions(root: string, second: string): string[] {
   if (world) return world.states.find(s => s.state === second)?.cities || []
   return []
 }
+
+// ---------------- #1081：国家与省份分离（4 级联动：国家 → 省份/州 → 城市 → 区县） ----------------
+/** 第一级：国家（中国 + 海外，按中文排序）。省份不再混进这一级。 */
+export const COUNTRIES: string[] = ['中国', ...WORLD_WITHOUT_CN.map(c => c.country)]
+  .sort((a, b) => a.localeCompare(b, 'zh-CN'))
+
+/** 第二级：中国 → 省份；海外 → 一级行政区（州/省）。 */
+export function provinceOptionsFor(country: string): string[] {
+  if (country === '中国') return CHINA_REGIONS.map(r => r.province)
+  const world = WORLD_WITHOUT_CN.find(c => c.country === country)
+  return world ? world.states.map(s => s.state) : []
+}
+
+/** 第三级：中国 → 市；海外 → 城市。 */
+export function cityOptionsFor(country: string, province: string): string[] {
+  if (country === '中国') return CHINA_REGIONS.find(r => r.province === province)?.cities.map(c => c.city) || []
+  const world = WORLD_WITHOUT_CN.find(c => c.country === country)
+  return world?.states.find(s => s.state === province)?.cities || []
+}
+
+/** 第四级：仅中国有区县；海外到城市为止。 */
+export function districtOptionsFor(country: string, province: string, city: string): string[] {
+  if (country !== '中国') return []
+  return CHINA_REGIONS.find(r => r.province === province)?.cities.find(c => c.city === city)?.districts || []
+}
+
+/** 区域串保持三段兼容：中国存「省-市-区」，海外存「国家-州-城市」。 */
+export function areaOf4(country: string, province: string, city: string, district: string): string {
+  if (country === '中国') return areaOf(province, city, district)
+  return areaOf(country, province, city)
+}
+
+/** 把存量三段区域串还原成 4 级选择状态。 */
+export function splitArea4(area: string): { country: string; province: string; city: string; district: string } {
+  const [a = '', b = '', c = '', d = ''] = String(area || '').split('-')
+  if (CHINA_REGIONS.some(r => r.province === a)) return { country: '中国', province: a, city: b, district: c }
+  if (a === '中国') return { country: '中国', province: b, city: c, district: d }
+  if (WORLD_WITHOUT_CN.some(x => x.country === a)) return { country: a, province: b, city: c, district: '' }
+  return { country: '', province: a, city: b, district: c }
+}

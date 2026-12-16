@@ -4,17 +4,18 @@ import NcIcon from '../components/NcIcon.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '../stores/app'
-import { REGION_ROOTS, secondOptions, thirdOptions, areaOf, splitArea } from '../core/meet-regions'
+import { COUNTRIES, provinceOptionsFor, cityOptionsFor, districtOptionsFor, areaOf4, splitArea4 } from '../core/meet-regions'
 import { useI18n } from '../i18n/composables/useI18n'
 
 const router = useRouter()
 const store = useAppStore()
 const { t } = useI18n()
 
+const country = ref('中国')
 const province = ref('')
 const city = ref('')
 const district = ref('')
-const provinceOptions = REGION_ROOTS
+const countryOptions = COUNTRIES
 const alias = ref('')
 const avatar = ref('')
 const bio = ref('')
@@ -31,9 +32,10 @@ const online = computed(() => status.value?.status === 'online')
 const expired = computed(() => status.value?.status === 'expired')
 const hasCard = computed(() => !!status.value?.card)
 const badge = computed(() => store.meetBadge?.total || 0)
-const cityOptions = computed(() => secondOptions(province.value))
-const districtOptions = computed(() => thirdOptions(province.value, city.value))
-const area = computed(() => areaOf(province.value, city.value, district.value))
+const provinceOptions = computed(() => provinceOptionsFor(country.value))
+const cityOptions = computed(() => cityOptionsFor(country.value, province.value))
+const districtOptions = computed(() => districtOptionsFor(country.value, province.value, city.value))
+const area = computed(() => areaOf4(country.value, province.value, city.value, district.value))
 const canPublish = computed(() => !!area.value && !!alias.value.trim())
 
 function flash(msg: string) {
@@ -43,17 +45,13 @@ function flash(msg: string) {
 
 onMounted(async () => {
   await store.meetRefresh()
-  const s = splitArea(store.meetArea || '')
-  if (s.root === '中国' && s.second) {
-    // #1058 旧选择（中国-浙江省-拼音城市）迁移：回到省份重选中文市/区
-    province.value = s.second
-    city.value = ''
-    district.value = ''
-  } else {
-    province.value = s.root
-    city.value = s.second
-    district.value = s.third
-  }
+  const s = splitArea4(store.meetArea || '')
+  country.value = s.country || '中国'
+  province.value = s.province
+  city.value = s.city
+  district.value = s.district
+  // 旧存量（如 中国-浙江省-Anji 拼音城市）不在新选项里就清空，让用户重选
+  if (city.value && !cityOptions.value.includes(city.value)) { city.value = ''; district.value = '' }
   const card = status.value?.card
   if (card) {
     alias.value = card.alias
@@ -64,10 +62,14 @@ onMounted(async () => {
   privacyOpen.value = !(await store.meetPrivacySeen())
 })
 
+function pickCountry() {
+  province.value = ''
+  city.value = ''
+  district.value = ''
+}
 function pickProvince() {
   city.value = ''
   district.value = ''
-  tags.value = tags.value
 }
 function pickCity() { district.value = '' }
 
@@ -170,16 +172,20 @@ async function doConfirm() {
       <section class="nc-meet-setup__block">
         <h2 class="nc-meet-setup__h">{{ t('meet.setup.location') }}</h2>
         <div class="nc-meet-setup__selects">
-          <select v-model="province" class="nc-input" @change="pickProvince">
-            <option value="">{{ t('meet.setup.province') }}</option>
-            <option v-for="p in provinceOptions" :key="p.name" :value="p.name">{{ p.name }}</option>
+          <select v-model="country" class="nc-input" aria-label="国家" @change="pickCountry">
+            <option value="">国家</option>
+            <option v-for="c in countryOptions" :key="c" :value="c">{{ c }}</option>
           </select>
-          <select v-model="city" class="nc-input" :disabled="!province" @change="pickCity">
-            <option value="">{{ t('meet.setup.city') }}</option>
+          <select v-model="province" class="nc-input" aria-label="省份/州" :disabled="!country" @change="pickProvince">
+            <option value="">省份/州</option>
+            <option v-for="p in provinceOptions" :key="p" :value="p">{{ p }}</option>
+          </select>
+          <select v-model="city" class="nc-input" aria-label="城市" :disabled="!province" @change="pickCity">
+            <option value="">城市</option>
             <option v-for="c in cityOptions" :key="c" :value="c">{{ c }}</option>
           </select>
-          <select v-model="district" class="nc-input" :disabled="!city">
-            <option value="">{{ t('meet.setup.district') }}</option>
+          <select v-model="district" class="nc-input" aria-label="区县" :disabled="!city || !districtOptions.length">
+            <option value="">区县</option>
             <option v-for="d in districtOptions" :key="d" :value="d">{{ d }}</option>
           </select>
         </div>
@@ -266,7 +272,7 @@ async function doConfirm() {
 .nc-meet-setup__body { padding: 0 var(--space-4) var(--space-8); }
 .nc-meet-setup__block { margin-top: var(--space-5); }
 .nc-meet-setup__h { margin: 0 0 var(--space-3); color: var(--text-secondary); font-size: var(--font-sm); font-weight: 500; }
-.nc-meet-setup__selects { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2); }
+.nc-meet-setup__selects { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--space-2); }
 .nc-meet-setup__avatar-row { display: flex; align-items: center; gap: var(--space-4); margin-bottom: var(--space-3); }
 .nc-meet-setup__avatar { position: relative; width: 72px; height: 72px; border: 1px solid var(--border); border-radius: 16px; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; background: var(--surface-tint); color: var(--text-tertiary); cursor: pointer; }
 .nc-meet-setup__avatar img { width: 100%; height: 100%; object-fit: cover; }
