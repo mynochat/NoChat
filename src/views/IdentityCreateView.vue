@@ -18,12 +18,15 @@ const store = useAppStore()
 const { t, locale, identityCode } = useI18n()
 
 const words = ref<string[]>([])
+const confirmed = ref(false)
 const busy = ref(false)
 const error = ref('')
 const toast = ref('')
 
 const code = computed(() => identityCode(words.value))
-const canEnter = computed(() => words.value.length === 12 && !busy.value)
+const canEnter = computed(() => confirmed.value && words.value.length === 12 && !busy.value)
+// 译文含 <b>：按标记切段插值，禁 v-html
+const leadParts = computed(() => t('identity.code.lead').split(/<\/?b>/))
 
 function flash(msg: string) { toast.value = msg; setTimeout(() => (toast.value = ''), 2400) }
 
@@ -103,6 +106,9 @@ onMounted(() => { if (allowed) void ensureIdentity() })
 
       <template v-else>
       <h2 class="nc-subpage__h2">{{ t('identity.code.title') }}</h2>
+      <div class="nc-subpage__lead">
+        {{ leadParts[0] }}<b>{{ leadParts[1] }}</b>{{ leadParts[2] }}
+      </div>
 
       <!-- 3×4 词卡：画布 .phrase-grid，词序左上→右下；未生成时留 12 个空格保版面 -->
       <div class="nc-phrase-grid">
@@ -117,6 +123,11 @@ onMounted(() => { if (allowed) void ensureIdentity() })
         <span>{{ t('identity.code.warn') }}</span>
       </div>
 
+
+      <label class="confirm-row">
+        <input v-model="confirmed" type="checkbox" class="confirm-row__box" />
+        <span>{{ t('identity.code.checked') }}</span>
+      </label>
 
       <div class="copy-feedback">{{ toast }}</div>
       <button class="btn-main btn-main--copy" @click="copyCode">{{ t('identity.code.copy') }}</button>
