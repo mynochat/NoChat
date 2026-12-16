@@ -29,6 +29,10 @@ describe('冷启动纠偏：有身份重开不得再回登录码入口（V080-pc
   it('已装 PWA（Windows）冷启停在 /install?mode=desktop → 纠回主壳 /messages', () => {
     expect(correctEntryAfterInit({ ...base, path: '/install' })).toBe('/messages')
   })
+  it('手机已装 PWA 冷启 '/' 首跳 /identity 或 /install（有身份）→ 也纠回 /messages', () => {
+    expect(correctEntryAfterInit({ ...base, ua: IPHONE, path: '/identity' })).toBe('/messages')
+    expect(correctEntryAfterInit({ ...base, ua: IPHONE, path: '/install' })).toBe('/messages')
+  })
   it('有身份停在 /identity 或 /add-device（非批准端）→ /messages', () => {
     expect(correctEntryAfterInit({ ...base, path: '/identity' })).toBe('/messages')
     expect(correctEntryAfterInit({ ...base, path: '/add-device' })).toBe('/messages')

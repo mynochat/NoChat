@@ -42,7 +42,7 @@ export default defineConfig({
       filename: 'sw.ts',
       // manifest 换全新文件名：破 Chromium 已装 PWA 对旧 manifest 的缓存，
       // 让系统重新读取图标地址（否则桌面一直显示旧 logo）。
-      manifestFilename: 'nc-manifest-v5.webmanifest',
+      manifestFilename: 'nc-manifest-v6.webmanifest',
       // 2026-12-15：只要矢量 logo 进 precache（13KB gzip）；安装用 PNG（512/180）与 maskable
       // 仍在 dist 里供 manifest / apple-touch-icon 使用，但不进预缓存（省 ~390KB 首次预缓存）。
       includeAssets: ['nc-logo-vector.svg'],
@@ -51,7 +51,7 @@ export default defineConfig({
         short_name: 'NoChat',
         description: '去中心化、无账号、端到端加密的熟人聊天工具',
         theme_color: '#2E3A8C',
-        background_color: '#FFFFFF',
+        background_color: '#2F6FED', // #936/#942：手机 PWA 启动闪屏用品牌蓝，避免长时间白屏
         display: 'standalone',
         id: './',
         lang: 'zh-CN',
