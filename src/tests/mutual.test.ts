@@ -139,6 +139,9 @@ describe('阶段1 共同好友核心', () => {
     expect(await receiveFriendRequest(oldRequest)).toBe(true)
     expect((await listRequests()).some(r => r.pub === A.edPubHex)).toBe(true)
     expect(await acceptRequest(A.edPubHex)).toBe(true)
+    // 回放防护：通过后再收到同一条请求（中继重放/重订阅）不应重新出现在「新的朋友」里
+    expect(await receiveFriendRequest(oldRequest)).toBe(true)
+    expect((await listRequests()).some(r => r.pub === A.edPubHex)).toBe(false)
     const acceptEv = published[published.length - 1]
     expect(acceptEv).toBeTruthy()
     expect(acceptEv.kind).toBe(EVENT_KIND.FRIEND_ACCEPT)

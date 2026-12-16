@@ -74,6 +74,8 @@ export async function receiveFriendRequest(ev: WireEvent): Promise<boolean> {
     const payload: HandshakePayload = JSON.parse(await decryptFrom(id.xSeedHex, ev.content))
     const profile = await parseCard(JSON.stringify({ p: payload.card, ts: ev.created_at * 1000 }))
     if (profile.pubkey !== ev.pub) return false // 名片身份必须与事件签名者一致，防掉包
+    // 已是好友：忽略重放/重复的好友请求（通过后刷新、换设备重订阅不应再次冒出「新的朋友」）
+    if (await getContact(profile.pubkey)) return true
     try { await recordMutual(payload, profile.xpub, profile.pubkey) } catch { /* 指纹失败静默 */ }
     const r: FriendRequest = { pub: profile.pubkey, card: profile, greeting: payload.greeting || '', ts: ev.created_at * 1000 }
     const existing = await listRequests()
