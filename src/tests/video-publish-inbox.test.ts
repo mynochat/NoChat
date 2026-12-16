@@ -11,9 +11,10 @@ describe('视频号发布校验与草稿（0.8.0 P0）', () => {
     expect(r.ok).toBe(true)
     expect(r.caption.length).toBe(1000)
     expect(r.title).toBe('')
-    expect(r.visibility).toBe('contacts')
+    expect(r.visibility).toBe('contacts') // 非法值回退 contacts（缺省值见下一条）
   })
-  it('非法链接拒绝；三值 visibility 保留 public/self', () => {
+  it('发布页缺省可见范围=public；非法链接拒绝；三值保留', () => {
+    expect(checkVideoPublish({}).visibility).toBe('public')
     expect(checkVideoPublish({ url: 'javascript:alert(1)' }).ok).toBe(false)
     expect(checkVideoPublish({ url: 'https://example.com/a.mp4', visibility: 'public' }).visibility).toBe('public')
     expect(checkVideoPublish({ url: 'https://example.com/a.mp4', visibility: 'self' }).visibility).toBe('self')
@@ -48,3 +49,4 @@ describe('视频号互动消息（0.8.0 P0 本机）', () => {
     expect(await db.getKV('video-inbox')).toBeTruthy()
   })
 })
+

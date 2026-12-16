@@ -26,7 +26,8 @@ export function checkVideoPublish(input: VideoPublishInput): VideoPublishCheck {
   const caption = String(input.caption || '').slice(0, VIDEO_CAPTION_MAX)
   const topics = parseTopics(caption).slice(0, VIDEO_TOPIC_MAX)
   const title = String(input.title || '').trim().slice(0, 100)
-  const vis = ALLOWED_VIS.includes(input.visibility as VideoVisibility) ? input.visibility as VideoVisibility : 'contacts'
+  // 0.8.0 发布页默认「公开」（W11/NC-V2-013）；旧数据无 visibility 的兼容默认 contacts 在 circle-video.parseManifest，不在此处。
+  const vis = input.visibility === undefined ? 'public' : (ALLOWED_VIS.includes(input.visibility as VideoVisibility) ? input.visibility as VideoVisibility : 'contacts')
   if (input.url !== undefined) {
     const url = String(input.url || '').trim()
     if (!/^https?:\/\/[^\s]+$/i.test(url)) return { ok: false, error: '请输入 http(s) 视频链接', caption, topics, title, visibility: vis }
@@ -47,4 +48,5 @@ export async function saveVideoDraft(d: Omit<VideoDraft, 'savedAt' | 'topics'> &
   return saved
 }
 export async function clearVideoDraft(): Promise<void> { await delKV(DRAFT_KEY) }
+
 
