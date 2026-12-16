@@ -44,6 +44,7 @@ describe('统一入口 · /pc /tablet 只作兼容', () => {
     expect(resolveEntry(false, 'Mozilla/5.0 (iPhone)')).toBe('/install')
     expect(resolveEntry(false, 'Mozilla/5.0 (iPhone)', false, true)).toBe('/identity')
     expect(resolveEntry(false, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)')).toBe('/install?mode=desktop')
+    expect(resolveEntry(false, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', false, true)).toBe('/add-device?role=new')
   })
 
   it('有身份一律进 /messages，由 useLayout 选壳（不再按 UA 落 /pc、/tablet）', () => {

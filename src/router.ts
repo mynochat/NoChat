@@ -49,7 +49,10 @@ export function resolveEntry(hasIdentity: boolean, ua: string, touchTablet = fal
     //   · 浏览器标签页（未安装 PWA）→ InstallView 显示「安装引导页」（主按钮=安装到电脑）；
     //   · 已装 PWA 独立窗口 → InstallView 显示「这台电脑还没有身份」（扫码 / 输入身份码）。
     const mobilePhone = /Android|iPhone|iPod|Mobile/i.test(ua) && !(/iPad|Tablet|PlayBook|Silk/i.test(ua) || touchTablet)
-    return mobilePhone ? landing : '/install?mode=desktop'
+    if (mobilePhone) return landing
+    // 老板 #936（微信式 PC 登录）：已装桌面 App（PWA 独立窗口/托盘壳）打开且无身份 → 直接出登录二维码，
+    // 由手机扫码批准；不再先给「这台电脑还没有身份」两张大卡片。浏览器标签页仍先走安装引导 /install。
+    return standalone ? '/add-device?role=new' : '/install?mode=desktop'
   }
   return '/messages'
 }

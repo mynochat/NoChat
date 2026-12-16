@@ -181,7 +181,7 @@ async function installNow() {
 function goIdentity() { router.push('/identity/create') }
 function goRecover() { router.push('/recovery') }
 /** 暂时不安装：从安装引导页进入「这台电脑还没有身份」接入页 */
-function continueToLogin() { router.replace('/install?mode=desktop&login=1') }
+function continueToLogin() { router.replace('/add-device?role=new') }
 /** 从接入页返回安装引导页 */
 function goInstallGuide() { router.replace('/install?mode=desktop') }
 </script>
