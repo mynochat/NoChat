@@ -1,0 +1,26 @@
+import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'node:fs'
+
+// #1044 微信式发现页：/circle 是干净的「发现」入口列表（圈子/视频号/遇见），不再把图标群+视频号 banner 堆进 feed。
+describe('发现页（#1044）', () => {
+  const d = readFileSync('src/views/DiscoverView.vue', 'utf8')
+  it('发现页是微信式入口列表：圈子→/circle/feed、视频号→/v、遇见→/meet', () => {
+    expect(d).toContain("path: '/circle/feed', label: '圈子'")
+    expect(d).toContain("path: '/v', label: '视频号'")
+    expect(d).toContain("path: '/meet', label: '遇见'")
+    expect(d).toContain('discover__head')
+  })
+  it('圈子 feed 页去掉顶部图标群与视频号 banner，只留返回+标题+发布', () => {
+    const c = readFileSync('src/views/CircleView.vue', 'utf8')
+    expect(c).not.toContain('VEntryCard')
+    expect(c).not.toContain('c-ventry')
+    expect(c).toMatch(/c-feedtop__back[\s\S]{0,120}router\.push\('\/circle'\)/)
+    const head = c.slice(c.indexOf('<header class="c-feedtop">'), c.indexOf('</header>', c.indexOf('<header class="c-feedtop">')))
+    expect((head.match(/<button/g) || []).length).toBe(2)
+  })
+  it('圈子发布/详情返回落在 /circle/feed（回圈子动态），视频号返回发现页', () => {
+    expect(readFileSync('src/views/CirclePostView.vue', 'utf8')).toContain("router.push('/circle/feed')")
+    expect(readFileSync('src/views/CircleDetailView.vue', 'utf8')).toContain("router.push('/circle/feed')")
+    expect(readFileSync('src/views/VideoFeedView.vue', 'utf8')).toContain("router.push('/circle')")
+  })
+})

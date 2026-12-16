@@ -104,7 +104,7 @@ function flash(msg: string) {
   setTimeout(() => { if (toast.value === msg) toast.value = '' }, 2600)
 }
 
-function back() { router.push('/circle') }
+function back() { router.push('/circle/feed') }
 
 async function toggleLike() {
   if (!post.value) return
@@ -211,7 +211,7 @@ onMounted(async () => {
       <div v-else-if="missing" class="d-missing">
         <p class="d-missing__title">动态不存在</p>
         <p class="nc-hint">这条动态可能已被删除，或不在本机。</p>
-        <button class="nc-btn nc-btn--secondary nc-btn--block nc-u-mt-3" @click="router.push('/circle')">返回圈子</button>
+        <button class="nc-btn nc-btn--secondary nc-btn--block nc-u-mt-3" @click="router.push('/circle/feed')">返回圈子</button>
       </div>
     </div>
 

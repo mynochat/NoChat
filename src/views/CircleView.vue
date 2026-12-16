@@ -7,7 +7,6 @@ import VideoPlayerFull from '../components/VideoPlayerFull.vue'
 import VideoSkeleton from '../components/VideoSkeleton.vue'
 import PostVideoCard from '../components/PostVideoCard.vue'
 import { captureVideoCover } from '../core/video-cover'
-import VEntryCard from '../components/VEntryCard.vue'
 import { canMseStream } from '../core/circle-video-stream'
 // 圈子 · 动态列表（画布 #circle / #circle-empty，01 篇 S34 / S73）
 //
@@ -246,34 +245,19 @@ onMounted(async () => {
 
 <template>
   <section class="nc-page nc-page--list">
-    <!-- 画布 .feedtop：54 高、--topbar-bg、标题 18-600 居中；相机按钮在右 16 -->
+    <!-- #1044 微信式：独立「发现」列表页做入口；这里只留返回 + 圈子标题 + 一个发布按钮 -->
     <header class="c-feedtop">
-      <!-- 画布 #circle-empty 的顶栏左返回（#circle 那一屏因为是底部 tab 才没有）；
-           本应用 圈子 不是 tab，没有返回就出不去，所以两态都留返回。 -->
-      <button class="nc-icon-btn c-feedtop__back" aria-label="返回" @click="router.push('/messages')">
-        <NcIcon name="arrow-left" :size="24"  />
+      <button class="nc-icon-btn c-feedtop__back" aria-label="返回" @click="router.push('/circle')">
+        <NcIcon name="arrow-left" :size="24" />
       </button>
       <span class="c-feedtop__title">{{ t('home.tab.circle') }}</span>
       <div class="c-feedtop__acts">
-        <button class="nc-icon-btn c-feedtop__cam" :aria-label="t('circle.video.link')" @click="openVideoPicker('link')">
-          <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10 13a5 5 0 0 0 7 0l2-2a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-2 2a5 5 0 0 0 7 7l1-1"/></svg>
-        </button>
-        <button class="nc-icon-btn c-feedtop__cam" :aria-label="t('circle.video.post')" @click="openVideoPicker('menu')">
-          <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="2" y="6" width="13" height="12" rx="2"/><path d="m15 10 6-4v12l-6-4"/></svg>
-        </button>
-        <button class="nc-icon-btn c-feedtop__cam" :aria-label="t('video.feed.title')" @click="router.push('/v')">
-          <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="2" y="6" width="13" height="12" rx="2"/><path d="m15 10 6-4v12l-6-4"/></svg>
-        </button>
         <button class="nc-icon-btn c-feedtop__cam" aria-label="发圈子" @click="goPost">
-          <NcIcon name="inbox" :size="23"  />
+          <NcIcon name="inbox" :size="23" />
         </button>
       </div>
     </header>
-
     <div class="c-feedscroll">
-      <!-- P1-06 视频号入口卡：在发视频/发帖入口下方、帖子列表上方 -->
-      <div class="c-ventry"><VEntryCard /></div>
-
       <!-- 画布 .cover：平涂山景，不使用渐变 -->
       <div class="c-cover">
         <svg class="c-cover__art" viewBox="0 0 390 210" preserveAspectRatio="none" aria-hidden="true">
@@ -505,5 +489,4 @@ onMounted(async () => {
 /* 顶栏按钮在 acts 里按横排走，不叠在同一位置 */
 .c-feedtop__acts .c-feedtop__cam { position: static; }
 .c-videos { display: flex; flex-direction: column; gap: 10px; padding: 12px 12px 0; }
-.c-ventry { padding: 12px 12px 0; }
 </style>

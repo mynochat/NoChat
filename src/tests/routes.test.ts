@@ -8,10 +8,10 @@ import router from '../router'
 // me-phrase-reveal 全部废除；加好友汇聚页改成直接落 NC号页。
 // 老板 2026-12-15 定案：4 条占位死路由再废除（identity-restore / add-friend-search /
 // add-friend-send / add-friend-pending），只留 group-leave 一条 redirect 兜底。
-// 68 − 4 = 64 条；名字与路径不能重，兼容重定向不挤进契约里。
-describe('路由总表 · 64 条契约', () => {
-  it('恰好 64 条（68 − 4 条废弃占位）', () => {
-    expect(ROUTE_SPECS.length).toBe(64)
+// 68 − 4 = 64 条 + #1044 发现页拆分 circle-feed = 65 条；名字与路径不能重，兼容重定向不挤进契约里。
+describe('路由总表 · 65 条契约', () => {
+  it('恰好 65 条（64 + #1044 circle-feed）', () => {
+    expect(ROUTE_SPECS.length).toBe(65)
   })
 
   it('废除路由确实不存在（welcome/lock/unlock/logout/identity-scan/me-phrase-reveal）', () => {
@@ -81,6 +81,13 @@ describe('路由总表 · 关键路由口径', () => {
   it('主壳路由带 tab 的只有 messages / contacts / circle / me', () => {
     const tabs = ROUTE_SPECS.filter(s => s.meta?.tab).map(s => s.name).sort()
     expect(tabs).toEqual(['circle', 'contacts', 'me', 'messages'])
+  })
+  it('#1044 发现页拆分：/circle 是发现入口列表，/circle/feed 才是圈子动态页', () => {
+    expect(byName('circle').path).toBe('/circle')
+    expect(byName('circle-feed').path).toBe('/circle/feed')
+    expect(byName('circle-feed').component).toBeTruthy()
+    expect(ROUTE_TITLES.circle).toBe('发现')
+    expect(ROUTE_TITLES['circle-feed']).toBe('圈子')
   })
 
   it('字体大小 7 档页已注册（font-page 成员交付）', () => {

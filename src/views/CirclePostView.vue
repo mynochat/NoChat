@@ -46,7 +46,7 @@ function flash(msg: string) {
   setTimeout(() => { if (toast.value === msg) toast.value = '' }, 2600)
 }
 
-function back() { router.push('/circle') }
+function back() { router.push('/circle/feed') }
 
 /** 选图：压到长边 1080 的 jpeg dataUrl，单张失败不影响其他张。 */
 async function onPick(e: Event) {
@@ -139,7 +139,7 @@ async function publish() {
   } finally {
     busy.value = false
   }
-  if (ok) router.replace('/circle')
+  if (ok) router.replace('/circle/feed')
 }
 </script>
 

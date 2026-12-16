@@ -174,7 +174,7 @@ onMounted(() => store.refresh())
           <span class="nc-cell__label">{{ t('contacts.bioLabel') }}</span>
           <span class="nc-cell__value">{{ contact.profile.bio }}</span>
         </div>
-        <div class="nc-cell nc-u-cursor" @click="router.push('/circle')" role="button" tabindex="0">
+        <div class="nc-cell nc-u-cursor" @click="router.push('/circle/feed')" role="button" tabindex="0">
           <span class="nc-cell__label">{{ t('home.tab.circle') }}</span>
           <svg class="nc-cell__chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 6 6 6-6 6" /></svg>
         </div>
