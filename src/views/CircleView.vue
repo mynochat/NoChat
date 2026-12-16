@@ -23,7 +23,7 @@ import { useRouter } from 'vue-router'
 import { useAppStore } from '../stores/app'
 import { useI18n } from '../i18n/composables/useI18n'
 import { getProfile, getKV, setKV } from '../core/db'
-import { loadCirclePosts, readLocalPosts, tombstoneCirclePost, publishCirclePost, type CirclePost as CoreCirclePost } from '../core/circle'
+import { loadCirclePosts, fetchCircleInteractions, readLocalPosts, tombstoneCirclePost, publishCirclePost, type CirclePost as CoreCirclePost } from '../core/circle'
 import {
   publishCircleVideo, publishCircleVideoLink, readLocalVideos, fetchCircleVideos, getLocalVideoBlob,
   VIDEO_MAX_BYTES, type CircleVideo
@@ -84,9 +84,27 @@ function fromCore(p: CoreCirclePost): CirclePost {
 async function mergeFromCore(): Promise<void> {
   try {
     const core = await loadCirclePosts()
+    // 朋友端互动回显：1022 墓碑（作者删掉的不再展示）/ 1021 点赞 / 1020 评论（凭本机 postKey 解）
+    let inter = new Map<string, { likes: string[]; comments: { id: string; from: string; text: string; ts: number }[]; deleted?: boolean }>()
+    try { inter = await fetchCircleInteractions(core) } catch { /* 拉取失败不挡主列表 */ }
+    const nameOfPub = (pub: string) => {
+      if (pub === store.myPub) return '我'
+      const c = store.contactList.find(x => x.pubkey === pub)
+      return c?.remark || c?.profile?.displayName || pub.slice(0, 8)
+    }
     // #1047：去重按 作者|正文（不再把图片数算进 key，否则本地带图动态与 core 文本回显会重复两条）。
     const seen = new Set(mine.value.map(p => `${p.owner}|${p.text}`))
-    const fresh = core.map(fromCore).filter(p => !seen.has(`${p.owner}|${p.text}`))
+    const fresh: CirclePost[] = []
+    for (const p of core) {
+      const act = inter.get(p.q)
+      if (act?.deleted) continue
+      const item = fromCore(p)
+      if (act) {
+        item.likes = act.likes.map(nameOfPub)
+        item.comments = act.comments.map(c => ({ owner: c.from, name: nameOfPub(c.from), text: c.text }))
+      }
+      if (!seen.has(`${item.owner}|${item.text}`)) fresh.push(item)
+    }
     mine.value = [...mine.value, ...fresh]
   } catch { /* 离线时本机即时缓存照常显示 */ }
 }

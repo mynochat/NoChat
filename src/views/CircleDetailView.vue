@@ -14,7 +14,7 @@ import NcIcon from '../components/NcIcon.vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAppStore } from '../stores/app'
 import { useI18n } from '../i18n/composables/useI18n'
-import { loadCirclePosts, addCircleComment, setCircleLike, type CirclePost as CoreCirclePost } from '../core/circle'
+import { loadCirclePosts, fetchCircleInteractions, addCircleComment, setCircleLike, type CirclePost as CoreCirclePost } from '../core/circle'
 import { getKV } from '../core/db'
 
 const route = useRoute()
@@ -46,6 +46,9 @@ const post = ref<CirclePost | null>(null)
 const missing = ref(false)
 const extraComments = ref<CircleComment[]>([])
 const myLike = ref(false)
+/** 朋友端互动回显（来自中继的 1021 点赞 / 1020 评论） */
+const remoteLikes = ref<string[]>([])
+const remoteComments = ref<{ from: string; name: string; text: string; ts: number }[]>([])
 const draft = ref('')
 const toast = ref('')
 
@@ -102,13 +105,31 @@ const authorAvatar = computed(() => {
   return store.contactList.find(c => c.pubkey === owner)?.profile?.avatar || ''
 })
 
-const comments = computed<CircleComment[]>(() => [...(post.value?.comments || []), ...extraComments.value])
-/** 点赞人一行：线性心形图标 + 人名，我点了就接一个「我」在后面，不另造人数。 */
+function pubName(pub: string): string {
+  if (pub === store.myPub) return '我'
+  const c = store.contactList.find(x => x.pubkey === pub)
+  return c?.remark || c?.profile?.displayName || pub.slice(0, 8)
+}
+const comments = computed<CircleComment[]>(() => {
+  const base = [...(post.value?.comments || []), ...extraComments.value]
+  const seen = new Set(base.map(c => `${c.name}|${c.text}`))
+  const out = [...base]
+  for (const c of remoteComments.value) {
+    const key = `${c.name}|${c.text}`
+    if (!seen.has(key)) { seen.add(key); out.push({ name: c.name, text: c.text }) }
+  }
+  return out
+})
+/** 点赞人一行：线性心形图标 + 人名（本机 + 中继回显的 1021 点赞），我点了就接一个「我」在后面，不另造人数。 */
 const likeLine = computed(() => {
   const names = (post.value?.likes || [])
     .map(x => x.replace(/^❤️\s*/, '').trim())
     .filter(Boolean)
-  if (myLike.value) names.push('我')
+  for (const pub of remoteLikes.value) {
+    const n = pubName(pub)
+    if (n && !names.includes(n)) names.push(n)
+  }
+  if ((myLike.value || remoteLikes.value.includes(store.myPub)) && !names.includes('我')) names.push('我')
   return names.length ? names.join('、') : ''
 })
 
@@ -162,6 +183,19 @@ onMounted(async () => {
   if (!post.value) missing.value = true
   extraComments.value = readMap<CircleComment[]>(COMMENTS_KEY)[postId.value] || []
   myLike.value = !!readMap<boolean>(LIKES_KEY)[postId.value]
+  // 朋友端互动回显：1021 点赞 / 1020 评论（凭本机 postKey 解）；离线/超时不影响本机展示
+  try {
+    const q = coreQ.value
+    if (q) {
+      const probe = { q, author: post.value?.owner || '' } as unknown as CoreCirclePost
+      const act = (await fetchCircleInteractions([probe])).get(q)
+      if (act) {
+        remoteLikes.value = act.likes
+        remoteComments.value = act.comments.map(c => ({ from: c.from, name: pubName(c.from), text: c.text, ts: c.ts }))
+        if (act.likes.includes(store.myPub)) myLike.value = true
+      }
+    }
+  } catch { /* 离线忽略 */ }
 })
 </script>
 

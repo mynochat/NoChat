@@ -40,6 +40,18 @@ describe('已删动态不被 relay 回显复活（§四-14）', () => {
     expect(core).toContain('.filter(p => !p.deleted)')
   })
 })
+describe('朋友端圈子互动回显（1020/1021/1022）', () => {
+  it('core 提供 fetchCircleInteractions；CircleView 过滤已删并回显、CircleDetailView 展示远端赞/评论', () => {
+    const core = readFileSync('src/core/circle.ts', 'utf8')
+    const view = readFileSync('src/views/CircleView.vue', 'utf8')
+    const detail = readFileSync('src/views/CircleDetailView.vue', 'utf8')
+    expect(core).toContain('export async function fetchCircleInteractions')
+    expect(core).toContain('EVENT_KIND.CIRCLE_TOMBSTONE')
+    expect(view).toContain('if (act?.deleted) continue')
+    expect(detail).toContain('fetchCircleInteractions([probe])')
+    expect(detail).toContain('remoteLikes.value = act.likes')
+  })
+})
 describe('圈子详情页读本机动态（#1068）', () => {
   it('CircleDetailView 从 IndexedDB circle-posts-local 读（兼容旧 localStorage），并支持本机帖 q 评论/点赞', () => {
     const d = readFileSync('src/views/CircleDetailView.vue', 'utf8')

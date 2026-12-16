@@ -370,6 +370,71 @@ export async function loadCirclePosts(): Promise<CirclePost[]> {
     .sort((a, b) => b.createdAt - a.createdAt || a.q.localeCompare(b.q))
 }
 
+export interface CircleCommentItem { id: string; from: string; text: string; ts: number }
+export interface CircleInteraction { likes: string[]; comments: CircleCommentItem[]; deleted?: boolean; rev?: number }
+
+/**
+ * 朋友端互动回显：一次拉取一组动态的 1021 点赞 / 1020 评论 / 1022 墓碑。
+ * 评论用本机 postKey 解密（解不开=不是发给我的）；墓碑必须由动态作者本人签名。
+ */
+export async function fetchCircleInteractions(posts: CirclePost[], opts: { ttlMs?: number } = {}): Promise<Map<string, CircleInteraction>> {
+  const out = new Map<string, CircleInteraction>()
+  const targets = posts.filter(p => p && typeof p.q === 'string' && p.q.length === 32)
+  if (!targets.length) return out
+  const byQ = new Map(targets.map(p => [p.q, p] as const))
+  const ttl = opts.ttlMs ?? 1500
+  const raw: WireEvent[] = []
+  const off = relay.queryOnce(
+    [{ kinds: [EVENT_KIND.CIRCLE_LIKE, EVENT_KIND.CIRCLE_COMMENT, EVENT_KIND.CIRCLE_TOMBSTONE], '#q': Array.from(byQ.keys()) }],
+    'circle-interactions', ev => { if (ev && typeof ev.content === 'string') raw.push(ev) }, ttl)
+  await new Promise(r => setTimeout(r, ttl))
+  off()
+  const likeMap = new Map<string, Map<string, { act: string; ts: number }>>()
+  const commentMap = new Map<string, CircleCommentItem[]>()
+  for (const ev of raw) {
+    const q = firstTag(ev.tags, TAGS.query)
+    const target = q ? byQ.get(q) : undefined
+    if (!q || !target) continue
+    try {
+      if (ev.kind === EVENT_KIND.CIRCLE_LIKE) {
+        const body = JSON.parse(ev.content) as { q?: string; act?: string; ts?: number }
+        if (body.q !== q || (body.act !== 'like' && body.act !== 'unlike')) continue
+        const m = likeMap.get(q) || new Map<string, { act: string; ts: number }>()
+        const ts = Number(body.ts) || 0
+        const old = m.get(ev.pub)
+        if (!old || ts >= old.ts) m.set(ev.pub, { act: body.act, ts })
+        likeMap.set(q, m)
+      } else if (ev.kind === EVENT_KIND.CIRCLE_TOMBSTONE) {
+        const body = JSON.parse(ev.content) as { q?: string; rev?: number }
+        if (body.q !== q || ev.pub !== target.author) continue
+        const rev = Number(body.rev) || 0
+        const cur: CircleInteraction = out.get(q) || { likes: [], comments: [] }
+        if (!cur.deleted || rev >= (cur.rev || 0)) { cur.deleted = true; cur.rev = rev }
+        out.set(q, cur)
+      } else if (ev.kind === EVENT_KIND.CIRCLE_COMMENT) {
+        const key = await localPostKey(q)
+        if (!key) continue
+        const p = JSON.parse(await decryptSym(key, ev.content)) as { id?: string; q?: string; text?: string; ts?: number }
+        if (p.q !== q || typeof p.text !== 'string' || !p.text.trim()) continue
+        const list = commentMap.get(q) || []
+        const cid = String(p.id || ev.id)
+        if (list.some(c => c.id === cid)) continue
+        list.push({ id: cid, from: ev.pub, text: p.text.slice(0, 500), ts: Number(p.ts) || (Number(ev.created_at) || 0) * 1000 })
+        commentMap.set(q, list)
+      }
+    } catch { /* 单条损坏/解不开忽略 */ }
+  }
+  for (const p of targets) {
+    const cur: CircleInteraction = out.get(p.q) || { likes: [], comments: [] }
+    const lm = likeMap.get(p.q)
+    if (lm) cur.likes = Array.from(lm.entries()).filter(([, v]) => v.act === 'like').map(([pub]) => pub)
+    const cs = commentMap.get(p.q)
+    if (cs) cur.comments = cs.sort((a, b) => a.ts - b.ts || a.id.localeCompare(b.id))
+    out.set(p.q, cur)
+  }
+  return out
+}
+
 // ---------- 评论 / 点赞 / 删除（规格 1020 / 1021 / 1022） ----------
 
 /** 1020 CIRCLE_COMMENT：postKey 加密，只有拿到动态的人能读。 */
