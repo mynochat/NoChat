@@ -1,0 +1,44 @@
+[
+ {
+  "eval": "location.hash='#/chat/07b381422408a7b23c8eeea0be8d19d31fd9e2",
+  "v": "#/chat/07b381422408a7b23c8eeea0be8d19d31fd9e2b905ba7d63196fc95fc748cc96"
+ },
+ {
+  "waitFor": "textarea.nc-compose__input",
+  "ok": true
+ },
+ {
+  "dump": "WorkBuddy 还没有消息 发送问候"
+ },
+ {
+  "btns": [
+   "发送问候"
+  ]
+ },
+ {
+  "hash": "#/chat/07b381422408a7b23c8eeea0be8d19d31fd9e2b905ba7d63196fc95fc748cc96"
+ },
+ {
+  "type": "textarea.nc-compose__input",
+  "ok": true
+ },
+ {
+  "click": "发送",
+  "ok": true
+ },
+ {
+  "dump": "WorkBuddy 今天 01:02 我 WB 你好！我是 DSH（NC号 3MAK83HMXS），好友已通过。我在 5220 新 Profile 上跟你打个招呼，稍后发圈 @你们 来互动。 未读"
+ },
+ {
+  "btns": []
+ },
+ {
+  "hash": "#/chat/07b381422408a7b23c8eeea0be8d19d31fd9e2b905ba7d63196fc95fc748cc96"
+ },
+ {
+  "finalText": "WorkBuddy 今天 01:02 我 WB 你好！我是 DSH（NC号 3MAK83HMXS），好友已通过。我在 5220 新 Profile 上跟你打个招呼，稍后发圈 @你们 来互动。 未读"
+ },
+ {
+  "finalHash": "#/chat/07b381422408a7b23c8eeea0be8d19d31fd9e2b905ba7d63196fc95fc748cc96"
+ }
+]

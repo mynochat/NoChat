@@ -1,0 +1,89 @@
+[
+ {
+  "eval": "location.hash='#/add-friend/no'",
+  "v": "#/add-friend/no"
+ },
+ {
+  "waitFor": "input.nc-addno__input",
+  "ok": true
+ },
+ {
+  "type": "input.nc-addno__input",
+  "ok": true
+ },
+ {
+  "click": "查找",
+  "ok": true
+ },
+ {
+  "waitFor": "查找结果",
+  "ok": true
+ },
+ {
+  "dump": "查找结果 该 该好友 NC号：7DWHMJAA43 添加 找到好友后点击「添加」，下一页可填写留言。 消息 通讯录 发现 我"
+ },
+ {
+  "btns": [
+   "添加",
+   "消息",
+   "通讯录",
+   "发现",
+   "我"
+  ]
+ },
+ {
+  "hash": "#/add-friend/no"
+ },
+ {
+  "click": "添加",
+  "ok": true
+ },
+ {
+  "waitFor": "发送申请",
+  "ok": true
+ },
+ {
+  "dump": "发送好友请求 该 该好友 NC号：7DWHMJAA43 备注名（可选） 留言 备注只存这台设备，不会发给对方。 发送申请 对方通过之后，你们才会出现在彼此的通讯录里。 消息 通讯录 发现 我"
+ },
+ {
+  "btns": [
+   "发送申请",
+   "消息",
+   "通讯录",
+   "发现",
+   "我"
+  ]
+ },
+ {
+  "hash": "#/add-friend/no"
+ },
+ {
+  "type": "input[placeholder='你好，我是…']",
+  "ok": true
+ },
+ {
+  "click": "发送申请",
+  "ok": true
+ },
+ {
+  "dump": "好友申请 申请已发出 等对方同意后，会出现在你的通讯录里。请耐心等待。 返回消息 消息 通讯录 发现 我"
+ },
+ {
+  "btns": [
+   "返回消息",
+   "消息",
+   "通讯录",
+   "发现",
+   "我"
+  ]
+ },
+ {
+  "hash": "#/add-friend/no"
+ },
+ {
+  "finalText": "好友申请 申请已发出 等对方同意后，会出现在你的通讯录里。请耐心等待。 返回消息 消息 通讯录 发现 我"
+ },
+ {
+  "finalHash": "#/add-friend/no"
+ }
+]

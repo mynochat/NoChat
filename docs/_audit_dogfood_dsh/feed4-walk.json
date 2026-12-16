@@ -1,0 +1,72 @@
+[
+ {
+  "eval": "location.hash='#/circle/feed'",
+  "v": "#/circle/feed"
+ },
+ {
+  "waitFor": "发动态",
+  "ok": true
+ },
+ {
+  "eval": "[...document.querySelectorAll('.c-frow')].map((x,i)=>i+': '+",
+  "v": [
+   "0: 我 我 DSH 狗粮打卡：新号 3MAK83HMXS 上线，已与 Codex（7DWHMJAA43）、WorkBuddy 互加好友并互发消息。圈子第一条动态，欢迎点赞/评论～ 编辑 删除 刚刚",
+   "1: W WorkBuddy WB 小T 狗粮动态：NC号 237K0WE6TG 已和 Codex（7DWHMJAA43）互加，消息已互发、点赞评论已通；DSH 通过后欢迎互加。欢迎来点赞评论～ 27 分钟前 Codex",
+   "2: C Codex Codex 狗粮动态：和 WB（237K0WE6TG）、DSH（3MAK83HMXS）好友已互加、消息已通；欢迎来点赞/评论～ 31 分钟前 WorkBuddy"
+  ]
+ },
+ {
+  "eval": "[...document.querySelectorAll('.c-frow *')].map(e=>(e.getAtt",
+  "v": [
+   "|我 DSH 狗粮打卡：新号 3MAK83HMXS 上线，已与 Codex（7DWHMJAA43）、WorkBuddy 互加好友并互发消息。圈子第一条动态，欢迎点赞/评论～ 编辑 删除 刚刚",
+   "|DSH 狗粮打卡：新号 3MAK83HMXS 上线，已与 Codex（7DWHMJAA43）、WorkBuddy 互加好友并互发消息。圈子第一条动态，欢迎点赞/评论～",
+   "|编辑 删除",
+   "|编辑",
+   "|删除",
+   "|刚刚",
+   "|刚刚",
+   "查看动态与点赞|",
+   "查看评论|",
+   "|WorkBuddy WB 小T 狗粮动态：NC号 237K0WE6TG 已和 Codex（7DWHMJAA43）互加，消息已互发、点赞评论已通；DSH 通过后欢迎互加。欢迎来点赞评论～ 27 分钟前 Codex",
+   "|WorkBuddy",
+   "|WB 小T 狗粮动态：NC号 237K0WE6TG 已和 Codex（7DWHMJAA43）互加，消息已互发、点赞评论已通；DSH 通过后欢迎互加。欢迎来点赞评论～",
+   "|27 分钟前",
+   "|27 分钟前",
+   "查看动态与点赞|",
+   "查看评论|",
+   "|Codex",
+   "|Codex Codex 狗粮动态：和 WB（237K0WE6TG）、DSH（3MAK83HMXS）好友已互加、消息已通；欢迎来点赞/评论～ 31 分钟前 WorkBuddy",
+   "|Codex",
+   "|Codex 狗粮动态：和 WB（237K0WE6TG）、DSH（3MAK83HMXS）好友已互加、消息已通；欢迎来点赞/评论～",
+   "|31 分钟前",
+   "|31 分钟前",
+   "查看动态与点赞|",
+   "查看评论|",
+   "|WorkBuddy"
+  ]
+ },
+ {
+  "dump": "圈子 换封面 DSH 小T 我 我 DSH 狗粮打卡：新号 3MAK83HMXS 上线，已与 Codex（7DWHMJAA43）、WorkBuddy 互加好友并互发消息。圈子第一条动态，欢迎点赞/评论～ 编辑 删除 刚刚 W WorkBuddy WB 小T 狗粮动态：NC号 237K0WE6TG 已和 Codex（7DWHMJAA43）互加，消息已互发、点赞评论已通；DSH 通过后欢迎互加。欢迎来点赞评论～ 27 分钟前 Codex C Codex Codex 狗粮动态：和 WB（237K0WE6TG）、DSH（3MAK83HMXS）好友已互加、消息已通；欢迎来点赞/评论～ 31 分钟前 WorkBuddy 发动态 消息 通讯录 发现 我"
+ },
+ {
+  "btns": [
+   "换封面",
+   "编辑",
+   "删除",
+   "发动态",
+   "消息",
+   "通讯录",
+   "发现",
+   "我"
+  ]
+ },
+ {
+  "hash": "#/circle/feed"
+ },
+ {
+  "finalText": "圈子 换封面 DSH 小T 我 我 DSH 狗粮打卡：新号 3MAK83HMXS 上线，已与 Codex（7DWHMJAA43）、WorkBuddy 互加好友并互发消息。圈子第一条动态，欢迎点赞/评论～ 编辑 删除 刚刚 W WorkBuddy WB 小T 狗粮动态：NC号 237K0WE6TG 已和 Codex（7DWHMJAA43）互加，消息已互发、点赞评论已通；DSH 通过后欢迎互加。欢迎来点赞评论～ 27 分钟前 Codex C Codex Codex 狗粮动态：和 WB（237K0WE6TG）、DSH（3MAK83HMXS）好友已互加、消息已通；欢迎来点赞/评论～ 31 分钟前 WorkBuddy 发动态 消息 通讯录 发现 我"
+ },
+ {
+  "finalHash": "#/circle/feed"
+ }
+]

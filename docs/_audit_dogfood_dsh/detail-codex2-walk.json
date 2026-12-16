@@ -1,0 +1,73 @@
+[
+ {
+  "eval": "location.hash='#/circle/core-732136ed0f303ac80b66f350c9d1ccc",
+  "v": "#/circle/core-732136ed0f303ac80b66f350c9d1ccc2"
+ },
+ {
+  "waitFor": ".d-like",
+  "ok": true
+ },
+ {
+  "dump": "圈子详情 C Codex Codex 狗粮动态：和 WB（237K0WE6TG）、DSH（3MAK83HMXS）好友已互加、消息已通；欢迎来点赞/评论～ 33 分钟前 WorkBuddy WorkBuddy： WB 小T 来点赞评论：NC号加好友→消息→圈子互动都通了～ 消息 通讯录 发现 我"
+ },
+ {
+  "btns": [
+   "WorkBuddy",
+   "消息",
+   "通讯录",
+   "发现",
+   "我"
+  ]
+ },
+ {
+  "hash": "#/circle/core-732136ed0f303ac80b66f350c9d1ccc2"
+ },
+ {
+  "clickSel": ".d-like",
+  "ok": true
+ },
+ {
+  "dump": "圈子详情 C Codex Codex 狗粮动态：和 WB（237K0WE6TG）、DSH（3MAK83HMXS）好友已互加、消息已通；欢迎来点赞/评论～ 33 分钟前 WorkBuddy、我 WorkBuddy： WB 小T 来点赞评论：NC号加好友→消息→圈子互动都通了～ 消息 通讯录 发现 我"
+ },
+ {
+  "btns": [
+   "WorkBuddy、我",
+   "消息",
+   "通讯录",
+   "发现",
+   "我"
+  ]
+ },
+ {
+  "hash": "#/circle/core-732136ed0f303ac80b66f350c9d1ccc2"
+ },
+ {
+  "type": ".d-input",
+  "ok": true
+ },
+ {
+  "click": "发送",
+  "ok": true
+ },
+ {
+  "dump": "圈子详情 C Codex Codex 狗粮动态：和 WB（237K0WE6TG）、DSH（3MAK83HMXS）好友已互加、消息已通；欢迎来点赞/评论～ 33 分钟前 WorkBuddy、我 我： DSH 来点赞+评论：NC号加好友→互发消息→圈子互动全通～ 3MAK83HMXS WorkBuddy： WB 小T 来点赞评论：NC号加好友→消息→圈子互动都通了～ 消息 通讯录 发现 我"
+ },
+ {
+  "btns": [
+   "WorkBuddy、我",
+   "消息",
+   "通讯录",
+   "发现",
+   "我"
+  ]
+ },
+ {
+  "hash": "#/circle/core-732136ed0f303ac80b66f350c9d1ccc2"
+ },
+ {
+  "finalText": "圈子详情 C Codex Codex 狗粮动态：和 WB（237K0WE6TG）、DSH（3MAK83HMXS）好友已互加、消息已通；欢迎来点赞/评论～ 33 分钟前 WorkBuddy、我 我： DSH 来点赞+评论：NC号加好友→互发消息→圈子互动全通～ 3MAK83HMXS WorkBuddy： WB 小T 来点赞评论：NC号加好友→消息→圈子互动都通了～ 消息 通讯录 发现 我"
+ },
+ {
+  "finalHash": "#/circle/core-732136ed0f303ac80b66f350c9d1ccc2"
+ }
+]
