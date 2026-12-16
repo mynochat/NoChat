@@ -333,6 +333,12 @@ svg { display: block; flex: none; }
   color: #fff9f4;
 }
 .nc-bubble::after, .nc-msg--self .nc-bubble::after, .nc-msg:not(.nc-msg--self) .nc-bubble::after { display: none; }
+/* #1105：图片/表情/撤回气泡保持自身样式（不受左右气泡底色/圆角影响） */
+.nc-bubble.nc-bubble--image, .nc-msg--self .nc-bubble.nc-bubble--image { padding: 0; overflow: visible; background: transparent; border: 0; box-shadow: none; border-radius: 8px; }
+.nc-bubble.nc-bubble--emoji, .nc-msg--self .nc-bubble.nc-bubble--emoji { font-size: 26px; line-height: 1.2; padding: 2px; background: transparent; border: 0; box-shadow: none; border-radius: 8px; }
+.nc-bubble.nc-bubble--recalled, .nc-msg--self .nc-bubble.nc-bubble--recalled { background: var(--bg-subtle); border: 1px dashed var(--border); color: var(--text-secondary); box-shadow: none; border-radius: 8px; }
+.nc-msg--self .nc-file { color: #fff9f4; }
+.nc-msg--self .nc-file__size, .nc-msg--self .nc-file > svg { color: rgba(255, 249, 244, .78); }
 /* 图片/表情气泡：画布 .bubble.img / .bubble.emoji 无尖头 */
 .nc-bubble--image { padding: 0; overflow: visible; }
 .nc-bubble--image img { width: 160px; height: 104px; max-width: 240px; max-height: 240px; border-radius: 8px; object-fit: cover; }
@@ -1579,7 +1585,10 @@ svg { display: block; flex: none; }
 .nc-bubble__trans { margin-top: 7px; padding-top: 7px; border-top: 1px solid rgba(0, 0, 0, .12); }
 [data-theme="dark"] .nc-bubble__trans { border-top-color: rgba(255, 255, 255, .16); }
 .nc-bubble__trans-text { font-size: var(--font-sm); color: var(--text-secondary); line-height: 1.5; }
-.nc-msg--self .nc-bubble__trans-text { color: #1f3d17; }
+.nc-msg--self .nc-bubble__trans-text { color: #fff7ee; }
+.nc-msg--self .nc-bubble__trans { border-top-color: rgba(255, 255, 255, .28); }
+.nc-msg--self .nc-bubble__trans-toggle button, .nc-msg--self .nc-bubble__show-trans { color: rgba(255, 249, 244, .8); }
+.nc-msg--self .nc-bubble__trans-toggle button.is-on { color: #fff; }
 [data-theme="dark"] .nc-msg--self .nc-bubble__trans-text { color: #e6f4ec; }
 .nc-bubble__trans-toggle { display: flex; gap: 14px; margin-top: 4px; }
 .nc-bubble__trans-toggle button, .nc-bubble__show-trans {
