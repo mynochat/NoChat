@@ -276,6 +276,10 @@ onMounted(async () => {
     }
     if (store.myPub && !store.recoveryConfirmed) {
       phrase.value = sessionStorage.getItem('nochat_pending_phrase') || ''
+      // #1029：会话里没有暂存时从本机身份回读 12 词，避免出现「有页面没词」的丢词空页
+      if (!phrase.value.trim()) {
+        try { phrase.value = await store.revealPhrase() } catch { /* 读取失败时模板给提示 */ }
+      }
       showPhrase.value = true
     }
     if (store.myPub && !store.deviceRemoved) {
@@ -320,72 +324,31 @@ function onRoleButtonKey(e: KeyboardEvent) {
        或 /add-device（PC/平板登录码）；本组件只保留 12 词身份码确认覆盖层。 -->
   <!-- 强制展示 12 词身份码（生成这一刻唯一一次） -->
   <div v-else-if="!showRecovery && !showGrant && (showPhrase || needConfirm)" class="nc-onboard">
-    <div class="nc-onboard__grid"></div>
-
-    <aside class="nc-onboard__aside">
-      <h1 class="nc-onboard__aside-title">这 12 个词，<br/><em>就是你的身份。</em></h1>
-      <p class="nc-onboard__aside-desc">
-        它就是你的身份。换手机、加设备，全靠它。
-        它只出现这一次——抄在纸上、收好，就是给自己留了一条回去的路。
-      </p>
-      <ul class="nc-onboard__aside-points">
-        <li>只展示这一次，之后不再显示</li>
-        <li>别发给任何人，也别发到任何群聊</li>
-        <li>丢了它，这个号上的通讯录就再也找不回来</li>
-      </ul>
-    </aside>
-
     <div class="nc-onboard__stage">
       <img class="nc-onboard__logo nc-onboard__logo--sm" :src="logoSrc" alt="NoChat" />
       <div class="nc-onboard__brand nc-u-title-lg">抄好这 12 个词</div>
-      <div class="nc-onboard__slogan">它就是你的身份。换手机、加设备，全靠它。</div>
+      <p class="nc-onboard__hint">只显示这一次，请抄到纸上收好；勿告诉他人，丢失后无法找回。</p>
       <div class="nc-onboard__card">
         <div class="nc-phrase">
           <div v-for="(w, i) in phraseWords" :key="i" class="nc-phrase__word">
             <span class="nc-phrase__no">{{ String(i + 1).padStart(2, '0') }}</span><span>{{ w }}</span>
           </div>
         </div>
+        <p v-if="!phraseWords.length" class="nc-hint nc-warn">身份码读取中…若一直不显示请重新登录查看</p>
         <button class="nc-btn nc-btn--secondary nc-btn--block" @click="copyPhrase">
-          {{ copied ? '已复制！现在就抄到纸上' : '复制身份码' }}
+          {{ copied ? '已复制，请抄到纸上收好' : '复制身份码' }}
         </button>
-        <p class="nc-warning-copy">光复制不算收好：抄到纸上或离线存好，别只留在剪贴板里。</p>
-        <label class="nc-check nc-check--strong">
+        <label class="nc-check nc-check--strong nc-u-mt-3">
           <input type="checkbox" v-model="confirmed" /> 我已抄好并离线收好
         </label>
         <button class="nc-btn nc-btn--primary nc-btn--block" :disabled="!confirmed" @click="enterMain">
           收好了，开始用
         </button>
-
-        <!-- 教程默认收起，不再整屏铺（方案 §1.2 A2） -->
-        <div class="nc-fold">
-          <button class="nc-fold__head" :class="{ 'nc-fold__head--open': tutorialOpen }" @click="tutorialOpen = !tutorialOpen">
-            <span>身份码使用教程</span>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-          </button>
-          <div v-if="tutorialOpen" class="nc-fold__body">
-            <section v-for="(s, i) in tutorial" :key="i" class="nc-tutorial__section">
-              <h3>{{ i + 1 }}. {{ s.title }}</h3>
-              <p>{{ s.body }}</p>
-            </section>
-          </div>
-        </div>
-
-        <!-- §6.3 逐字：身份码页底部 -->
-        <p class="nc-dev-foot nc-u-mt-4">
-          这 12 个词仅显示一次。遗失后，该身份的通讯录将无法恢复，任何人都无法代为找回。
-        </p>
-
         <p v-if="store.identityError" class="nc-warning-line nc-warn">{{ store.identityError }}</p>
         <p v-if="error" class="nc-hint nc-warn">{{ error }}</p>
       </div>
-      <div class="nc-onboard__manifesto">
-        <div class="nc-onboard__manifesto-title">关于 NoChat</div>
-        <p>NoChat 没有中心，也不依附任何机构。它运行在每台使用它的设备上，由使用者共同维护，任何人无法将其关闭或接管他人的关系。</p>
-        <p>消息在离开发送设备前即完成加密，传输过程中始终为密文。完整代码公开于 github.com/mynochat/NoChat，可供查阅。</p>
-      </div>
     </div>
   </div>
-
   <!-- 主界面：布局由 AppMainLayout 按视口切换三套壳（电话/平板/PC） -->
   <AppMainLayout v-else />
 
@@ -484,7 +447,9 @@ function onRoleButtonKey(e: KeyboardEvent) {
 .nc-boot-app__logo img { width: 96px; height: 96px; object-fit: contain; display: block; }
 .nc-boot-app__name { font-size: 26px; font-weight: 700; letter-spacing: .5px; }
 .nc-boot-app__hint { font-size: 13px; opacity: .82; }
-</style>
+/* #1029：身份码页 logo 圆角 + 精简提示行 */
+.nc-onboard__logo { border-radius: 18px; overflow: hidden; }
+.nc-onboard__hint { margin: 0 0 var(--space-4); max-width: 340px; font-size: var(--font-sm); line-height: 1.6; color: var(--text-secondary); }</style>
 
 
 
