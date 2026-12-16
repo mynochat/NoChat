@@ -1,0 +1,23 @@
+import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'node:fs'
+
+// #1047：圈子图片发不出/刷新丢图——本机帖子（含图片 dataUrl）改存 IndexedDB，不再受 localStorage 5MB 配额限制。
+describe('圈子本机动态存储（#1047）', () => {
+  const post = readFileSync('src/views/CirclePostView.vue', 'utf8')
+  const view = readFileSync('src/views/CircleView.vue', 'utf8')
+  it('发布页保存走 IndexedDB setKV 且 await，失败才提示保存失败', () => {
+    expect(post).toContain("const LOCAL_KEY = 'circle-posts-local'")
+    expect(post).toContain('await setKV(LOCAL_KEY')
+    expect(post).toContain('await saveMine(')
+    expect(post).not.toContain("localStorage.setItem(POSTS_KEY")
+  })
+  it('动态页优先从 IndexedDB 读回（含图片），并兼容旧 localStorage 缓存', () => {
+    expect(view).toContain('await getKV<CirclePost[]>(LOCAL_KEY)')
+    expect(view).toContain('await readMine()')
+    expect(view).toContain('localStorage.getItem(POSTS_KEY)')
+  })
+  it('本机带图动态与 core 回显按 作者|正文 去重（不再因图片数不同重复两条）', () => {
+    expect(view).toContain('${p.owner}|${p.text}`')
+    expect(view).not.toContain('${p.owner}|${p.text}|${p.imgs.length}')
+  })
+})

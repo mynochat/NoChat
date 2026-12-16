@@ -13,12 +13,15 @@ import { useRouter } from 'vue-router'
 import { useAppStore } from '../stores/app'
 import { useI18n } from '../i18n/composables/useI18n'
 import { publishCirclePost } from '../core/circle'
+import { getKV, setKV } from '../core/db'
 
 const router = useRouter()
 const store = useAppStore()
 const { t, locale } = useI18n()
 
 const POSTS_KEY = 'nochat-circle-posts'
+// #1047：本机圈子动态（含图片 dataUrl）改存 IndexedDB，避开 localStorage 5MB 配额（大图会 setItem 失败→图片发不出去/刷新后丢图）
+const LOCAL_KEY = 'circle-posts-local'
 /** 画布口径：文字 + 最多 9 图（3 列 gap 4） */
 const MAX_IMAGES = 9
 
@@ -96,14 +99,21 @@ function addEmoji() {
   text.value = `${text.value}${text.value && !text.value.endsWith(' ') ? ' ' : ''}🙂`
 }
 
-/** 存进本机列表：新动态排在最前，owner 记自己的 pubkey（['o', author]）。 */
-function saveMine(body: string, pics: string[]) {
-  let list: unknown[] = []
+async function readLocalList(): Promise<unknown[]> {
+  try {
+    const kv = await getKV<unknown[]>(LOCAL_KEY)
+    if (Array.isArray(kv)) return kv
+  } catch { /* 读 IndexedDB 失败时回落旧 localStorage */ }
   try {
     const raw = localStorage.getItem(POSTS_KEY)
     const parsed = raw ? JSON.parse(raw) : []
-    if (Array.isArray(parsed)) list = parsed
-  } catch { /* 坏数据当空列表 */ }
+    return Array.isArray(parsed) ? parsed : []
+  } catch { return [] }
+}
+
+/** 存进本机列表（IndexedDB）：新动态排在最前，owner 记自己的 pubkey（['o', author]）。 */
+async function saveMine(body: string, pics: string[]) {
+  const list = await readLocalList()
   const post = {
     id: `mine-${Date.now().toString(36)}`,
     owner: store.myPub,
@@ -116,7 +126,8 @@ function saveMine(body: string, pics: string[]) {
     comments: []
   }
   try {
-    localStorage.setItem(POSTS_KEY, JSON.stringify([post, ...list].slice(0, 100)))
+    await setKV(LOCAL_KEY, [post, ...list].slice(0, 100))
+    try { localStorage.removeItem(POSTS_KEY) } catch { /* 迁移旧缓存 */ }
   } catch { flash(t('circle.post.saveFail')); return false }
   return true
 }
@@ -128,7 +139,7 @@ async function publish() {
   busy.value = true
   const body = text.value.trim()
   const pics = imgs.value.slice()
-  const ok = saveMine(body, pics) // 本机即时回显（不替代 core 发布）
+  const ok = await saveMine(body, pics) // 本机即时回显（不替代 core 发布）
   try {
     const result = await publishCirclePost({ text: body, media: pics.map(src => ({
       kind: 'image' as const, mime: 'image/jpeg', size: src.length, blobQ: '', key: ''

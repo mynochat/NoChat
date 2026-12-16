@@ -22,7 +22,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '../stores/app'
 import { useI18n } from '../i18n/composables/useI18n'
-import { getProfile } from '../core/db'
+import { getProfile, getKV } from '../core/db'
 import { loadCirclePosts, type CirclePost as CoreCirclePost } from '../core/circle'
 import {
   publishCircleVideo, publishCircleVideoLink, readLocalVideos, fetchCircleVideos, getLocalVideoBlob,
@@ -50,7 +50,13 @@ interface CirclePost {
   comments: { owner: string; name: string; text: string }[]
 }
 
-function readMine(): CirclePost[] {
+const LOCAL_KEY = 'circle-posts-local'
+/** 本机动态优先读 IndexedDB（含图片 dataUrl，不受 localStorage 5MB 配额限制）；兼容旧 localStorage 缓存。 */
+async function readMine(): Promise<CirclePost[]> {
+  try {
+    const kv = await getKV<CirclePost[]>(LOCAL_KEY)
+    if (Array.isArray(kv)) return kv
+  } catch { /* fallthrough */ }
   try {
     const raw = localStorage.getItem(POSTS_KEY)
     if (!raw) return []
@@ -76,8 +82,9 @@ function fromCore(p: CoreCirclePost): CirclePost {
 async function mergeFromCore(): Promise<void> {
   try {
     const core = await loadCirclePosts()
-    const seen = new Set(mine.value.map(p => `${p.owner}|${p.text}|${p.imgs.length}`))
-    const fresh = core.map(fromCore).filter(p => !seen.has(`${p.owner}|${p.text}|${p.imgs.length}`))
+    // #1047：去重按 作者|正文（不再把图片数算进 key，否则本地带图动态与 core 文本回显会重复两条）。
+    const seen = new Set(mine.value.map(p => `${p.owner}|${p.text}`))
+    const fresh = core.map(fromCore).filter(p => !seen.has(`${p.owner}|${p.text}`))
     mine.value = [...mine.value, ...fresh]
   } catch { /* 离线时本机即时缓存照常显示 */ }
 }
@@ -234,7 +241,7 @@ function openPost(id: string) { router.push(`/circle/${id}`) }
 function goPost() { router.push('/circle/post') }
 
 onMounted(async () => {
-  mine.value = readMine()
+  mine.value = await readMine()
   try { await store.refresh() } catch { /* 离线也能看本机内容 */ }
   await mergeFromCore()
   await loadVideos()
