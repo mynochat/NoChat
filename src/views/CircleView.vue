@@ -23,7 +23,7 @@ import { useRouter } from 'vue-router'
 import { useAppStore } from '../stores/app'
 import { useI18n } from '../i18n/composables/useI18n'
 import { getProfile, getKV, setKV } from '../core/db'
-import { loadCirclePosts, type CirclePost as CoreCirclePost } from '../core/circle'
+import { loadCirclePosts, readLocalPosts, tombstoneCirclePost, publishCirclePost, type CirclePost as CoreCirclePost } from '../core/circle'
 import {
   publishCircleVideo, publishCircleVideoLink, readLocalVideos, fetchCircleVideos, getLocalVideoBlob,
   VIDEO_MAX_BYTES, type CircleVideo
@@ -38,6 +38,8 @@ const POSTS_KEY = 'nochat-circle-posts'
 /** 一条动态。owner 就是协议里的 ['o', author]（归属身份）：这条数据属于谁。 */
 interface CirclePost {
   id: string
+  /** #1057：core 协议动态 id（q）；修改/删除时用来发 1022 墓碑 */
+  q?: string
   owner: string
   name: string
   /** 头像占位图 id；owner 是真实联系人且设了头像时优先用真实头像 */
@@ -273,6 +275,59 @@ async function onCoverPick(e: Event) {
 }
 
 /** 只有真实动态（本机 + relay 聚合）才进列表；一条都没有就走 S73 空态。 */
+/** #1057：自己发的圈子动态可编辑/删除。 */
+const editingId = ref('')
+const editText = ref('')
+function startEdit(p: CirclePost) {
+  editingId.value = p.id
+  editText.value = p.text
+}
+function cancelEdit() { editingId.value = ''; editText.value = '' }
+function coreQOf(p: CirclePost): string {
+  if (p.q) return p.q
+  if (p.id.startsWith('core-')) return p.id.slice(5)
+  return ''
+}
+async function saveEdit(p: CirclePost) {
+  const text = editText.value.trim()
+  if (!text) { flashVideo('内容不能为空'); return }
+  const oldQ = coreQOf(p)
+  try {
+    if (oldQ) await tombstoneCirclePost(oldQ)
+    let newQ = ''
+    try {
+      const r = await publishCirclePost({ text })
+      newQ = r.q || ''
+    } catch { /* 离线也保留本机修改 */ }
+    const list = await readMine()
+    const next = list.map(x => x.id === p.id ? { ...x, text, q: newQ || x.q, time: t('time.justNow') } : x)
+    await setKV(LOCAL_KEY, next)
+    mine.value = mine.value.map(x => x.id === p.id ? { ...x, text, q: newQ || x.q, time: t('time.justNow') } : x)
+    editingId.value = ''
+    editText.value = ''
+    flashVideo('已修改')
+  } catch { flashVideo('修改失败，请重试') }
+}
+async function deleteMyPost(p: CirclePost) {
+  if (!window.confirm('删除这条动态？')) return
+  try {
+    let q = coreQOf(p)
+    if (!q) {
+      // 旧版本地帖没带 q：按 作者|正文 找 core 本机缓存里对应的动态
+      const core = await readLocalPosts()
+      const hit = core.find(x => x.author === store.myPub && x.text === p.text)
+      if (hit) q = hit.q
+    }
+    if (q) await tombstoneCirclePost(q)
+  } catch { /* 墓碑失败也删本机展示 */ }
+  try {
+    const list = await readMine()
+    await setKV(LOCAL_KEY, list.filter(x => x.id !== p.id))
+  } catch { /* ignore */ }
+  mine.value = mine.value.filter(x => x.id !== p.id)
+  if (editingId.value === p.id) cancelEdit()
+  flashVideo('已删除')
+}
 const posts = computed<CirclePost[]>(() => mine.value)
 
 function avatarOf(post: CirclePost): string {
@@ -389,8 +444,14 @@ onMounted(async () => {
 
           <div class="c-fbody">
             <div class="c-fname">{{ p.name }}</div>
-            <div class="c-ftext">{{ p.text }}</div>
-
+            <template v-if="editingId === p.id">
+              <textarea v-model="editText" class="c-editbox" rows="3" maxlength="2000" aria-label="修改动态"></textarea>
+              <div class="c-editacts">
+                <button type="button" class="c-editbtn" @click="cancelEdit">取消</button>
+                <button type="button" class="c-editbtn c-editbtn--primary" @click="saveEdit(p)">保存</button>
+              </div>
+            </template>
+            <div v-else class="c-ftext">{{ p.text }}</div>
             <div v-if="p.imgs.length" class="c-fimgs">
               <span v-for="(im, i) in p.imgs" :key="i" class="c-fimg">
                 <img v-if="im.src" :src="im.src" alt="" />
@@ -419,6 +480,10 @@ onMounted(async () => {
               </span>
             </div>
 
+            <div v-if="p.owner === store.myPub && editingId !== p.id" class="c-mytools">
+              <button type="button" @click="startEdit(p)">编辑</button>
+              <button type="button" @click="deleteMyPost(p)">删除</button>
+            </div>
             <div class="c-fmeta">
               <span class="c-ftime">{{ p.time }}</span>
               <span class="c-fact">
@@ -559,4 +624,10 @@ onMounted(async () => {
 /* 顶栏按钮在 acts 里按横排走，不叠在同一位置 */
 .c-feedtop__acts .c-feedtop__cam { position: static; }
 .c-videos { display: flex; flex-direction: column; gap: 10px; padding: 12px 12px 0; }
-</style>
+.c-mytools { display: flex; gap: 6px; margin: 2px 0 4px; }
+.c-mytools button { padding: 2px 8px; border: 0; border-radius: 6px; background: var(--surface-tint, #f2f3f5); color: var(--text-secondary); font-size: 12px; font-family: inherit; cursor: pointer; }
+.c-mytools button:active { background: var(--primary-soft); color: var(--primary-deep); }
+.c-editbox { width: 100%; min-height: 74px; margin: 4px 0 6px; padding: 8px 10px; box-sizing: border-box; border: 1px solid var(--primary); border-radius: 8px; background: var(--surface); color: var(--text); font-family: inherit; font-size: 15px; line-height: 1.5; outline: none; resize: vertical; }
+.c-editacts { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 4px; }
+.c-editbtn { padding: 5px 12px; border: 1px solid var(--border, #e2e2e7); border-radius: 8px; background: var(--surface); color: var(--text-secondary); font-size: 13px; font-family: inherit; cursor: pointer; }
+.c-editbtn--primary { border-color: transparent; background: var(--primary); color: #fff; }</style>

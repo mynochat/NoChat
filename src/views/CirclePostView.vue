@@ -112,10 +112,11 @@ async function readLocalList(): Promise<unknown[]> {
 }
 
 /** 存进本机列表（IndexedDB）：新动态排在最前，owner 记自己的 pubkey（['o', author]）。 */
-async function saveMine(body: string, pics: string[]) {
+async function saveMine(body: string, pics: string[], q = '') {
   const list = await readLocalList()
   const post = {
     id: `mine-${Date.now().toString(36)}`,
+    q,
     owner: store.myPub,
     name: '我',
     art: '',
@@ -139,17 +140,20 @@ async function publish() {
   busy.value = true
   const body = text.value.trim()
   const pics = imgs.value.slice()
-  const ok = await saveMine(body, pics) // 本机即时回显（不替代 core 发布）
+  let q = ''
   try {
     const result = await publishCirclePost({ text: body, media: pics.map(src => ({
       kind: 'image' as const, mime: 'image/jpeg', size: src.length, blobQ: '', key: ''
     })) })
+    q = result.q || ''
     if (result.ack.status === 'failed') flash(t('circle.post.relayReject'))
   } catch {
     flash(t('circle.post.relayFail'))
   } finally {
     busy.value = false
   }
+  // #1057：本机展示帖带上 core 的 q，之后才能修改/删除（tombstone 1022）
+  const ok = await saveMine(body, pics, q)
   if (ok) router.replace('/circle/feed')
 }
 </script>
