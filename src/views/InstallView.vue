@@ -100,7 +100,6 @@ const envHint = computed(() => {
   return ''
 })
 const envNote1 = computed(() => (mobileEnv.value === 'inapp' ? t('install.env.inapp.note1') : t('install.note1')))
-const envNote2 = computed(() => (mobileEnv.value === 'inapp' ? t('install.env.inapp.note2') : t('install.note2')))
 /** 手动步骤块：安卓没有一键安装时必须给，内置浏览器给了也没用，iOS 点主按钮后展开 */
 const stepsVisible = computed(() => {
   if (showSteps.value) return guide.value.steps.length > 0
@@ -294,7 +293,6 @@ function goInstallGuide() { router.replace('/install?mode=desktop') }
       <NcIcon name="shield" :size="18" class="install__note-ico" />
       <div class="install__note-body">
         <span>{{ envNote1 }}</span>
-        <span>{{ envNote2 }}</span>
       </div>
     </div>
 
