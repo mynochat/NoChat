@@ -33,6 +33,13 @@ describe('自己发的圈子动态可修改/删除（#1057）', () => {
     expect(view).toContain('c-editbox')
   })
 })
+describe('已删动态不被 relay 回显复活（§四-14）', () => {
+  it('core saveLocalPost 对本机已墓碑的动态保留 deleted/rev，不被重新拼回的副本覆盖', () => {
+    const core = readFileSync('src/core/circle.ts', 'utf8')
+    expect(core).toContain('if (old.deleted && (post.rev || 0) <= (old.rev || 0)) post = { ...post, deleted: true, rev: old.rev }')
+    expect(core).toContain('.filter(p => !p.deleted)')
+  })
+})
 describe('圈子详情页读本机动态（#1068）', () => {
   it('CircleDetailView 从 IndexedDB circle-posts-local 读（兼容旧 localStorage），并支持本机帖 q 评论/点赞', () => {
     const d = readFileSync('src/views/CircleDetailView.vue', 'utf8')

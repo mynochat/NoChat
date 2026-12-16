@@ -156,7 +156,12 @@ export async function readLocalPosts(): Promise<CirclePost[]> {
 async function saveLocalPost(post: CirclePost): Promise<void> {
   const all = await readLocalPosts()
   const i = all.findIndex(p => p.q === post.q)
-  if (i >= 0) all[i] = post; else all.unshift(post)
+  if (i >= 0) {
+    // #§四-14：本机已发 1022 墓碑的动态，不能被 relay 重新拼回的副本冲掉 deleted 标记（否则刷新/重挂载会复活已删帖）
+    const old = all[i]
+    if (old.deleted && (post.rev || 0) <= (old.rev || 0)) post = { ...post, deleted: true, rev: old.rev }
+    all[i] = post
+  } else all.unshift(post)
   await setKV(POSTS_KEY, all.slice(0, 200)) // 03 §7.8 本地缓存上限 200 条动态
 }
 
