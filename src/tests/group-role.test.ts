@@ -30,6 +30,9 @@ describe('群角色（群主 / 管理员）落到 core', () => {
 
   afterEach(() => { vi.restoreAllMocks() })
 
+  // #986/1419093：db 层会写同步身份提示键 nochat:has-identity（localStorage），不算群角色写 localStorage。
+  const nonHintSetItemCalls = () => localStorageSetItem.mock.calls.filter((c: any[]) => c[0] !== 'nochat:has-identity')
+
   async function groupWithFriend(): Promise<string> {
     const gid = await createGroup()
     const g = (await db.getGroup(gid))!
@@ -53,7 +56,7 @@ describe('群角色（群主 / 管理员）落到 core', () => {
     expect(raw.owner).toBe(me)
     expect(raw.metaRev).toBe(1)
     expect(raw.members.find((m: any) => m.pubkey === friend).role).toBe('admin')
-    expect(localStorageSetItem).not.toHaveBeenCalled()
+    expect(nonHintSetItemCalls()).toEqual([])
     expect(publish).toHaveBeenCalled()
   })
 
@@ -82,7 +85,7 @@ describe('群角色（群主 / 管理员）落到 core', () => {
     // 交接后原群主不再是群主：不能再发转让。
     await expect(transferOwner(gid, me)).rejects.toThrow('只有群主')
     expect((await db.getGroup(gid) as any).owner).toBe(friend)
-    expect(localStorageSetItem).not.toHaveBeenCalled()
+    expect(nonHintSetItemCalls()).toEqual([])
   })
 
   it('GROUP_META 接收：非群主签名拒绝，合法事件按 rev 同步，重放忽略', async () => {
@@ -108,7 +111,7 @@ describe('群角色（群主 / 管理员）落到 core', () => {
     expect(await receiveGroupMeta(await valid)).toBe(false) // 同一事件重放
     const roles = await getGroupRoles(gid, friend)
     expect(roles.myRoleLabel).toBe('群主')
-    expect(localStorageSetItem).not.toHaveBeenCalled()
+    expect(nonHintSetItemCalls()).toEqual([])
   })
 
   it('转让给自己 / 非成员一律拒绝，群角色不变', async () => {
