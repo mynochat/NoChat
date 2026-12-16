@@ -1,0 +1,302 @@
+{
+  "label": "pc-a7b84b7",
+  "at": "2026-12-16T11:29:49.009Z",
+  "dir": "F:\\AI智能体团队\\程序员小T\\_snap_slim_a7b84b7\\dist",
+  "port": 5200,
+  "width": 1440,
+  "height": 900,
+  "profile": "F:\\AI智能体团队\\程序员小T\\_boot_identity_probe\\prof-slim",
+  "routes": [
+    {
+      "name": "messages",
+      "route": "/messages",
+      "hash": "#/messages",
+      "textLen": 93,
+      "text": "NoChat 消息 端到端加密 NoChat 发给自己 发给自己的消息 · 文件 · 图片 新的朋友 暂时没有人请求加你 暂无消息 添加第一位好友 选择会话 仅显示你添加的联系人的消息。",
+      "infotips": 0,
+      "honest": 0,
+      "longBlocks": [],
+      "techHits": [],
+      "slogans": [],
+      "dialogs": 0
+    },
+    {
+      "name": "chat-self",
+      "route": "/chat/self",
+      "hash": "#/chat/self",
+      "textLen": 164,
+      "text": "NoChat 聊天 端到端加密 NoChat 发给自己 发给自己的消息 · 文件 · 图片 新的朋友 暂时没有人请求加你 暂无消息 添加第一位好友 发给自己 直连传文件 还没有消息 聊天信息 发 发给自己 仅本机可见 语音 视频 会话 消息免打扰 已关闭 置顶聊天 已关闭 查找聊天记录 聊天详情 去中心化通讯，由使用者共同维护",
+      "infotips": 0,
+      "honest": 0,
+      "longBlocks": [],
+      "techHits": [],
+      "slogans": [
+        "去中心化"
+      ],
+      "dialogs": 0
+    },
+    {
+      "name": "chat-self-detail",
+      "route": "/chat/self/detail",
+      "hash": "#/chat/self/detail",
+      "textLen": 146,
+      "text": "NoChat 聊天详情 端到端加密 NoChat 发给自己 发给自己的消息 · 文件 · 图片 新的朋友 暂时没有人请求加你 暂无消息 添加第一位好友 聊天详情 发给自己 › 语音通话 › 视频通话 › 消息免打扰 暂未开放 置顶聊天 暂未开放 查找聊天记录 › 清空聊天记录 › 删除并退出",
+      "infotips": 0,
+      "honest": 0,
+      "longBlocks": [],
+      "techHits": [],
+      "slogans": [],
+      "dialogs": 0
+    },
+    {
+      "name": "contacts",
+      "route": "/contacts",
+      "hash": "#/contacts",
+      "textLen": 80,
+      "text": "NoChat 通讯录 端到端加密 通讯录 新的朋友 群聊 通讯录为空 这里还不提供查找。请先添加你认识的人。 添加第一位好友 选择联系人 仅显示你已添加的好友。",
+      "infotips": 0,
+      "honest": 0,
+      "longBlocks": [],
+      "techHits": [],
+      "slogans": [],
+      "dialogs": 0
+    },
+    {
+      "name": "me",
+      "route": "/me",
+      "hash": "#/me",
+      "textLen": 256,
+      "text": "NoChat 我 端到端加密 我 我 3SR58RXVRW 资料 我的资料 我的二维码 我的身份码 朋友 新的朋友 添加朋友 账号与设备 设置 设备与安全 我 我 我 NC号 · 3SR58RXVRW 编辑资料 我的NC号 3SR58RXVRW 我的身份码 我的二维码 设置 账号与安全 隐私 我的设备 遇见·认识新朋友 去认识同城的人 开启消息提醒 未设置 来电通知 未开启 外观 语言 互助转话站（实验） 已关闭 通话中继 未配置 转话站设置 部分连通（4/20） 检查更新 关于 NoChat v0.7.2",
+      "infotips": 0,
+      "honest": 0,
+      "longBlocks": [],
+      "techHits": [],
+      "slogans": [],
+      "dialogs": 0
+    },
+    {
+      "name": "settings",
+      "route": "/settings",
+      "hash": "#/settings",
+      "textLen": 173,
+      "text": "NoChat 设置 端到端加密 我 我 3SR58RXVRW 资料 我的资料 我的二维码 我的身份码 朋友 新的朋友 添加朋友 账号与设备 设置 设备与安全 设置 消息通知 语言 简体中文 字体大小 标准 翻译 消息翻译 翻译目标语言 zh-CN 身份码 / NC号 / 系统通知始终不翻译。 关于 关于 NoChat v0.7.2 清除聊天记录",
+      "infotips": 0,
+      "honest": 0,
+      "longBlocks": [],
+      "techHits": [],
+      "slogans": [],
+      "dialogs": 0
+    },
+    {
+      "name": "settings-font",
+      "route": "/settings/font",
+      "hash": "#/settings/font",
+      "textLen": 154,
+      "text": "NoChat 字体大小 端到端加密 我 我 3SR58RXVRW 资料 我的资料 我的二维码 我的身份码 朋友 新的朋友 添加朋友 账号与设备 设置 设备与安全 取消 字体大小 完成 预览字体大小 N NoChat 团队 拖动下面的滑块，可设置字体大小。 设置后，会改变聊天和圈子中的字体大小。 标准 A A",
+      "infotips": 0,
+      "honest": 0,
+      "longBlocks": [],
+      "techHits": [],
+      "slogans": [],
+      "dialogs": 0
+    },
+    {
+      "name": "settings-network",
+      "route": "/settings/network",
+      "hash": "#/settings/network",
+      "textLen": 353,
+      "text": "NoChat 网络与转话站 端到端加密 我 我 3SR58RXVRW 资料 我的资料 我的二维码 我的身份码 朋友 新的朋友 添加朋友 账号与设备 设置 设备与安全 网络与转话站 连接状态 部分连通（4/20） 转话站数量 已配置 20 个 重新连接 互助转话站（实验） 读取中… · 手机切后台 30 秒–2 分钟，连接会断 · 关闭页面即下线，不能当常在线服务器 · 打洞信令仍依赖现有转话站 · 必须先完成真机群测（≥60% 成功率、单次存活 ≥120 秒） 本机自检（不代表跨网络成功率） 尚未完成真机跨网络群测；条件未满足前不承载真实流量。 + 手动添加转话站 这些节点是什么： 转话站只负责帮你把加密后的消息转出去，它看不到内容，也拿不到你的身份 转话站地址已加密保存在本机，设置页只显示数量。",
+      "infotips": 0,
+      "honest": 1,
+      "longBlocks": [],
+      "techHits": [],
+      "slogans": [],
+      "dialogs": 0
+    },
+    {
+      "name": "settings-language",
+      "route": "/settings/language",
+      "hash": "#/settings/language",
+      "textLen": 150,
+      "text": "NoChat 语言 端到端加密 我 我 3SR58RXVRW 资料 我的资料 我的二维码 我的身份码 朋友 新的朋友 添加朋友 账号与设备 设置 设备与安全 语言 简体中文 繁體中文 English 日本語 한국어 Français Español Deutsch Русский Português",
+      "infotips": 0,
+      "honest": 0,
+      "longBlocks": [],
+      "techHits": [],
+      "slogans": [],
+      "dialogs": 0
+    },
+    {
+      "name": "settings-appearance",
+      "route": "/settings/appearance",
+      "hash": "#/settings/appearance",
+      "textLen": 103,
+      "text": "NoChat 外观 端到端加密 我 我 3SR58RXVRW 资料 我的资料 我的二维码 我的身份码 朋友 新的朋友 添加朋友 账号与设备 设置 设备与安全 外观 主题 跟随系统 浅色 深色 字体 字体大小",
+      "infotips": 0,
+      "honest": 0,
+      "longBlocks": [],
+      "techHits": [],
+      "slogans": [],
+      "dialogs": 0
+    },
+    {
+      "name": "about",
+      "route": "/about",
+      "hash": "#/about",
+      "textLen": 143,
+      "text": "NoChat 关于 NoChat 端到端加密 我 我 3SR58RXVRW 资料 我的资料 我的二维码 我的身份码 朋友 新的朋友 添加朋友 账号与设备 设置 设备与安全 关于 NoChat 版本 v0.7.2 端到端加密 密钥只在本机 开源许可 MIT 检查更新 开源地址 点这里复制",
+      "infotips": 0,
+      "honest": 0,
+      "longBlocks": [],
+      "techHits": [],
+      "slogans": [],
+      "dialogs": 0
+    },
+    {
+      "name": "devices",
+      "route": "/devices",
+      "hash": "#/devices",
+      "textLen": 262,
+      "text": "NoChat 设备与安全 端到端加密 我 我 3SR58RXVRW 资料 我的资料 我的二维码 我的身份码 朋友 新的朋友 添加朋友 账号与设备 设置 设备与安全 我的设备 我的电脑 本机 最近在线 12-16 19:24 移出 怎么把另一台设备加进来 在 PC 或平板上打开 NoChat，会出现登录码；用本机「扫一扫」扫那个码即可。 这些设备均使用该号码，消息与通讯录将在设备间同步。 NoChat 无服务器，「移出」仅使该设备不再同步新消息——其原有旧消息仍保留。如需彻底断开，只能重置身份，届时须重新添加所有联系人。",
+      "infotips": 0,
+      "honest": 2,
+      "longBlocks": [
+        {
+          "tag": "p",
+          "cls": "",
+          "len": 67,
+          "text": "NoChat 无服务器，「移出」仅使该设备不再同步新消息——其原有旧消息仍保留。如需彻底断开，只能重置身份，届时须重新添加所有联系人。"
+        }
+      ],
+      "techHits": [],
+      "slogans": [
+        "无服务器"
+      ],
+      "dialogs": 0
+    },
+    {
+      "name": "clear-data",
+      "route": "/settings/clear-data",
+      "hash": "#/settings/clear-data",
+      "textLen": 226,
+      "text": "NoChat 清除本机数据 端到端加密 我 我 3SR58RXVRW 资料 我的资料 我的二维码 我的身份码 朋友 新的朋友 添加朋友 账号与设备 设置 设备与安全 清除本机数据 先把身份码抄下来 清除以后，本机的聊天记录、通讯录和身份都会被删掉，删了找不回来。但这个号还能救回来——前提是你手上有这 12 个词。 没有这 12 个词，清除以后这个号就彻底没了：好友、群聊都接不回来，也没有任何人能帮你恢复。 显示我的 12 词身份码尚未记录，暂不删除",
+      "infotips": 0,
+      "honest": 0,
+      "longBlocks": [
+        {
+          "tag": "p",
+          "cls": "nc-hint nc-u-hint-flush nc-u-mb-4",
+          "len": 58,
+          "text": "清除以后，本机的聊天记录、通讯录和身份都会被删掉，删了找不回来。但这个号还能救回来——前提是你手上有这 12 个词。"
+        }
+      ],
+      "techHits": [],
+      "slogans": [],
+      "dialogs": 0
+    },
+    {
+      "name": "privacy",
+      "route": "/privacy",
+      "hash": "#/privacy",
+      "textLen": 228,
+      "text": "NoChat 隐私 端到端加密 我 我 3SR58RXVRW 资料 我的资料 我的二维码 我的身份码 朋友 新的朋友 添加朋友 账号与设备 设置 设备与安全 隐私 默认已经很保守，你可以再收紧一点。 谁能找到我 NC号 · 二维码 · 广场 通过NC号加我 暂未开放 通过二维码加我 暂未开放 在遇见广场被看到 暂未开放 消息 预览 · 已读 · 离线 显示消息内容预览 发送已读回执 接收离线消息 暂未开放 关掉「发送已读回执」，对方就看不到你有没有读。",
+      "infotips": 0,
+      "honest": 0,
+      "longBlocks": [],
+      "techHits": [],
+      "slogans": [],
+      "dialogs": 0
+    },
+    {
+      "name": "account-security",
+      "route": "/account/security",
+      "hash": "#/account/security",
+      "textLen": 117,
+      "text": "NoChat 账号与安全 端到端加密 我 我 3SR58RXVRW 资料 我的资料 我的二维码 我的身份码 朋友 新的朋友 添加朋友 账号与设备 设置 设备与安全 账号与安全 查看身份码 已接入设备 1 台 新设备接入需验证 暂未开放",
+      "infotips": 0,
+      "honest": 0,
+      "longBlocks": [],
+      "techHits": [],
+      "slogans": [],
+      "dialogs": 0
+    },
+    {
+      "name": "add-friend",
+      "route": "/add-friend",
+      "hash": "#/add-friend/no",
+      "textLen": 121,
+      "text": "NoChat 加好友 端到端加密 我 我 3SR58RXVRW 资料 我的资料 我的二维码 我的身份码 朋友 新的朋友 添加朋友 账号与设备 设置 设备与安全 添加好友 查找 NC号是对方在「我」页面显示的号码，输入即可查找，用法类似手机号。",
+      "infotips": 0,
+      "honest": 0,
+      "longBlocks": [],
+      "techHits": [],
+      "slogans": [],
+      "dialogs": 0
+    },
+    {
+      "name": "add-friend-no",
+      "route": "/add-friend/no",
+      "hash": "#/add-friend/no",
+      "textLen": 121,
+      "text": "NoChat 加好友 端到端加密 我 我 3SR58RXVRW 资料 我的资料 我的二维码 我的身份码 朋友 新的朋友 添加朋友 账号与设备 设置 设备与安全 添加好友 查找 NC号是对方在「我」页面显示的号码，输入即可查找，用法类似手机号。",
+      "infotips": 0,
+      "honest": 0,
+      "longBlocks": [],
+      "techHits": [],
+      "slogans": [],
+      "dialogs": 0
+    },
+    {
+      "name": "add-friend-scan",
+      "route": "/add-friend/scan",
+      "hash": "#/add-friend/scan",
+      "textLen": 41,
+      "text": "请在手机上操作 扫一扫只支持手机端；电脑和平板为消费端，不能打开摄像头扫码。 返回",
+      "infotips": 0,
+      "honest": 0,
+      "longBlocks": [],
+      "techHits": [],
+      "slogans": [],
+      "dialogs": 0
+    },
+    {
+      "name": "circle",
+      "route": "/circle",
+      "hash": "#/circle",
+      "textLen": 78,
+      "text": "NoChat 圈子 端到端加密 圈子 视频号 只看视频，上下滑着看 去看看 圈子还是空的 还没有人发布动态 发第一条动态 选择动态 仅显示你加入的圈子动态。",
+      "infotips": 0,
+      "honest": 0,
+      "longBlocks": [],
+      "techHits": [],
+      "slogans": [],
+      "dialogs": 0
+    },
+    {
+      "name": "me-qr",
+      "route": "/me/qr",
+      "hash": "#/me/qr",
+      "textLen": 213,
+      "text": "NoChat 我的二维码 端到端加密 我 我 3SR58RXVRW 资料 我的资料 我的二维码 我的身份码 朋友 新的朋友 添加朋友 账号与设备 设置 设备与安全 我的二维码 我 我 NC号：3SR58RXVRW 他人扫描此码仅可查看我的 NC号名片；添加好友须经本人同意。 NCADD:eyJwIjp7InB1YmtleSI6ImM3YjA3MD… 把这段口令发给朋友，对方在NoChat里粘贴即可加好友 复制口令 保存图片",
+      "infotips": 0,
+      "honest": 0,
+      "longBlocks": [],
+      "techHits": [],
+      "slogans": [],
+      "dialogs": 0
+    },
+    {
+      "name": "me-phrase",
+      "route": "/me/phrase",
+      "hash": "#/me/phrase",
+      "textLen": 313,
+      "text": "NoChat 我的身份码 端到端加密 我 我 3SR58RXVRW 资料 我的资料 我的二维码 我的身份码 朋友 新的朋友 添加朋友 账号与设备 设置 设备与安全 我的身份码 这 12 个词就是你的身份，按顺序抄到纸上。离开或隐藏后需再次验证才能查看。 59 秒后自动隐藏 水井 果汁 星星 星星 放大镜 企鹅 钉子 码头 海星 萤火虫 星空 冰川 复制身份码 身份码丢失后无法找回，NoChat 也帮不了你；不要截图或发给任何人。 立即隐藏 请妥善保存 请抄录于纸或离线保存。请勿截图、粘贴至聊天工具或发送给任何人，包括自称客服者。 隐藏后清空本机显示，不会删除你的身份。 持有者即视为账号所有者。知悉者越多，账号越不安全。",
+      "infotips": 0,
+      "honest": 1,
+      "longBlocks": [],
+      "techHits": [],
+      "slogans": [],
+      "dialogs": 0
+    }
+  ]
+}
