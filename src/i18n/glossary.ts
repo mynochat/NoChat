@@ -108,10 +108,10 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
     note: '照微信：群主/管理员确认后才入群',
   },
   {
-    zh: '发给自己',
-    en: 'Message yourself',
+    zh: '多端传输助手',
+    en: 'Multi-device Transfer',
     kind: 'functional',
-    note: '与"自我副本"→ File Transfer 区分，不混用',
+    note: '原「发给自己」更名（老板 #1040）；与"自我副本"→ File Transfer 区分，不混用',
     forbiddenEn: ['File Transfer', 'Notes to self'],
   },
 ]

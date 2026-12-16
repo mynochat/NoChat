@@ -80,7 +80,7 @@ const peer = computed(() => store.contactList.find(c => c.pubkey === convId.valu
 const group = computed(() => store.groupList.find(g => g.id === convId.value) || null)
 
 const title = computed(() => {
-  if (isSelf.value) return '发给自己'
+  if (isSelf.value) return '多端传输助手'
   if (isGroup.value) return group.value?.name || '群聊'
   return peer.value ? nameOf(peer.value) : '未命名好友'
 })
@@ -208,7 +208,7 @@ function voiceLabel(m: Message): string {
 }
 
 function openProfile() {
-  if (isSelf.value) { flash('这是发给自己的会话，没有对方资料'); return }
+  if (isSelf.value) { flash('这是多端传输助手，没有对方资料'); return }
   if (isGroup.value) { router.push(`/group/${convId.value}`); return }
   if (peer.value) { router.push({ path: '/contacts', query: { c: peer.value.pubkey } }); return }
   flash('对方还没在通讯录里')
@@ -292,7 +292,7 @@ onMounted(async () => {
               <template v-else>我</template>
             </span>
             <span class="pc-row__body">
-              <span class="pc-row__name">发给自己</span>
+              <span class="pc-row__name">多端传输助手</span>
               <span class="pc-row__desc">{{ summary(store.SELF_CONV) }}</span>
             </span>
             <span class="pc-row__aside">

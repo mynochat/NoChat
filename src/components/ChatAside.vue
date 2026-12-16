@@ -23,7 +23,7 @@ const peer = computed(() => store.contactList.find(c => c.pubkey === id.value) |
 const group = computed(() => store.groupList.find(g => g.id === id.value) || null)
 
 const name = computed(() => {
-  if (isSelf.value) return '发给自己'
+  if (isSelf.value) return '多端传输助手'
   if (isGroup.value) return group.value?.name || '群聊'
   return peer.value ? (peer.value.remark || peer.value.profile?.displayName || '未命名好友') : '未命名好友'
 })

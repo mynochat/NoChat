@@ -68,9 +68,9 @@ function timeOf(id: string): string {
 const rows = computed<Row[]>(() => {
   const list: Row[] = [{
     id: store.SELF_CONV,
-    name: '发给自己',
+    name: '多端传输助手',
     summary: summaryOf(lastById.value[store.SELF_CONV]) === '暂无消息'
-      ? '发给自己的消息 · 文件 · 图片'
+      ? '多端传输助手 · 消息 · 文件 · 图片'
       : summaryOf(lastById.value[store.SELF_CONV]),
     time: timeOf(store.SELF_CONV),
     unread: 0,
@@ -270,7 +270,7 @@ onUnmounted(() => { toast.value = '' })
           class="tc__listempty"
           icon="message-square"
           title="还没有会话"
-          description="加个好友，或先往「发给自己」里放点东西。"
+          description="加个好友，或先往「多端传输助手」里放点东西。"
           size="compact"
         />
       </aside>
