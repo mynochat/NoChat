@@ -359,18 +359,13 @@ onMounted(async () => {
 </script>
 
 <template>
-  <section class="nc-page nc-page--list">
+  <section class="nc-page nc-page--list c-feed-page">
     <!-- #1044 微信式：独立「发现」列表页做入口；这里只留返回 + 圈子标题 + 一个发布按钮 -->
     <header class="c-feedtop">
       <button class="nc-icon-btn c-feedtop__back" aria-label="返回" @click="router.push('/circle')">
         <NcIcon name="arrow-left" :size="24" />
       </button>
       <span class="c-feedtop__title">{{ t('home.tab.circle') }}</span>
-      <div class="c-feedtop__acts">
-        <button class="nc-icon-btn c-feedtop__cam" aria-label="发圈子" @click="goPost">
-          <NcIcon name="inbox" :size="23" />
-        </button>
-      </div>
     </header>
     <div class="c-feedscroll">
       <!-- 画布 .cover：平涂山景，不使用渐变 -->
@@ -511,7 +506,7 @@ onMounted(async () => {
         @action="goPost"
       />
     </div>
-    <div v-if="videoToast" class="nc-toast" role="status">{{ videoToast }}</div>
+    <button type="button" class="c-fab" @click="goPost">发动态</button>`n    <div v-if="videoToast" class="nc-toast" role="status">{{ videoToast }}</div>
     <VideoPickerSheet
       v-if="pickerVisible"
       :initial-mode="pickerMode"
@@ -630,4 +625,4 @@ onMounted(async () => {
 .c-editbox { width: 100%; min-height: 74px; margin: 4px 0 6px; padding: 8px 10px; box-sizing: border-box; border: 1px solid var(--primary); border-radius: 8px; background: var(--surface); color: var(--text); font-family: inherit; font-size: 15px; line-height: 1.5; outline: none; resize: vertical; }
 .c-editacts { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 4px; }
 .c-editbtn { padding: 5px 12px; border: 1px solid var(--border, #e2e2e7); border-radius: 8px; background: var(--surface); color: var(--text-secondary); font-size: 13px; font-family: inherit; cursor: pointer; }
-.c-editbtn--primary { border-color: transparent; background: var(--primary); color: #fff; }</style>
+.c-editbtn--primary { border-color: transparent; background: var(--primary); color: #fff; }.c-feed-page { position: relative; }`n.c-fab { position: absolute; right: 14px; bottom: calc(64px + var(--safe-bottom, 0px)); z-index: 4; padding: 9px 16px; border: 0; border-radius: 999px; background: var(--primary, #2f6fed); color: #fff; font-size: 14px; font-weight: 600; font-family: inherit; box-shadow: 0 6px 18px rgba(47,111,237,.32); cursor: pointer; }`n</style>

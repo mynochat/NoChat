@@ -16,7 +16,7 @@ describe('发现页（#1044）', () => {
     expect(c).not.toContain('c-ventry')
     expect(c).toMatch(/c-feedtop__back[\s\S]{0,120}router\.push\('\/circle'\)/)
     const head = c.slice(c.indexOf('<header class="c-feedtop">'), c.indexOf('</header>', c.indexOf('<header class="c-feedtop">')))
-    expect((head.match(/<button/g) || []).length).toBe(2)
+    expect((head.match(/<button/g) || []).length).toBe(1) // #1093 页眉只留返回，功能移到页面内
   })
   it('#1045 封面头像边显示用户昵称（资料昵称，缺省为「我」）', () => {
     const c = readFileSync('src/views/CircleView.vue', 'utf8')

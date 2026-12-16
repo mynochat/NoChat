@@ -146,9 +146,6 @@ onMounted(() => store.refresh())
     <template v-else>
       <header class="nc-header nc-header--top">
         <span class="nc-header__title">{{ t('home.tab.contacts') }}</span>
-        <button class="nc-icon-btn" :aria-label="t('aria.addFriend')" @click="router.push('/add-friend/no')">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10" cy="8" r="3.2"/><path d="M4 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M19 8v6M16 11h6"/></svg>
-        </button>
       </header>
 
       <div v-if="store.contactList.length" class="nc-search">
@@ -204,7 +201,7 @@ onMounted(() => store.refresh())
     </template>
 
     <div v-if="toast" class="nc-toast">{{ toast }}</div>
-  </section>
+        <button type="button" class="nc-contacts-fab" @click="router.push('/add-friend/no')">添加朋友</button>`n</section>
 </template>
 
 <style scoped>
@@ -222,4 +219,4 @@ onMounted(() => store.refresh())
 .nc-mutual-block__avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .nc-mutual-block__empty { margin: var(--space-3) 0 0; font-size: var(--font-xs); color: var(--text-tertiary); }
 
-</style>
+.nc-contacts-page { position: relative; }`n.nc-contacts-fab { position: absolute; right: 14px; bottom: calc(64px + var(--safe-bottom, 0px)); z-index: 4; padding: 9px 16px; border: 0; border-radius: 999px; background: var(--primary, #2f6fed); color: #fff; font-size: 14px; font-weight: 600; font-family: inherit; box-shadow: 0 6px 18px rgba(47,111,237,.32); cursor: pointer; }`n</style>

@@ -193,12 +193,9 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <section class="nc-page nc-page--list">
+  <section class="nc-page nc-page--list nc-msg-page">
     <header class="nc-header nc-header--top">
       <span class="nc-header__title">NoChat</span>
-      <button class="nc-icon-btn" :aria-label="t('aria.newChat')" @click="showMenu = true">
-        <NcIcon name="plus" :size="24"  />
-      </button>
     </header>
 
     <!-- 连不上转话站：如实告诉用户现在收不到新消息，并给一条能走的路（方案 §5 / §6.3） -->
@@ -363,7 +360,7 @@ onUnmounted(() => {
     </div>
 
     <div v-if="toast" class="nc-toast">{{ toast }}</div>
-  </section>
+    <button type="button" class="nc-fab" :aria-label="t('aria.newChat')" @click="showMenu = true">＋</button>`n</section>
 </template>
 
 <style scoped>
@@ -380,5 +377,5 @@ onUnmounted(() => {
 .nc-missed-call__body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .nc-missed-call__title { font-size: 14px; color: var(--text); }
 .nc-missed-call__time { font-size: 12px; color: var(--text-tertiary); }
-</style>
+.nc-msg-page { position: relative; }`n.nc-fab { position: absolute; right: 14px; bottom: calc(64px + var(--safe-bottom, 0px)); z-index: 4; width: 46px; height: 46px; border: 0; border-radius: 50%; background: var(--primary, #2f6fed); color: #fff; font-size: 26px; line-height: 1; font-family: inherit; box-shadow: 0 6px 18px rgba(47,111,237,.32); cursor: pointer; }`n</style>
 
