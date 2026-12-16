@@ -1,0 +1,160 @@
+{
+  "label": "iphone-960d00c-fresh",
+  "at": "2026-12-16T15:20:14.771Z",
+  "dir": "F:\\AI智能体团队\\程序员小T\\_snap_head_960d00c\\dist",
+  "port": 5200,
+  "width": 390,
+  "height": 844,
+  "profile": "F:\\AI智能体团队\\程序员小T\\_boot_identity_probe\\prof-r2",
+  "routes": [
+    {
+      "name": "me",
+      "route": "/me",
+      "hash": "#/me",
+      "textLen": 205,
+      "text": "我 我 我 NC号 · 6JQZJ4P9G4 编辑资料 我的NC号 6JQZJ4P9G4 我的身份码 我的二维码 设置 账号与安全 隐私 我的设备 开启消息提醒 已在浏览器中关闭 来电通知 未开启 扫一扫 外观 语言 互助转话站（实验） 已开启 切后台会断、关页面即下线，仅作救命备用。 本机连通自检 通话中继 未配置 转话站设置 正在连接… 检查更新 关于 NoChat v0.7.2 消息 通讯录 发现 我",
+      "infotips": 0,
+      "honest": 0,
+      "longBlocks": [],
+      "techHits": [],
+      "slogans": [],
+      "dialogs": 0,
+      "res": [
+        "index-Bw8QH428.js",
+        "bootstrap-BcHBGsQq.js",
+        "MeView-1j37plAs.js",
+        "UpgradeFlow-D-sLIJmW.js",
+        "p2p-relay-poc-Pd_mCW-9.js"
+      ]
+    },
+    {
+      "name": "meet-hellos",
+      "route": "/meet/hellos",
+      "hash": "#/meet/hellos",
+      "textLen": 34,
+      "text": "想认识你的人 还没有人跟你打招呼 去广场看看 消息 通讯录 发现 我",
+      "infotips": 0,
+      "honest": 0,
+      "longBlocks": [],
+      "techHits": [],
+      "slogans": [],
+      "dialogs": 0,
+      "res": [
+        "index-Bw8QH428.js",
+        "bootstrap-BcHBGsQq.js",
+        "MeetHelloView-rahp5nNn.js"
+      ]
+    },
+    {
+      "name": "meet",
+      "route": "/meet",
+      "hash": "#/meet/setup",
+      "textLen": 1351,
+      "text": "遇见 你在哪里 国家 阿尔巴尼亚 阿尔及利亚 阿富汗 阿根廷 阿拉伯联合酋长国 阿鲁巴 阿曼 阿塞拜疆 埃及 埃塞俄比亚 爱尔兰 爱沙尼亚 安道尔 安哥拉 安提瓜和巴布达 奥地利 奥兰群岛 澳大利亚 巴巴多斯 巴布亚新几内亚 巴哈马 巴基斯坦 巴拉圭 巴勒斯坦 巴林 巴拿马 巴西 白俄罗斯 百慕大 保加利亚 北馬其頓 贝宁 比利时 冰岛 波多黎各 波兰 波斯尼亚和黑塞哥维那 玻利维亚 伯利兹 博茨瓦纳 博内尔岛、圣尤斯特歇斯和萨巴岛 不丹 布基纳法索 布隆迪 朝鲜 赤道几内亚 丹麦 德国 东帝汶 多哥 多米尼加 多明尼加共和国 俄罗斯 厄瓜多尔 厄立特里亚 法国 法罗群岛 法属波利尼西亚 法属圭亚那 法属南部领地 法属圣马丁 菲律宾 斐济 芬兰 佛得角 冈比亚 刚果 刚果（金） 哥伦比亚 哥斯达黎加 格林纳达 格陵兰岛 格鲁吉亚 根西岛 古巴 瓜德罗普岛 关岛 圭亚那 哈萨克斯坦 海地 韩国 荷兰 黑山 洪都拉斯 基里巴斯 吉布提 吉尔吉斯斯坦 几内亚 几内亚比绍 加拿大 加纳 加蓬 柬埔寨 捷克 津巴布韦 喀麦隆 卡塔尔 开曼群岛 科摩罗 科索沃 科特迪瓦 科威特 克罗地亚 肯尼亚 拉脱维亚 莱索托 黎巴嫩 立陶宛 利比里亚 利比亚 寮人民民主共和国 列支敦士登 留尼汪岛 卢森堡 卢旺达 罗马尼亚 马达加斯加 马恩岛 马尔代夫 马耳他 马拉维 马来西亚 马里 马绍尔群岛 马提尼克",
+      "infotips": 0,
+      "honest": 0,
+      "longBlocks": [],
+      "techHits": [],
+      "slogans": [],
+      "dialogs": 0,
+      "res": [
+        "index-Bw8QH428.js",
+        "bootstrap-BcHBGsQq.js",
+        "MeetSetupView-DvWJ950Z.js",
+        "meet-area-D5diSsUq.js"
+      ]
+    },
+    {
+      "name": "circle",
+      "route": "/circle",
+      "hash": "#/circle",
+      "textLen": 59,
+      "text": "发现 圈子 好友动态与视频 视频号 只看视频，上下滑着看 扫一扫 扫码加好友 遇见 附近与同好 消息 通讯录 发现 我",
+      "infotips": 0,
+      "honest": 0,
+      "longBlocks": [],
+      "techHits": [],
+      "slogans": [],
+      "dialogs": 0,
+      "res": [
+        "index-Bw8QH428.js",
+        "bootstrap-BcHBGsQq.js"
+      ]
+    },
+    {
+      "name": "chat-self",
+      "route": "/chat/self",
+      "hash": "#/chat/self",
+      "textLen": 18,
+      "text": "多端传输助手 直连传文件 还没有消息",
+      "infotips": 0,
+      "honest": 0,
+      "longBlocks": [],
+      "techHits": [],
+      "slogans": [],
+      "dialogs": 0,
+      "res": [
+        "index-Bw8QH428.js",
+        "bootstrap-BcHBGsQq.js",
+        "ChatView-Ti6Sjhy9.js",
+        "useTranslatePrefs-BIzebwt2.js"
+      ]
+    },
+    {
+      "name": "settings",
+      "route": "/settings",
+      "hash": "#/settings",
+      "textLen": 106,
+      "text": "设置 消息通知 语言 简体中文 字体大小 标准 翻译 消息翻译 翻译目标语言 zh-CN 身份码 / NC号 / 系统通知始终不翻译。 关于 关于 NoChat v0.7.2 清除聊天记录 消息 通讯录 发现 我",
+      "infotips": 0,
+      "honest": 0,
+      "longBlocks": [],
+      "techHits": [],
+      "slogans": [],
+      "dialogs": 0,
+      "res": [
+        "index-Bw8QH428.js",
+        "bootstrap-BcHBGsQq.js",
+        "SettingsView-H9gYxcL8.js",
+        "useTranslatePrefs-BIzebwt2.js"
+      ]
+    },
+    {
+      "name": "contacts",
+      "route": "/contacts",
+      "hash": "#/contacts",
+      "textLen": 62,
+      "text": "通讯录 新的朋友 群聊 通讯录为空 这里还不提供查找。请先添加你认识的人。 添加第一位好友 添加朋友 消息 通讯录 发现 我",
+      "infotips": 0,
+      "honest": 0,
+      "longBlocks": [],
+      "techHits": [],
+      "slogans": [],
+      "dialogs": 0,
+      "res": [
+        "index-Bw8QH428.js",
+        "bootstrap-BcHBGsQq.js"
+      ]
+    },
+    {
+      "name": "me-qr",
+      "route": "/me/qr",
+      "hash": "#/me/qr",
+      "textLen": 147,
+      "text": "我的二维码 我 我 NC号：6JQZJ4P9G4 他人扫描此码仅可查看我的 NC号名片；添加好友须经本人同意。 NCADD:eyJwIjp7InB1YmtleSI6IjJmZmQ0M2… 把这段口令发给朋友，对方在NoChat里粘贴即可加好友 复制口令 扫一扫 保存图片 消息 通讯录 发现 我",
+      "infotips": 0,
+      "honest": 0,
+      "longBlocks": [],
+      "techHits": [],
+      "slogans": [],
+      "dialogs": 0,
+      "res": [
+        "index-Bw8QH428.js",
+        "bootstrap-BcHBGsQq.js",
+        "MyQrView-Dy52iOv0.js",
+        "spread-CP4cRWpF.js",
+        "qr-BU3px5nF.js"
+      ]
+    }
+  ]
+}
