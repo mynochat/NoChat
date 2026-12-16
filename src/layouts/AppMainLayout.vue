@@ -23,7 +23,7 @@ const title = computed(() => String((route.meta as Record<string, unknown>).titl
 const quickTabs = [
   { path: '/messages', label: '消息', key: 'messages', icon: 'message-square' },
   { path: '/contacts', label: '通讯录', key: 'contacts', icon: 'users' },
-  { path: '/circle', label: '圈子', key: 'circles', icon: 'circle' },
+  { path: '/circle', label: '发现', key: 'circles', icon: 'circle' },
   { path: '/meet', label: '遇见', key: 'meet', icon: 'compass' },
   { path: '/me', label: '我', key: 'me', icon: 'user' },
 ] as const
@@ -31,7 +31,7 @@ const quickTabs = [
 const tabs = [
   { path: '/messages', label: '消息', key: 'messages' },
   { path: '/contacts', label: '通讯录', key: 'contacts' },
-  { path: '/circle', label: '圈子', key: 'circles' },
+  { path: '/circle', label: '发现', key: 'circles' },
   { path: '/me', label: '我', key: 'me' },
 ] as const
 

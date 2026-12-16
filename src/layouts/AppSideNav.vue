@@ -29,7 +29,7 @@ interface RailItem {
 const items: readonly RailItem[] = [
   { path: '/messages', label: '消息', key: 'messages', icon: 'message-square', ncIcon: 'message-square' },
   { path: '/contacts', label: '通讯录', key: 'contacts', icon: 'users', ncIcon: 'users' },
-  { path: '/circle', label: '圈子', key: 'circles', icon: 'circle', ncIcon: 'message-square' },
+  { path: '/circle', label: '发现', key: 'circles', icon: 'circle', ncIcon: 'message-square' },
   { path: '/meet', label: '遇见', key: 'meet', icon: 'compass', ncIcon: 'user' },
   { path: '/me', label: '我', key: 'me', icon: 'user', ncIcon: 'user' },
 ]

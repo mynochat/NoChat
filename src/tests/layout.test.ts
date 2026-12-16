@@ -251,3 +251,18 @@ describe('50 个 UI 族 · 全部进三端壳', () => {
     for (const p of ['/v', '/v/pub1', '/v/pub1/q1']) expect(resolvePane(p).bare).toBe(true)
   })
 })
+
+describe('底部导航文案（#973）', () => {
+  it('手机底部 Tab 为 消息 / 通讯录 / 发现 / 我（圈子改名发现）；平板/PC 导轨同步', () => {
+    const src = readFileSync('src/layouts/AppMainLayout.vue', 'utf8')
+    const m = src.match(/const tabs = \[([\s\S]*?)\] as const/)
+    expect(m).toBeTruthy()
+    for (const s of ["label: '消息'", "label: '通讯录'", "label: '发现'", "label: '我'"]) expect(m![1]).toContain(s)
+    expect(m![1]).not.toContain("label: '圈子'")
+    const quick = src.match(/const quickTabs = \[([\s\S]*?)\] as const/)
+    expect(quick![1]).toContain("label: '发现'")
+    const rail = readFileSync('src/layouts/AppSideNav.vue', 'utf8')
+    expect(rail).toContain("label: '发现'")
+    expect(rail).not.toContain("label: '圈子'")
+  })
+})
