@@ -309,36 +309,30 @@ svg { display: block; flex: none; }
 .nc-msg--self { flex-direction: row-reverse; }
 /* 画布消息头像 38×38 radius 5 */
 .nc-msg .nc-avatar { width: 38px; height: 38px; flex: 0 0 38px; border-radius: 8px; font-size: var(--font-sm); }
-.nc-msg__body { max-width: 70%; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
+.nc-msg__body { max-width: 78%; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
 .nc-msg--self .nc-msg__body { align-items: flex-end; }
 .nc-msg__sender { font-size: 12px; color: var(--text-tertiary); margin: 0 0 4px; }
 .nc-msg--self .nc-msg__sender { text-align: right; }
 /* 画布 .chat-time：11 号、--text-3、居中、margin 2 0 */
 .nc-chat__time { text-align: center; font-size: 11px; color: var(--text-tertiary); margin: 2px 0; }
+/* #1105：气泡改成 AgentChat 群同款——奶油白/暖橙渐变、非对称圆角、无尖头、宽度随内容不被压成单字换行 */
 .nc-bubble {
-  max-width: 100%; padding: 10px 12px; position: relative;
-  border-radius: 8px;
-  background: var(--bubble-other);
-  border: 1px solid var(--row-line); color: var(--bubble-other-ink);
-  font-size: 14px; line-height: 1.55; word-break: break-word; white-space: pre-wrap;
+  position: relative; width: fit-content; max-width: 100%;
+  padding: 10px 14px 11px;
+  border-radius: 4px 16px 16px 16px;
+  background: #fffdf9;
+  border: 1px solid #e0d8cc; color: #353a3e;
+  box-shadow: 0 2px 6px rgba(67, 53, 36, .06);
+  font-size: 14.5px; line-height: 1.65; word-break: break-word; overflow-wrap: anywhere; white-space: pre-wrap;
 }
-/* 自己气泡：画布微信绿 #95ec69 / 暗色 #1e4d3a，与品牌蓝无关 */
 .nc-msg--self .nc-bubble {
-  background: var(--bubble-self); border-color: var(--bubble-self-line); color: var(--bubble-self-ink);
+  border-radius: 16px 4px 16px 16px;
+  border-color: #ad4b2e;
+  background: linear-gradient(145deg, #c86140, #b74f31);
+  box-shadow: 0 8px 22px rgba(171, 73, 44, .18);
+  color: #fff9f4;
 }
-/* 气泡小尖头指向头像（画布返工项：必须可见） */
-.nc-bubble::after {
-  content: ''; position: absolute; top: 12px; width: 0; height: 0;
-  border-style: solid; border-color: transparent;
-}
-.nc-msg--self .nc-bubble::after {
-  right: -9px; border-width: 6px 0 6px 9px;
-  border-left-color: var(--bubble-self); border-right-color: transparent;
-}
-.nc-msg:not(.nc-msg--self) .nc-bubble::after {
-  left: -9px; border-width: 6px 9px 6px 0;
-  border-right-color: var(--bubble-other); border-left-color: transparent;
-}
+.nc-bubble::after, .nc-msg--self .nc-bubble::after, .nc-msg:not(.nc-msg--self) .nc-bubble::after { display: none; }
 /* 图片/表情气泡：画布 .bubble.img / .bubble.emoji 无尖头 */
 .nc-bubble--image { padding: 0; overflow: visible; }
 .nc-bubble--image img { width: 160px; height: 104px; max-width: 240px; max-height: 240px; border-radius: 8px; object-fit: cover; }
@@ -1637,3 +1631,7 @@ svg { display: block; flex: none; }
 .nc-sw::after { content: ''; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: left .18s; }
 .nc-sw--on { background: #07c160; }
 .nc-sw--on::after { left: 20px; }
+
+/* #1105：暗色主题下 AgentChat 同款气泡（自家气泡保持暖橙渐变） */
+html[data-theme="dark"] .nc-bubble { background: #262a30; border-color: #3a4048; color: #eef0f3; box-shadow: 0 2px 6px rgba(0,0,0,.25); }
+html[data-theme="dark"] .nc-msg--self .nc-bubble { background: linear-gradient(145deg, #c86140, #b74f31); border-color: #ad4b2e; color: #fff9f4; box-shadow: 0 8px 22px rgba(0,0,0,.32); }

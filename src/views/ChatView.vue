@@ -783,8 +783,7 @@ onUnmounted(() => {
 <style scoped>
 /* 批次2视觉接线 */
 
-.nc-page--chat .nc-bubble { max-width: 72%; border-radius: 12px; }
-.nc-page--chat .nc-msg--self .nc-bubble { background: var(--bg-subtle); color: var(--text); border: 1px solid var(--border); }
+/* #1105：气泡样式统一走 theme.css 的 AgentChat 同款（不再局部覆盖成灰底方泡） */
 .nc-page--chat .nc-chat__time { font-size: 12px; color: var(--text-tertiary); }
 
 
