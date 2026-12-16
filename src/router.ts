@@ -1,5 +1,6 @@
 import { createRouter, createWebHashHistory, type RouteRecordRaw, type RouteLocation, type RouteLocationRaw } from 'vue-router'
 import { useAppStore } from './stores/app'
+import { readIdentityHint } from './core/db'
 
 /**
  * 首启落地分家（纯函数，便于确定性单测）：
@@ -87,9 +88,12 @@ export function correctEntryAfterInit(input: {
 }
 
 /** 无身份时 '/' 与通配不得裸落 /messages 空壳（首启统一回欢迎页）。 */
-function landingRoute(): string {
+export function landingRoute(): string {
   let hasIdentity = false
   try { hasIdentity = !!useAppStore().myPub } catch { /* 冷启动 store 未就绪 */ }
+  // #986 P2：store.init() 完成前 myPub 为空 → 用同步身份提示兜底，已登录用户冷启直接落主壳，
+  // 不再先跳 /add-device?role=new 再纠回（慢机可能闪一下登录页）。提示过期时由 correctEntryAfterInit 纠偏。
+  if (!hasIdentity) { try { hasIdentity = readIdentityHint() } catch { /* ignore */ } }
   const ua = typeof navigator !== 'undefined' ? navigator.userAgent : ''
   const touchTablet = typeof navigator !== 'undefined' && /Macintosh/i.test(ua)
     && (navigator as Navigator & { maxTouchPoints?: number }).maxTouchPoints > 1

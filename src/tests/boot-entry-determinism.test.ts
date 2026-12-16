@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { correctEntryAfterInit } from '../router'
+import { correctEntryAfterInit, landingRoute } from '../router'
 
 // V080-pc-01 根因回归：冷启动深链被 App.onMounted 的 route.path='/' 竞态覆盖，且 {path:'/install?mode=desktop'} 会吞 query。
 describe('冷启动入口确定性（V080-pc-01）', () => {
@@ -36,6 +36,12 @@ describe('冷启动纠偏：有身份重开不得再回登录码入口（V080-pc
   it('有身份停在 /identity 或 /add-device（非批准端）→ /messages', () => {
     expect(correctEntryAfterInit({ ...base, path: '/identity' })).toBe('/messages')
     expect(correctEntryAfterInit({ ...base, path: '/add-device' })).toBe('/messages')
+  })
+  it('冷启同步提示：localStorage 有身份提示时根地址直接落 /messages（不先跳登录页）', () => {
+    try { localStorage.setItem('nochat:has-identity', '1') } catch {}
+    expect(landingRoute()).toBe('/messages')
+    try { localStorage.removeItem('nochat:has-identity') } catch {}
+    expect(landingRoute()).toBe('/install?mode=desktop')
   })
   it('有身份已在 /messages、/pc、/tablet 等主壳 → 不动（null）', () => {
     for (const p of ['/messages', '/pc', '/tablet', '/circle', '/me']) {

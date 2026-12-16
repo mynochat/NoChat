@@ -144,9 +144,23 @@ export async function purgeLegacyControlKeys(): Promise<void> {
 }
 
 // --- identity ---
+// #986 P2：同步身份提示（localStorage），供 router 在 store.init() 完成前判断「已登录」——
+// 已装 PWA 冷启直接落主壳，不再先跳 /add-device?role=new 再纠回。真值仍以 IndexedDB 为准。
+const IDENTITY_HINT_KEY = 'nochat:has-identity'
+function setIdentityHint(on: boolean) {
+  try {
+    if (typeof localStorage === 'undefined') return
+    if (on) localStorage.setItem(IDENTITY_HINT_KEY, '1')
+    else localStorage.removeItem(IDENTITY_HINT_KEY)
+  } catch { /* 隐私模式等忽略 */ }
+}
+export function readIdentityHint(): boolean {
+  try { return typeof localStorage !== 'undefined' && localStorage.getItem(IDENTITY_HINT_KEY) === '1' } catch { return false }
+}
 export async function saveIdentity(id: StoredIdentity) {
   const full = { ...id, seedHash: await sha256Hex(id.seedHex) }
   ;(await db()).put('kv', full, 'identity')
+  setIdentityHint(true)
 }
 export async function getIdentity(): Promise<StoredIdentity | undefined> {
   const id = await (await db()).get('kv', 'identity')
@@ -154,6 +168,7 @@ export async function getIdentity(): Promise<StoredIdentity | undefined> {
   // 老数据没有摘要 → 补写一个；有摘要但校验不过 → 身份被篡改，拒绝使用
   if (!id.seedHash) { id.seedHash = await sha256Hex(id.seedHex); await (await db()).put('kv', id, 'identity') }
   else if (id.seedHash !== await sha256Hex(id.seedHex)) throw new Error('身份数据校验失败，可能被篡改')
+  setIdentityHint(true)
   return id
 }
 /** 显式校验种子完整性（UI 在展示身份码前调用）。 */
@@ -171,7 +186,7 @@ export async function closeForTest(): Promise<void> {
   if (dbp) { const d = await dbp; d.close(); dbp = null }
 }
 
-export async function clearAll() { const d = await db(); for (const s of ['kv','contacts','groups','messages','relays','profiles'] as const) await d.clear(s) }
+export async function clearAll() { const d = await db(); for (const s of ['kv','contacts','groups','messages','relays','profiles'] as const) await d.clear(s); setIdentityHint(false) }
 
 // --- contacts ---
 export async function putContact(c: Contact) { (await db()).put('contacts', c) }
