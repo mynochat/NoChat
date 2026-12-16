@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import NcEmptyState from '../components/NcEmptyState.vue'
+import NcInfoTip from '../components/NcInfoTip.vue'
 import NcIcon from '../components/NcIcon.vue'
 import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -197,7 +198,7 @@ function onMessageRecalledEvent(e: Event) {
 async function doTranslate(m: Message) {
   transMenu.value = null
   if (m.type !== 'text' || !m.plaintext) return
-  if (checkNeverTranslate(m.plaintext)) { flash(t('chat.trans.neverTranslate')); return }
+  if (checkNeverTranslate(m.plaintext)) return
   if (transBusy.value.has(m.id)) return
   transBusy.value.add(m.id)
   try {
@@ -582,14 +583,9 @@ onUnmounted(() => {
         v-if="!store.messages.length"
         icon="message-square"
         :title="t('chat.empty.title')"
-        :description="isSelf ? '发给自己的消息会同步到你的其他设备，可当文件传输助手用。' : t('chat.empty.desc')"
-        :action-label="!isSelf ? t('chat.sayHello') : ''"
+        :action-label="isSelf ? '' : t('chat.sayHello')"
         @action="sendHello"
-      >
-        <template v-if="!isSelf" #actions>
-          <button class="nc-btn nc-btn--ghost nc-btn--block" @click="router.push('/add-friend/no')">{{ t('chat.goAddFriend') }}</button>
-        </template>
-      </NcEmptyState>
+      />
       <div v-for="m in store.messages" :key="m.id" :id="'msg-' + m.id" class="nc-msg"
         :class="{ 'nc-msg--self': m.from === store.myPub, 'nc-msg--selecting': selectMode }"
         @click="selectMode && toggleSelect(m.id)"
@@ -715,10 +711,12 @@ onUnmounted(() => {
     <!-- 直连传文件：同一 WiFi 下设备间直连，不经服务器 -->
     <div v-if="directOpen" class="nc-overlay" @click.self="directOpen = false">
       <div class="nc-sheet">
-        <div class="nc-sheet__title">{{ t('chat.direct.title') }}</div>
-        <p class="nc-hint nc-u-hint-flush nc-u-mb-3">{{ t('chat.direct.desc') }}</p>
+        <div class="nc-sheet__title nc-sheet__title--row">
+          {{ t('chat.direct.title') }}
+          <NcInfoTip title="直连传文件" body="同一 WiFi 下设备直连传输，不经过服务器；需先在「我 → 设备」配对另一台设备" />
+        </div>
 
-        <NcEmptyState v-if="!store.deviceList.length" :title="t('chat.direct.noDevice')" :description="t('chat.direct.addDeviceHint')" size="compact" />
+        <NcEmptyState v-if="!store.deviceList.length" :title="t('chat.direct.noDevice')" size="compact" />
         <template v-else>
           <div class="nc-direct-devices">
             <button v-for="d in store.deviceList" :key="d.id" class="nc-direct-device"
@@ -870,6 +868,7 @@ onUnmounted(() => {
 .nc-compose__input { min-width: 0; height: 38px; min-height: 38px; padding: 8px 12px; font-size: 15px; line-height: 1.4; }
 .nc-compose__tools { display: flex; align-items: center; gap: 18px; padding: 12px 4px 8px; border-top: 1px solid var(--row-line); }
 .nc-compose__tool { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; min-width: 48px; color: var(--text-secondary); font-size: 11px; cursor: pointer; }
+.nc-sheet__title--row { display: flex; align-items: center; gap: 6px; }
 </style>
 
 

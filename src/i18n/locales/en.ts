@@ -805,7 +805,7 @@ export const en = {
   'chat.trans.neverTranslate': "Identity Code / NC ID / system notices are not translated",
   'chat.trans.cannot': "This message can't be translated",
   'chat.trans.cloud': "Translated (cloud)",
-  'chat.trans.cloudConsent': "Cloud translation sends message text to a third-party service (data leaves your device). Only enable it when on-device translation isn't available; you can turn it off anytime. Agree?",
+  'chat.trans.cloudConsent': "Cloud translation sends message text to a third-party service (data leaves your device). You can turn it off anytime. Agree?",
   'chat.trans.local': "Translated (on device)",
   'chat.trans.fail': "Translation failed. Try again",
   'chat.copy.fail': "Copy failed",

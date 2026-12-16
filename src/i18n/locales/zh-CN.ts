@@ -727,7 +727,7 @@ export const zhCN = {
   'chat.trans.neverTranslate': "身份码 / NC号 / 系统通知不参与翻译",
   'chat.trans.cannot': "这条消息无法翻译",
   'chat.trans.cloud': "已翻译（云端）",
-  'chat.trans.cloudConsent': "云端翻译会把消息正文发送到第三方服务（数据出境）。本地翻译不可用时才需开启，你随时可以关闭。是否同意？",
+  'chat.trans.cloudConsent': "云端翻译会把消息正文发送到第三方服务（数据出境），你随时可以关闭。是否同意？",
   'chat.trans.local': "已翻译（本地）",
   'chat.trans.fail': "翻译失败，请重试",
   'chat.copy.fail': "复制失败",

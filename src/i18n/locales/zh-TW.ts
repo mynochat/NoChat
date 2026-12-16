@@ -730,7 +730,7 @@ export const zhTW = {
   'chat.trans.neverTranslate': "身份碼 / NC號 / 系統通知不參與翻譯",
   'chat.trans.cannot': "這則訊息無法翻譯",
   'chat.trans.cloud': "已翻譯（雲端）",
-  'chat.trans.cloudConsent': "雲端翻譯會把訊息內容傳送到第三方服務（資料出境）。本機翻譯不可用時才需開啟，你隨時可以關閉。是否同意？",
+  'chat.trans.cloudConsent': "雲端翻譯會把訊息內容傳送到第三方服務（資料出境），你隨時可以關閉。是否同意？",
   'chat.trans.local': "已翻譯（本機）",
   'chat.trans.fail': "翻譯失敗，請再試一次",
   'chat.copy.fail': "複製失敗",

@@ -101,7 +101,7 @@ describe('翻译 UI 接线 · ChatView 静态契约', () => {
 
   it('全局翻译开关 + 目标语言已迁到设置页（我 → 设置）', () => {
     expect(settingsView).toContain('chat.trans.title')
-    expect(settingsView).toContain('chat.trans.autoDesc')
+    expect(settingsView).not.toContain('chat.trans.autoDesc')
     expect(settingsView).toContain('chat.trans.targetLang')
     expect(settingsView).toContain('toggleTranslate')
     expect(settingsView).toContain('CLOUD_CONSENT_KEY')
@@ -113,7 +113,7 @@ describe('翻译 UI 接线 · ChatView 静态契约', () => {
   })
 
   it('永不翻译命中只提示，云端需数据出境同意', () => {
-    expect(chatView).toContain('chat.trans.neverTranslate')  // 不参与翻译（i18n key）
+    expect(chatView).not.toContain('chat.trans.neverTranslate')  // #950：命中不翻译时静默跳过，不再弹提示
     expect(chatView).toContain('CLOUD_CONSENT_KEY')
     expect(chatView).toContain('cloudConsentPrompt')
   })

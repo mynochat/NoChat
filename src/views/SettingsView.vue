@@ -145,7 +145,6 @@ onMounted(() => {
             <span class="nc-switch__track"></span>
           </label>
         </div>
-        <div class="nc-cell__note">{{ t('chat.trans.autoDesc') }}</div>
         <div class="nc-cell" role="button" tabindex="0" @click="showLangPicker = !showLangPicker">
           <NcIcon class="nc-cell__ico" name="message-square" :size="20" />
           <span class="nc-cell__label">{{ t('chat.trans.targetLang') }}</span>
