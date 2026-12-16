@@ -21,3 +21,15 @@ describe('圈子本机动态存储（#1047）', () => {
     expect(view).not.toContain('${p.owner}|${p.text}|${p.imgs.length}')
   })
 })
+describe('自己发的圈子动态可修改/删除（#1057）', () => {
+  it('发布带 q、编辑/删除按钮、tombstone 1022 调用', () => {
+    const post = readFileSync('src/views/CirclePostView.vue', 'utf8')
+    const view = readFileSync('src/views/CircleView.vue', 'utf8')
+    expect(post).toContain('saveMine(body, pics, q)')
+    expect(view).toContain('async function deleteMyPost')
+    expect(view).toContain('async function saveEdit')
+    expect(view).toContain('tombstoneCirclePost')
+    expect(view).toContain('c-mytools')
+    expect(view).toContain('c-editbox')
+  })
+})
