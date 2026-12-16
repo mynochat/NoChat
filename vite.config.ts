@@ -73,7 +73,7 @@ export default defineConfig({
         // nochat-seed.html 是离线种子分发文件，不是运行时资源，不进 precache。
         // （此前用 maximumFileSizeToCacheInBytes 提限放它进 precache，injectManifest 后改为直接排除。）
         // 安装用大 PNG（512/180）不进预缓存：只有装到桌面/加主屏时按需取，不拖慢首屏 logo。
-        globIgnores: ['**/nochat-seed.html', '**/nc-round-v5.png', '**/nc-maskable-v5.png', '**/nc-touch-180.png']
+        globIgnores: ['**/nochat-seed.html', '**/nc-round-v5.png', '**/nc-maskable-v5.png'] // nc-touch-180（压到 ~11KB）保留预缓存：iOS 分享加主屏秒出图标
       }
     })
   ],
@@ -94,4 +94,5 @@ export default defineConfig({
     testTimeout: 30000
   }
 } as any)
+
 

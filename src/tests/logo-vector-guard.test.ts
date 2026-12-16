@@ -74,9 +74,12 @@ describe('Logo 全站矢量守卫（2026-12-15 老板反馈「logo 加载极慢�
     }
   })
 
-  it('SW 预缓存不再携带安装用大 PNG（512/180），只预缓存矢量 logo', () => {
+
+  it('iOS 加主屏 180 PNG 压缩到极小并纳入 SW 预缓存（避免分享面板先出 N 占位）；512/maskable 仍不预缓存', () => {
     const c = read('vite.config.ts')
-    expect(c).toMatch(/includeAssets: \['nc-logo-vector\.svg'\]/)
-    expect(c).toContain("globIgnores: ['**/nochat-seed.html', '**/nc-round-v5.png', '**/nc-maskable-v5.png', '**/nc-touch-180.png']")
+    expect(c).toContain("includeAssets: ['nc-logo-vector.svg']")
+    expect(c).toContain("globIgnores: ['**/nochat-seed.html', '**/nc-round-v5.png', '**/nc-maskable-v5.png']")
+    expect(statSync('public/nc-touch-180.png').size).toBeLessThan(20 * 1024)
+    expect(read('index.html')).toContain('rel="preload" as="image" type="image/png" href="./nc-touch-180.png"')
   })
 })

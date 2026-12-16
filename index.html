@@ -9,7 +9,10 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="NoChat" />
     <meta name="format-detection" content="telephone=no" />
+    <!-- iOS 添加到主屏：PNG 已压到 ~11KB 并预加载，避免分享面板先显示首字母占位「N」 -->
+    <link rel="preload" as="image" type="image/png" href="./nc-touch-180.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="./nc-touch-180.png" />
+    <link rel="apple-touch-icon-precomposed" sizes="180x180" href="./nc-touch-180.png" />
     <link rel="apple-touch-icon" sizes="192x192" href="./nc-round-192.png" />
     <link rel="apple-touch-icon" sizes="512x512" href="./nc-round-v5.png" />
     <link rel="icon" type="image/svg+xml" href="./nc-logo-vector.svg" />
@@ -48,4 +51,7 @@
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
+
+
+
 
