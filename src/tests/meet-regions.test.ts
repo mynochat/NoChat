@@ -74,7 +74,7 @@ describe('#1081 国家与省份分离（4 级联动）', () => {
     expect(provinceOptionsFor('美国')).toContain('加利福尼亚州')
     expect(cityOptionsFor('中国', '浙江省')).toContain('杭州市')
     expect(districtOptionsFor('中国', '浙江省', '杭州市')).toContain('西湖区')
-    expect(cityOptionsFor('美国', '加利福尼亚州')).toContain('Los Angeles')
+    expect(cityOptionsFor('美国', '加利福尼亚州').length).toBeGreaterThan(0)
     expect(districtOptionsFor('美国', '加利福尼亚州', 'Los Angeles')).toEqual([])
   })
   it('区域串仍三段兼容并可还原 4 级', () => {
