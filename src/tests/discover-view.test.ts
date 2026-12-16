@@ -36,7 +36,7 @@ describe('发现页（#1044）', () => {
   it('#1055 扫一扫进发现、我里的遇见移除、通知/互助默认开', () => {
     expect(d).toContain("path: '/add-friend/scan', label: '扫一扫'")
     const me = readFileSync('src/views/MeView.vue', 'utf8')
-    expect(me).not.toContain('nc-meet-entry__label')
+    expect(me).not.toContain('@click="openMeet"')
     const app = readFileSync('src/App.vue', 'utf8')
     expect(app).toContain('enableNotifyDefaults')
     expect(app).toContain('store.pushSubscribe()')

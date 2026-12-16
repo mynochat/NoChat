@@ -441,8 +441,5 @@ onActivated(() => { loadMyProfile(); void store.meetRefresh() })
 .nc-turn-hint { margin: 8px 0 0; font-size: 11px; color: var(--text-tertiary); line-height: 1.4; }
 .nc-push-test { margin-left: 8px; border: 0; background: transparent; color: var(--primary); font-size: 12px; cursor: pointer; flex: none; }
 
-.nc-meet-entry__label { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.nc-meet-entry__sub { color: var(--text-tertiary); font-size: 11px; }
-.nc-meet-entry__badge { min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--primary); color: var(--on-primary); font-size: 10px; line-height: 16px; text-align: center; }
 </style>
 
