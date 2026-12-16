@@ -126,7 +126,7 @@ export function desktopInstallInstructions(ua: string): DesktopInstallInstructio
         '也可以点右上角「⋯」→「应用」→「将此站点作为应用安装」。',
         '在弹窗里点「安装」。装好后从桌面或开始菜单打开 NoChat。',
       ],
-      note: '安装后是独立窗口，不显示地址栏；可在 Edge 的「应用」页管理或卸载。',
+      note: '',
     }
   }
   if (b === 'Chrome') {
@@ -139,7 +139,7 @@ export function desktopInstallInstructions(ua: string): DesktopInstallInstructio
         '也可以点右上角「⋮」→「投放、保存和分享」→「将页面安装为应用…」→ 点「安装」。',
         '旧版 Chrome：点「⋮」→「保存并分享」→「创建快捷方式…」，勾选「在窗口中打开」后点「创建」。',
       ],
-      note: '安装后从桌面或开始菜单打开 NoChat；可在 chrome://apps 里卸载。',
+      note: '',
     }
   }
   if (b === 'Opera') {
@@ -151,7 +151,7 @@ export function desktopInstallInstructions(ua: string): DesktopInstallInstructio
         '点地址栏左侧的「安装」图标，或打开菜单 →「安装为应用」。',
         '在弹窗里点「安装」。装好后从桌面或开始菜单打开 NoChat。',
       ],
-      note: '安装后是独立窗口；可在 Opera 的应用管理里卸载。',
+      note: '',
     }
   }
   if (b === 'Firefox') {

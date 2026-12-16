@@ -97,7 +97,7 @@ describe('PWA 安装元数据与缓存修复静态守卫', () => {
     expect(v).toMatch(/tabletMode/)
     expect(v).toMatch(/!tabletMode/)
     // 批 1：安装引导三态（一键安装 / 无安装事件 / 已安装成功）+ 手机安装二维码
-    expect(v).toMatch(/暂时不安装？直接接入已有身份/)
+    expect(v).not.toMatch(/暂时不安装？直接接入已有身份/)
     expect(v).toMatch(/改用 Chrome \/ Edge 安装/)
     expect(v).toMatch(/已安装到这台电脑，请从桌面或开始菜单打开 NoChat/)
     expect(v).toMatch(/用手机相机扫一扫，安装到手机/)

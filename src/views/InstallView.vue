@@ -13,7 +13,6 @@ import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { doInstall, getInstallState } from '../core/install'
 import { detectInstallGuide, desktopInstallInstructions, type InstallGuide } from '../core/install-guide'
-import { VERSION } from '../core/update'
 import { useI18n } from '../i18n/composables/useI18n'
 
 const router = useRouter()
@@ -214,10 +213,7 @@ function goInstallGuide() { router.replace('/install?mode=desktop') }
               <li><NcIcon name="users" :size="18" /><span>好友聊天，不受监管</span></li>
               <li><NcIcon name="shield" :size="18" /><span>惟一账号，永不被封</span></li>
             </ul>
-            <div class="pcw-brand__foot">
-              <p>12 词身份码只在本机校验</p>
-              <p>v{{ VERSION }} · 开源客户端 · 无账号体系</p>
-            </div>
+
           </aside>
 
           <main class="pcw-brand__right">
@@ -237,8 +233,7 @@ function goInstallGuide() { router.replace('/install?mode=desktop') }
               <button class="pcw-brand__cta" :disabled="busy" @click="onDesktopInstall">
                 {{ busy ? '正在唤起安装…' : (guide.installable ? '安装 NoChat 到这台电脑' : '改用 Chrome / Edge 安装') }}
               </button>
-              <p class="pcw-brand__cta-sub">从桌面或开始菜单打开，独立窗口运行</p>
-              <button class="pcw-brand__skip" @click="continueToLogin">暂时不安装？直接接入已有身份 →</button>
+
               <button v-if="guide.canOneTap && !showSteps" class="install__link pcw-brand__more" @click="showSteps = true">没弹出安装界面？看手动安装步骤</button>
               <p v-if="note" class="pcw-guide__hint">{{ note }}</p>
 
@@ -248,7 +243,7 @@ function goInstallGuide() { router.replace('/install?mode=desktop') }
                 <ol>
                   <li v-for="(st, i) in desktopSteps.steps" :key="i">{{ st }}</li>
                 </ol>
-                <p class="pcw-guide__hint">{{ desktopSteps.note }}</p>
+                <p v-if="desktopSteps.note" class="pcw-guide__hint">{{ desktopSteps.note }}</p>
               </section>
             </template>
 
@@ -257,7 +252,6 @@ function goInstallGuide() { router.replace('/install?mode=desktop') }
               <img v-if="phoneQr" class="pcw-brand__qr" :src="phoneQr" alt="扫码打开 NoChat 并安装到手机" />
               <div class="pcw-brand__phone-txt">
                 <p class="pcw-brand__phone-title">用手机相机扫一扫，安装到手机</p>
-                <p class="pcw-brand__phone-sub">扫一扫打开分布式中继页，安装到手机</p>
               </div>
             </div>
           </main>
