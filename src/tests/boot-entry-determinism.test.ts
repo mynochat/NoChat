@@ -15,7 +15,7 @@ describe('冷启动入口确定性（V080-pc-01）', () => {
     expect(app).toContain('const r = router.resolve(target)')
     expect(app).toContain('query: { ...r.query, ...extraQuery }')
     expect(app).toContain('const corrected = correctEntryAfterInit(')
-expect(app).toContain('replaceEntry(corrected')
+    expect(app).toContain('replaceEntry(corrected')
   })
 })
 
@@ -29,7 +29,7 @@ describe('冷启动纠偏：有身份重开不得再回登录码入口（V080-pc
   it('已装 PWA（Windows）冷启停在 /install?mode=desktop → 纠回主壳 /messages', () => {
     expect(correctEntryAfterInit({ ...base, path: '/install' })).toBe('/messages')
   })
-  it('手机已装 PWA 冷启 '/' 首跳 /identity 或 /install（有身份）→ 也纠回 /messages', () => {
+  it('手机已装 PWA 冷启根地址首跳 /identity 或 /install（有身份）→ 也纠回 /messages', () => {
     expect(correctEntryAfterInit({ ...base, ua: IPHONE, path: '/identity' })).toBe('/messages')
     expect(correctEntryAfterInit({ ...base, ua: IPHONE, path: '/install' })).toBe('/messages')
   })

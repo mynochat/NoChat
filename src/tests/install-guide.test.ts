@@ -86,13 +86,13 @@ describe('PWA 安装元数据与缓存修复静态守卫', () => {
     expect(v).toMatch(/一种更安静的聊天方式/)
     expect(v).toMatch(/想聊就聊/)
     expect(v).toMatch(/去中心化 永不封号/)
-    expect(v).toMatch(/这台电脑还没有身份/)
-    // 批 1 设计稿 NC-417/418：接入方式选择
-    expect(v).toMatch(/用手机上的 NoChat 接入，或输入 12 词身份码/)
-    expect(v).toMatch(/登录码接入/)
-    expect(v).toMatch(/显示登录码/)
-    expect(v).toMatch(/输入身份码接入/)
-    expect(v).toMatch(/输入身份码/)
+    // #946 精简：已装/直接接入不再画「两张大卡片」选择页，自动进扫码登录页；仅保留极简兜底
+    expect(v).not.toMatch(/这台电脑还没有身份/)
+    expect(v).not.toMatch(/登录码接入/)
+    expect(v).toMatch(/router\.replace\('\/add-device\?role=new'\)/)
+    expect(v).toMatch(/扫码登录/)
+    expect(v).toMatch(/显示登录二维码/)
+    expect(v).toMatch(/输入身份码登录/)
     // 批 1：平板 = 消费端（不画安装引导，直接接入选择）
     expect(v).toMatch(/tabletMode/)
     expect(v).toMatch(/!tabletMode/)

@@ -63,7 +63,7 @@ const desktopSteps = computed(() => desktopInstallInstructions(ua))
 /**
  * 桌面端两种状态（老板 2026-12-14 晚实测要求）：
  *   · 浏览器标签页 + 未安装 PWA → 先显示「安装引导页」（把 NoChat 安装到这台电脑）；
- *   · 已安装 PWA（独立窗口）或用户主动选「直接接入」→ 显示「这台电脑还没有身份」接入页。
+ *   · 已安装 PWA（独立窗口）或用户主动选「直接接入」→ 直接跳扫码登录页（#946 精简）。
  */
 // 平板不画安装引导：直接进「接入方式选择」（NC-421/422）
 const desktopGuideMode = computed(() => desktopMode.value && !standalone.value && route.query.login !== '1' && !tabletMode.value)
@@ -148,6 +148,9 @@ function refreshGuide() {
 
 onMounted(() => {
   refreshGuide()
+  // #946 精简：桌面/平板已装 PWA（或直接接入）无身份 → 不再展示两张大卡片选择页，
+  // 直接进微信式扫码登录页（/add-device?role=new：一屏二维码 + 确认登录）。
+  if (desktopMode.value && !desktopGuideMode.value) { router.replace('/add-device?role=new'); return }
   // 已装 PWA（standalone）由系统窗口提供标题栏，不再让 document.title 显示“安装 NoChat”。
   if (desktopMode.value && (installed.value || guide.value.kind === 'installed')) {
     try { document.title = 'NoChat' } catch { /* ignore */ }
@@ -159,6 +162,8 @@ onMounted(() => {
     void import('../core/qr').then(({ makeQr }) => makeQr(url, { width: 168, margin: 4 })).then(q => { phoneQr.value = q }).catch(() => { /* 生成失败不展示二维码 */ })
   }
 })
+
+refreshGuide()
 
 /** 品牌首屏主 CTA：有一键安装事件 → 唤起安装；没有事件（或浏览器不弹窗）→ 展开分步安装步骤 */
 async function onDesktopInstall() {
@@ -180,7 +185,7 @@ async function installNow() {
 
 function goIdentity() { router.push('/identity/create') }
 function goRecover() { router.push('/recovery') }
-/** 暂时不安装：从安装引导页进入「这台电脑还没有身份」接入页 */
+/** 暂时不安装：直接进入微信式扫码登录页 */
 function continueToLogin() { router.replace('/add-device?role=new') }
 /** 从接入页返回安装引导页 */
 function goInstallGuide() { router.replace('/install?mode=desktop') }
@@ -259,48 +264,15 @@ function goInstallGuide() { router.replace('/install?mode=desktop') }
         </div>
       </div>
 
-      <!-- 状态 B：已装 PWA 独立窗口，或用户在浏览器里选择“直接接入” → 接入方式选择页 -->
-      <div v-else class="pcw">
-        <header v-if="!standalone && !installed && !tabletMode" class="pcw__bar">
-          <img class="pcw__bar-logo" :src="logoSrc" alt="NoChat" />
-          <span>NoChat</span>
-        </header>
-        <div class="pcw__body">
-          <aside class="pcw__brand">
-            <img class="pcw__logo" :src="logoSrc" alt="NoChat" />
-            <h1>NoChat</h1>
-            <p v-for="line in ['分布式中继 无官方服务器','数据存本地 安全自己决定','永远不封号 去中心化设计','人人可维护 代码永远开源']" :key="line" class="pcw__manifesto">{{ line }}</p>
-            <div class="pcw__rule"></div>
-            <p class="pcw__brand-note">12 词身份码只在本机校验</p>
-            <p class="pcw__brand-note">v{{ VERSION }} · 开源客户端 · 无账号体系</p>
-          </aside>
-          <main class="pcw__main">
-            <h2>这台电脑还没有身份</h2>
-            <p class="pcw__sub">用手机上的 NoChat 接入，或输入 12 词身份码</p>
-            <div class="pcw__cards">
-              <section class="pcw-card">
-                <div class="pcw-card__icon"><NcIcon name="qr-code" :size="28" /></div>
-                <h3>登录码接入</h3>
-                <p>手机出身份，电脑出登录码；手机扫码并核对 12 词身份码后才接入。</p>
-                <button class="pcw-card__btn pcw-card__btn--primary" @click="router.push('/add-device?role=new')">显示登录码</button>
-              </section>
-              <section class="pcw-card">
-                <div class="pcw-card__icon"><NcIcon name="key-round" :size="28" /></div>
-                <h3>输入身份码接入</h3>
-                <p>用之前保存的 12 个词接入；通讯录/群/动态同步，聊天记录不同步。</p>
-                <button class="pcw-card__btn" @click="router.push('/identity/input')">输入身份码</button>
-              </section>
-            </div>
-            <p class="pcw-guide__why">接入后：通讯录 / 群 / 动态会同步；聊天记录不同步（留在原设备）。</p>
-            <p class="pcw-guide__why">手机上还没有 NoChat？用手机浏览器打开同一网址安装。</p>
-            <div class="pcw__install">
-              <template v-if="installed || standalone">已安装到这台电脑 · PWA</template>
-              <template v-else-if="!tabletMode"><button class="install__link" @click="goInstallGuide">← 返回安装引导</button></template>
-            </div>
-          </main>
-        </div>
-      </div>
-    </template>
+      <!-- 状态 B（#946 精简）：桌面/平板无身份不再在本页选择，自动跳扫码登录页；这里仅留极简兜底 -->
+      <div v-else class="pcw pcw--simple">
+        <main class="pcw__main">
+          <h2>扫码登录</h2>
+          <p class="pcw__sub">用手机上的 NoChat 扫一扫二维码登录</p>
+          <button class="pcw-card__btn pcw-card__btn--primary" @click="router.push('/add-device?role=new')">显示登录二维码</button>
+          <p class="pcw-guide__why"><button class="install__link" @click="router.push('/identity/input')">输入身份码登录</button></p>
+        </main>
+      </div>    </template>
     <template v-else>
     <h2 class="install__h2">{{ envTitle }}</h2>
     <p class="install__tag">{{ envSub }}</p>
@@ -480,5 +452,7 @@ function goInstallGuide() { router.replace('/install?mode=desktop') }
   .pcw__main h2 { font-size:22px; }
   .pcw__cards { grid-template-columns:1fr; gap:14px; margin-top:22px; max-width:400px; }
 }
-</style>
+.pcw--simple { justify-content: center; }
+.pcw--simple .pcw__main { justify-content: center; padding-top: 32px; }
+.pcw--simple .pcw__sub { margin: 10px 0 22px; color: var(--text-secondary); font-size: 14px; text-align: center; }</style>
 
