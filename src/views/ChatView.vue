@@ -865,7 +865,8 @@ onUnmounted(() => {
 .nc-compose__row { gap: 6px; min-height: 52px; }
 .nc-compose__row .nc-icon-btn { flex: 0 0 36px; min-width: 36px; min-height: 40px; padding: 0; }
 .nc-compose__row .nc-btn { flex: none; padding: 0 12px; min-height: 36px; white-space: nowrap; }
-.nc-compose__input { min-width: 0; height: 38px; min-height: 38px; padding: 8px 12px; font-size: 15px; line-height: 1.4; }
+.nc-compose__input { min-width: 0; height: 38px; min-height: 38px; padding: 8px 12px; font-size: 15px; line-height: 1.4; box-sizing: border-box; scrollbar-width: none; -ms-overflow-style: none; }
+.nc-compose__input::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .nc-compose__tools { display: flex; align-items: center; gap: 18px; padding: 12px 4px 8px; border-top: 1px solid var(--row-line); }
 .nc-compose__tool { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; min-width: 48px; color: var(--text-secondary); font-size: 11px; cursor: pointer; }
 .nc-sheet__title--row { display: flex; align-items: center; gap: 6px; }
