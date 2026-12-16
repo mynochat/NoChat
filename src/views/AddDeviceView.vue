@@ -112,7 +112,7 @@ const isApprove = computed(() => !!sessionId.value && !!newX.value)
 
 // 双确认（#946 微信式一屏）：核验码/指纹已出、没过期，用户点「确认登录」按钮即视为明确同意
 const canMatch = computed(() => !!sas.value && !!fingerprint.value && !expired.value && !busy.value)
-const canApprove = computed(() => !!approval.value && !!sas.value && !expired.value && !busy.value)
+const canApprove = computed(() => !!approval.value && !expired.value && !busy.value)
 
 function stopTick() {
   if (tick) { clearInterval(tick); tick = null }
@@ -270,11 +270,13 @@ function onOffer(offer: HandoffOffer): boolean {
   sas.value = offer.sas
   fingerprint.value = offer.fingerprint.toLowerCase()
   newPhrase.value = String(offer.phrase || '').split(/\s+/).filter(Boolean)
-  agreeMatch.value = false
+  agreeMatch.value = true
   msg.value = ''
   detail.value = ''
   role.value = 'verify'
   startCountdown(offer.exp)
+  // #947 微信式一键登录：手机已点「登录」即视为确认，电脑不再要求二次核对，直接完成落库并进入主壳。
+  window.setTimeout(() => { void confirmMatch() }, 60)
   return false
 }
 
@@ -369,7 +371,7 @@ async function confirmApprove() {
     if (!ok) throw new Error('relay offline')
     stopTick()
     role.value = 'done'
-    msg.value = '已确认，请回到电脑上完成登录'
+    msg.value = '已确认，电脑正在登录…'
     // 3 秒自动关闭（方案 §1.2 B3）
     setTimeout(() => router.replace('/messages'), 3000)
   } catch {
@@ -540,80 +542,27 @@ onUnmounted(() => { cancelWait?.(); stopTick(); stopScan() })
       </template>
 
       <!-- ========== 新设备：收到载荷后，核对两端 12 词身份码是否一致（NC-151/152） ========== -->
+      <!-- ========== 电脑侧：手机确认后自动完成登录（#947 极简版） ========== -->
       <template v-else-if="role === 'verify'">
         <div class="nc-card nc-u-center nc-dev-confirm">
           <h2 class="nc-dev-lead">登录确认</h2>
-          <p class="nc-hint nc-u-hint-flush">请确认手机上的安全码与下方一致</p>
-
-          <div class="nc-sas" :class="{ 'nc-sas--dead': expired }" aria-label="核验码">
-            <span class="nc-sas__part">{{ sasParts[0] }}</span>
-            <span class="nc-sas__gap">·</span>
-            <span class="nc-sas__part">{{ sasParts[1] }}</span>
-          </div>
-          <p v-if="expired" class="nc-hint nc-warn">{{ t('device.verify.expired') }}</p>
-          <p v-else class="nc-hint nc-u-hint-flush">{{ countdown }} 后失效</p>
-
-          <button class="nc-btn nc-btn--primary nc-btn--block nc-u-mt-4" :disabled="!canMatch" @click="confirmMatch">
-            {{ expired ? t('device.sas.expiredAction') : '安全码一致，确认登录' }}
-          </button>
+          <p class="nc-hint nc-u-hint-flush">手机已确认，正在完成登录…</p>
+          <button class="nc-btn nc-btn--primary nc-btn--block nc-u-mt-4" :disabled="!canMatch" @click="confirmMatch">确认登录</button>
           <button class="nc-btn nc-btn--ghost nc-btn--block nc-u-mt-2" @click="rejectMatch">不是本人操作，取消</button>
-
-          <details class="nc-dev-more">
-            <summary>安全详情</summary>
-            <div class="nc-dev-phrase" aria-label="12 词身份码">
-              <div v-for="(w, i) in newPhrase" :key="i" class="nc-dev-phrase__w">{{ w }}</div>
-            </div>
-            <p class="nc-dev-phrase__cap">12 词身份码 · 仅本机校验，请勿告诉他人</p>
-            <div class="nc-cells">
-              <div class="nc-cell">
-                <span class="nc-cell__label">{{ t('device.fingerprint.label') }}</span>
-                <span class="nc-cell__value">{{ fingerprint || '—' }}</span>
-              </div>
-              <div class="nc-cell">
-                <span class="nc-cell__label">仍有效</span>
-                <span class="nc-cell__value" :class="{ 'nc-warn': expired }">{{ countdown }}</span>
-              </div>
-            </div>
-            <p class="nc-dev-aside">扫码不等于授权，身份码一致并点确认后才会接入。</p>
-          </details>
-
         </div>
       </template>
 
-      <!-- ========== 手机确认（#946 微信式一屏）：12 词/指纹等收进「安全详情」 ========== -->
+      <!-- ========== 手机确认（#947 极简版）：只问是否登录，其他全部省略 ========== -->
       <template v-else-if="role === 'approve'">
         <div class="nc-card nc-u-center nc-dev-confirm">
           <div class="nc-dev-confirm__icon"><NcIcon name="shield" :size="28" /></div>
           <h2 class="nc-dev-lead">登录确认</h2>
-          <p class="nc-hint nc-u-hint-flush">一台新设备请求登录你的 NoChat</p>
-
-          <div class="nc-sas" :class="{ 'nc-sas--dead': expired }" aria-label="核验码">
-            <span class="nc-sas__part">{{ sasParts[0] }}</span>
-            <span class="nc-sas__gap">·</span>
-            <span class="nc-sas__part">{{ sasParts[1] }}</span>
-          </div>
+          <p class="nc-dev-confirm__ask">是否登录这台电脑？</p>
           <p v-if="expired" class="nc-hint nc-warn">{{ t('device.approve.expired') }}</p>
-          <p v-else class="nc-hint nc-u-hint-flush">核对安全码一致后，点下方按钮确认登录</p>
-
           <button class="nc-btn nc-btn--primary nc-btn--block nc-u-mt-4" :disabled="!canApprove" @click="confirmApprove">
-            {{ expired ? t('device.sas.expiredAction') : busy ? t('device.approve.busy') : '确认登录' }}
+            {{ busy ? t('device.approve.busy') : '登录' }}
           </button>
-          <button class="nc-btn nc-btn--ghost nc-btn--block nc-u-mt-2" @click="router.replace('/messages')">不是本人操作，取消</button>
-
-          <details class="nc-dev-more">
-            <summary>安全详情</summary>
-            <div class="nc-dev-phrase" aria-label="12 词身份码">
-              <div v-for="(w, i) in oldPhrase" :key="i" class="nc-dev-phrase__w">{{ w }}</div>
-            </div>
-            <p class="nc-dev-phrase__cap">12 词身份码 · 请勿告诉他人</p>
-            <div class="nc-cells">
-              <div class="nc-cell"><span class="nc-cell__label">{{ t('device.approve.targetLabel') }}</span><span class="nc-cell__value">{{ t('device.approve.targetValue') }}</span></div>
-              <div class="nc-cell"><span class="nc-cell__label">{{ t('device.approve.timeLabel') }}</span><span class="nc-cell__value">{{ openedAt || '—' }}</span></div>
-              <div class="nc-cell"><span class="nc-cell__label">{{ t('device.fingerprint.label') }}</span><span class="nc-cell__value">{{ fingerprint || '—' }}</span></div>
-              <div class="nc-cell"><span class="nc-cell__label">{{ t('device.valid.label') }}</span><span class="nc-cell__value" :class="{ 'nc-warn': expired }">{{ countdown }}</span></div>
-            </div>
-            <p class="nc-dev-aside">任何索要身份码的人都是骗子；12 词身份码只在本机校验。</p>
-          </details>
+          <button class="nc-btn nc-btn--ghost nc-btn--block nc-u-mt-2" @click="router.replace('/messages')">取消</button>
         </div>
       </template>
 
@@ -746,5 +695,6 @@ onUnmounted(() => { cancelWait?.(); stopTick(); stopScan() })
 .nc-dev-scan-frame { border-radius: 12px; }
 .nc-sas { border-radius: 12px; }
 .nc-invite__ok { border-radius: 999px; }
+.nc-dev-confirm__ask { margin: 12px 0 2px; font-size: 15px; color: var(--text); }
 </style>
 
