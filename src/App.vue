@@ -349,8 +349,9 @@ function onRoleButtonKey(e: KeyboardEvent) {
       </div>
     </div>
   </div>
-  <!-- 主界面：布局由 AppMainLayout 按视口切换三套壳（电话/平板/PC） -->
-  <AppMainLayout v-else />
+  <!-- 主界面：布局由 AppMainLayout 按视口切换三套壳（电话/平板/PC）；无身份绝不渲染空主壳 -->
+  <AppMainLayout v-else-if="store.myPub" />
+  <div v-else class="nc-boot-app" aria-label="NoChat 正在打开"><div class="nc-boot-app__logo"><img :src="logoSrc" alt="" /></div><div class="nc-boot-app__name">NoChat</div><div class="nc-boot-app__hint">正在前往入口…</div></div>
 
   <div v-if="mirrorNotice" class="nc-mirror-note" role="status">
     <span class="nc-mirror-note__text">{{ t('fork.mirrorNote') }}</span>

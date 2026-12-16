@@ -164,7 +164,7 @@ export async function saveIdentity(id: StoredIdentity) {
 }
 export async function getIdentity(): Promise<StoredIdentity | undefined> {
   const id = await (await db()).get('kv', 'identity')
-  if (!id) return undefined
+  if (!id) { setIdentityHint(false); return undefined }
   // 老数据没有摘要 → 补写一个；有摘要但校验不过 → 身份被篡改，拒绝使用
   if (!id.seedHash) { id.seedHash = await sha256Hex(id.seedHex); await (await db()).put('kv', id, 'identity') }
   else if (id.seedHash !== await sha256Hex(id.seedHex)) throw new Error('身份数据校验失败，可能被篡改')
