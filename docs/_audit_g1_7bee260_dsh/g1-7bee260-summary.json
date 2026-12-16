@@ -1,0 +1,28 @@
+﻿{
+    "commit":  "7bee260",
+    "snapshot":  "_snap_head_7bee260",
+    "note":  "GREEN：含 e7872b0 修复，797/797 全过",
+    "at":  "2026-12-16T18:32:25+08:00",
+    "vueTscExit":  0,
+    "vitestExit":  0,
+    "buildExit":  0,
+    "vitest":  {
+                   "failedSuites":  0,
+                   "passed":  797,
+                   "failed":  0,
+                   "success":  true,
+                   "tests":  797,
+                   "files":  119,
+                   "pending":  0,
+                   "suites":  307,
+                   "passedSuites":  307
+               },
+    "build":  {
+                  "distFiles":  153
+              },
+    "commands":  [
+                     "node node_modules/vue-tsc/bin/vue-tsc.js --noEmit",
+                     "node node_modules/vitest/vitest.mjs run --maxWorkers=2",
+                     "node node_modules/vite/bin/vite.js build"
+                 ]
+}

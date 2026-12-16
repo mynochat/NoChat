@@ -1,0 +1,28 @@
+﻿{
+    "commit":  "1419093",
+    "snapshot":  "_snap_head_1419093",
+    "note":  "RED：3 fail 全在 group-role.test.ts（断言过宽，被 nochat:has-identity 写入打中）",
+    "at":  "2026-12-16T18:32:24+08:00",
+    "vueTscExit":  0,
+    "vitestExit":  1,
+    "buildExit":  0,
+    "vitest":  {
+                   "failedSuites":  2,
+                   "passed":  794,
+                   "failed":  3,
+                   "success":  false,
+                   "tests":  797,
+                   "files":  119,
+                   "pending":  0,
+                   "suites":  307,
+                   "passedSuites":  305
+               },
+    "build":  {
+                  "distFiles":  153
+              },
+    "commands":  [
+                     "node node_modules/vue-tsc/bin/vue-tsc.js --noEmit",
+                     "node node_modules/vitest/vitest.mjs run --maxWorkers=2",
+                     "node node_modules/vite/bin/vite.js build"
+                 ]
+}

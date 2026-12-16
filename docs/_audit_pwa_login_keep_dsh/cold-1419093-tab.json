@@ -1,0 +1,43 @@
+{
+  "label": "1419093-tab",
+  "mode": "check",
+  "at": "2026-12-16T10:08:16.973Z",
+  "dev": "http://127.0.0.1:5200",
+  "dir": "F:\\AI智能体团队\\程序员小T\\_snap_head_1419093\\dist",
+  "port": 5200,
+  "profile": "F:\\AI智能体团队\\程序员小T\\_boot_identity_probe\\prof-1419093",
+  "samples": [
+    {
+      "t": 194,
+      "hash": "#/messages",
+      "text": "NoChat 正在打开…"
+    },
+    {
+      "t": 784,
+      "hash": "#/messages",
+      "text": "NoChat 消息 端到端加密 NoChat 发给自己 发给自己的消息 · 文件 · 图片 新的朋友 暂时没有人请求加你 请先添加好友 NoChat 里没有陌生人。 先把身边的人加进来，就能开始聊了。"
+    }
+  ],
+  "final": {
+    "hash": "#/messages",
+    "path": "/",
+    "text": "NoChat 消息 端到端加密 NoChat 发给自己 发给自己的消息 · 文件 · 图片 新的朋友 暂时没有人请求加你 请先添加好友 NoChat 里没有陌生人。 先把身边的人加进来，就能开始聊了。 添加第一位好友 创建群聊 去遇见看看 我的设备 选择会话 仅显示你添加的联系人的消息。",
+    "loginCode": false,
+    "noIdentityCard": false,
+    "standalone": true
+  },
+  "navCount": 2,
+  "sw": {
+    "ctrl": true,
+    "regs": 1
+  },
+  "standaloneFlag": false,
+  "verdict": {
+    "finalPath": "/messages",
+    "onMainShell": true,
+    "loginCodeVisible": false,
+    "noIdentityCardVisible": false,
+    "standalone": true,
+    "pass": true
+  }
+}

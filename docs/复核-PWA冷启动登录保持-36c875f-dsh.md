@@ -86,3 +86,35 @@ node _boot_identity_probe_dsh.mjs --mode check --dir <snap>/dist --port 5200 --p
 - headless Edge + `--app` 独立窗口模拟已装 PWA（standalone=true、SW 生效），非 Windows 真实「安装应用」后的系统托盘/开始菜单启动；未测「隔天启动 / 系统重启」。
 - seed 用 core API 建身份（等价真实建身份后的存储态），未走 UI 12 词抄写流程；`setRecoveryConfirmed(true)` 等价点完确认。
 - 截图 1440×900 为探针视口；普通标签页与 standalone 首屏差异只影响入口页展示，不影响「有身份→主壳」的判定。
+
+## 10. P2 瞬态修复复核（`1419093`，Codex #986 后新 HEAD）
+
+Codex 按 §5 建议修（`1419093`：db 层同步身份提示 `localStorage['nochat:has-identity']`，`saveIdentity/getIdentity` 校验通过后置 1、`clearAll` 清 0；`router.landingRoute()` 在 `store.myPub` 未就绪时回退读该提示 → 首跳即 `/messages`，提示过期仍由 `correctEntryAfterInit` 兜底）。
+
+复核方法同 §2（`seed` 用 1419093 的 dev + `prof-1419093`，`check` 用 1419093 的 dist 同一 profile；采样 150ms，含 `--app` standalone ×2、普通标签页 ×2）：
+
+| 标签 | 启动 | 采样轨迹（hash，elapsed） | 终态 | add-device 瞬态 | 判定 |
+|---|---|---|---|---|---|
+| `1419093-app1` | standalone #1 | `#/messages`(179ms) → 主壳正文(840ms) | `#/messages` 主壳 | 无 | **PASS** |
+| `1419093-app2` | standalone #2 | `""`(163ms) → `#/messages`(443ms) → 主壳正文(1140ms) | `#/messages` 主壳 | 无 | **PASS** |
+| `1419093-tab` | 标签页（此轮 `standalone=true`，浏览器窗口状态异常，不作判据） | `#/messages`(194ms) | `#/messages` 主壳 | 无 | PASS（旁证） |
+| `1419093-tab2` | 标签页复跑 | `#/messages`(326ms) → 主壳正文(960ms)，`standalone=false` | `#/messages` 主壳 | 无 | **PASS** |
+
+- 4 个 JSON 采样里 `add-device` 出现次数均为 **0**；SW controller=true / regs=1；`pass=true`。
+- 结论：`1419093` 已消除 §5 的「先落 `#/add-device?role=new` 再纠回」瞬态；有身份冷启首跳即 `/messages`。**P2 关闭（复核 PASS）。**
+- 证据：`docs/_audit_pwa_login_keep_dsh/cold-1419093-*.json|png`、`seed-1419093.json`。
+
+### 10.1 G1 红 → 绿（1419093 → e7872b0）
+
+- `1419093` G1：vue-tsc 0 / build 0 / **vitest 797 = 794 pass / 3 fail**。3 红全在 `src/tests/group-role.test.ts`（L56/85/111 `expect(localStorageSetItem).not.toHaveBeenCalled()` 被 `nochat:has-identity` 写入打中；该文件 L20-22 的全局假 localStorage 把任何 setItem 记为「群角色写了 localStorage」）→ 确定性红（单跑 `group-role.test.ts` 3 failed / 1 passed，1.62s），根因=测试断言过宽，非群角色逻辑回归。
+- Codex `e7872b0` 按方案 A 修（过滤 `c[0] !== 'nochat:has-identity'` 后再断言为空）。
+- 后续 HEAD `7bee260`（含 e7872b0 + 安装页文案删除 + 评论 toast 文案修复）G1 复核结果见 §11。
+
+## 11. G1 复核 @`7bee260`（1419093 红 → 修复后绿）
+
+干净快照 `_snap_head_7bee260`（`7bee260` = `e7872b0` 测试修正 + `787b608`/`0c2cf11` 安装页文案 + `7bee260` 评论文案；`git status` 空）：
+- `vite build` exit 0（dist 153 文件）
+- `vue-tsc --noEmit` exit 0（0 字节输出）
+- `vitest run --maxWorkers=2 --reporter=json` exit 0：**119 文件 / 307 suites / 797 tests 全过（797 passed / 0 failed / 0 pending）** → §10.1 的 3 条 group-role 红全消，G1 绿。
+- 入口等价：`1419093..f374951` 的 `src/router.ts`、`src/App.vue`、`src/core/db.ts`、`src/stores/app.ts` 0 diff（只动 `InstallView.vue`/`MessagesView.vue` 文案）→ §10 冷启结论对最新 HEAD 适用。
+- 汇总：`docs/_audit_g1_1419093_dsh/g1-1419093-summary.json`（红）、`docs/_audit_g1_7bee260_dsh/g1-7bee260-summary.json`（绿）。
