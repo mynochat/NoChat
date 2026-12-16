@@ -24,6 +24,15 @@ describe('发现页（#1044）', () => {
     expect(c).toContain('myName.value = (prof?.displayName')
     expect(c).toContain('.c-cover__name')
   })
+  it('#1050 封面可更换：换封面按钮+文件选择+压缩存 IndexedDB+启动读回', () => {
+    const c = readFileSync('src/views/CircleView.vue', 'utf8')
+    expect(c).toContain('class="c-cover__change"')
+    expect(c).toContain('function pickCover()')
+    expect(c).toContain('function shrinkCover(file: File)')
+    expect(c).toContain('await setKV(COVER_KEY, dataUrl)')
+    expect(c).toContain('await getKV<string>(COVER_KEY)')
+    expect(c).toContain('class="c-cover__img"')
+  })
   it('圈子发布/详情返回落在 /circle/feed（回圈子动态），视频号返回发现页', () => {
     expect(readFileSync('src/views/CirclePostView.vue', 'utf8')).toContain("router.push('/circle/feed')")
     expect(readFileSync('src/views/CircleDetailView.vue', 'utf8')).toContain("router.push('/circle/feed')")

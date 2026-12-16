@@ -22,7 +22,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '../stores/app'
 import { useI18n } from '../i18n/composables/useI18n'
-import { getProfile, getKV } from '../core/db'
+import { getProfile, getKV, setKV } from '../core/db'
 import { loadCirclePosts, type CirclePost as CoreCirclePost } from '../core/circle'
 import {
   publishCircleVideo, publishCircleVideoLink, readLocalVideos, fetchCircleVideos, getLocalVideoBlob,
@@ -229,6 +229,49 @@ const myName = ref('我')
 const meAvatar = computed(() =>
   myAvatar.value || ((window as any).__NC_LOGO__ || import.meta.env.BASE_URL + 'nc-logo-vector.svg'))
 
+/** #1050：圈子封面可更换（点右上角「换封面」选图，压缩后存 IndexedDB；默认仍是内置山景）。 */
+const COVER_KEY = 'circle-cover'
+const coverSrc = ref('')
+const coverInput = ref<HTMLInputElement | null>(null)
+function pickCover() { coverInput.value?.click() }
+function shrinkCover(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onerror = () => reject(new Error('读取失败'))
+    reader.onload = () => {
+      const img = new Image()
+      img.onerror = () => reject(new Error('解码失败'))
+      img.onload = () => {
+        const maxW = 1080
+        const scale = Math.min(1, maxW / Math.max(img.width, img.height))
+        const w = Math.max(1, Math.round(img.width * scale))
+        const h = Math.max(1, Math.round(img.height * scale))
+        const canvas = document.createElement('canvas')
+        canvas.width = w; canvas.height = h
+        const ctx = canvas.getContext('2d')
+        if (!ctx) { reject(new Error('画布不可用')); return }
+        ctx.drawImage(img, 0, 0, w, h)
+        resolve(canvas.toDataURL('image/jpeg', 0.84))
+      }
+      img.src = String(reader.result)
+    }
+    reader.readAsDataURL(file)
+  })
+}
+async function onCoverPick(e: Event) {
+  const input = e.target as HTMLInputElement
+  const file = input.files && input.files[0]
+  input.value = ''
+  if (!file) return
+  if (!/^image\//.test(file.type)) { flashVideo('请选择图片文件'); return }
+  try {
+    const dataUrl = await shrinkCover(file)
+    await setKV(COVER_KEY, dataUrl)
+    coverSrc.value = dataUrl
+    flashVideo('封面已更换')
+  } catch { flashVideo('封面更换失败，请重试') }
+}
+
 /** 只有真实动态（本机 + relay 聚合）才进列表；一条都没有就走 S73 空态。 */
 const posts = computed<CirclePost[]>(() => mine.value)
 
@@ -246,6 +289,10 @@ onMounted(async () => {
   await mergeFromCore()
   await loadVideos()
   // 自己的头像存在 profile 表里（与 MeView 一致），不在 contactList 里
+  try {
+    const savedCover = await getKV<string>(COVER_KEY)
+    if (typeof savedCover === 'string' && savedCover.startsWith('data:image/')) coverSrc.value = savedCover
+  } catch { /* 没换过封面就用默认山景 */ }
   if (store.myPub) {
     try {
       const prof = await getProfile(store.myPub)
@@ -272,8 +319,13 @@ onMounted(async () => {
     </header>
     <div class="c-feedscroll">
       <!-- 画布 .cover：平涂山景，不使用渐变 -->
-      <div class="c-cover">
-        <svg class="c-cover__art" viewBox="0 0 390 210" preserveAspectRatio="none" aria-hidden="true">
+      <div class="c-cover" :class="{ 'c-cover--custom': !!coverSrc }">
+        <img v-if="coverSrc" class="c-cover__img" :src="coverSrc" alt="圈子封面" />
+        <button type="button" class="c-cover__change" aria-label="更换封面" @click="pickCover">
+          <NcIcon name="image" :size="14" /> 换封面
+        </button>
+        <input ref="coverInput" type="file" accept="image/*" class="nc-u-hidden" @change="onCoverPick" />
+        <svg v-show="!coverSrc" class="c-cover__art" viewBox="0 0 390 210" preserveAspectRatio="none" aria-hidden="true">
           <rect width="390" height="210" fill="#EAF1FF" />
           <circle cx="300" cy="56" r="42" fill="#FFF3D6" opacity=".32" />
           <circle cx="300" cy="56" r="23" fill="#FFD98A" />
@@ -436,9 +488,12 @@ onMounted(async () => {
 
 /* 画布 .feedscroll / .cover */
 .c-feedscroll { flex: 1; min-height: 0; overflow-y: auto; background: var(--list-bg); }
-.c-cover { height: 210px; position: relative; background: var(--brand-deep-bg); }
-.c-cover__art { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.c-cover__me { position: absolute; right: 14px; bottom: -24px; display: flex; align-items: flex-end; gap: 8px; }
+.c-cover { height: 210px; position: relative; background: var(--brand-deep-bg); overflow: hidden; }
+.c-cover__art, .c-cover__img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.c-cover__img { object-fit: cover; }
+.c-cover__change { position: absolute; top: 10px; right: 12px; z-index: 2; display: inline-flex; align-items: center; gap: 4px; padding: 5px 9px; border: 0; border-radius: 999px; background: rgba(0, 0, 0, .34); color: #fff; font-size: 12px; font-family: inherit; line-height: 1; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.c-cover__change:active { background: rgba(0, 0, 0, .5); }
+.c-cover__me { position: absolute; z-index: 3; right: 14px; bottom: -24px; display: flex; align-items: flex-end; gap: 8px; }
 .c-cover__name { margin-bottom: 30px; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #fff; font-size: 15px; font-weight: 600; line-height: 1.1; text-shadow: 0 1px 4px rgba(0, 0, 0, .38); }
 .c-cover__me img {
   width: 62px; height: 62px; display: block;
