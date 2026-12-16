@@ -19,10 +19,14 @@ export { CHINA_REGIONS, WORLD_COUNTRIES }
 
 export type RegionScope = 'cn' | 'world'
 
+// #1058：全球数据里也有一条「中国」（省=州、城市=拼音 Anji/Beilun…），与国内省市区数据重复：
+// 第一级选到「中国」会落进世界数据，第三级变成拼音城市。这里统一剔除，中国只走 CHINA_REGIONS（省→市→区 中文全量）。
+const WORLD_WITHOUT_CN = WORLD_COUNTRIES.filter(c => c.country !== '中国' && c.country !== 'China')
+
 /** 下拉第一级：中国省份 + 全球国家（去重后按中文排序）。 */
 export const REGION_ROOTS: Array<{ scope: RegionScope; name: string }> = [
   ...CHINA_REGIONS.map(r => ({ scope: 'cn' as const, name: r.province })),
-  ...WORLD_COUNTRIES.map(c => ({ scope: 'world' as const, name: c.country }))
+  ...WORLD_WITHOUT_CN.map(c => ({ scope: 'world' as const, name: c.country }))
 ].sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'))
 
 /** 区域串统一为「一级-二级-三级」；中国是省-市-区，海外是国家-州-城市。 */
@@ -45,7 +49,7 @@ export function areaShort(area: string): string {
 export function secondOptions(root: string): string[] {
   const cn = CHINA_REGIONS.find(r => r.province === root)
   if (cn) return cn.cities.map(c => c.city)
-  const world = WORLD_COUNTRIES.find(c => c.country === root)
+  const world = WORLD_WITHOUT_CN.find(c => c.country === root)
   if (world) return world.states.map(s => s.state)
   return []
 }
@@ -54,7 +58,7 @@ export function secondOptions(root: string): string[] {
 export function thirdOptions(root: string, second: string): string[] {
   const cn = CHINA_REGIONS.find(r => r.province === root)
   if (cn) return cn.cities.find(c => c.city === second)?.districts || []
-  const world = WORLD_COUNTRIES.find(c => c.country === root)
+  const world = WORLD_WITHOUT_CN.find(c => c.country === root)
   if (world) return world.states.find(s => s.state === second)?.cities || []
   return []
 }

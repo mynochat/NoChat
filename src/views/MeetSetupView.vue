@@ -44,9 +44,16 @@ function flash(msg: string) {
 onMounted(async () => {
   await store.meetRefresh()
   const s = splitArea(store.meetArea || '')
-  province.value = s.root
-  city.value = s.second
-  district.value = s.third
+  if (s.root === '中国' && s.second) {
+    // #1058 旧选择（中国-浙江省-拼音城市）迁移：回到省份重选中文市/区
+    province.value = s.second
+    city.value = ''
+    district.value = ''
+  } else {
+    province.value = s.root
+    city.value = s.second
+    district.value = s.third
+  }
   const card = status.value?.card
   if (card) {
     alias.value = card.alias

@@ -51,4 +51,15 @@ describe('遇见全球区域预设', () => {
     }
     expect(names.length).toBeGreaterThan(240)
   })
+
+  it('#1058 不出现重复的「中国」世界条目：中国走省市区中文数据，浙江第三级是中文区县不是拼音', () => {
+    const names = REGION_ROOTS.map(r => r.name)
+    expect(names).not.toContain('中国')
+    expect(secondOptions('中国')).toEqual([])
+    expect(secondOptions('浙江省')).toContain('杭州市')
+    expect(thirdOptions('浙江省', '杭州市')).toContain('西湖区')
+    // 世界数据里原本带的中国拼音城市不可通过世界路径访问（不会出现 Anji / Beilun）
+    expect(thirdOptions('浙江省', '杭州市')).not.toContain('Anji')
+    expect(secondOptions('美国')).toContain('加利福尼亚州')
+  })
 })
