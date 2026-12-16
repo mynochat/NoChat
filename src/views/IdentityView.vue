@@ -27,8 +27,8 @@ const logoSrc = (window as any).__NC_LOGO__ || (import.meta.env.BASE_URL + 'nc-l
 const canCreate = canCreateIdentity()
 
 function create() { router.push('/identity/create') }
-/** 已有身份 → 接入（选扫描 / 输入身份码），本机不出码；恢复入口只走 /recovery（0.6.9 修） */
-function existing() { router.push('/recovery') }
+/** 已有身份 → 直接输入 12 词身份码（#1022：手机「我已有身份」不再绕道等待旧设备扫码页） */
+function existing() { router.push('/identity/input') }
 /** PC / 平板接入：本机出登录码，手机扫码批准 */
 function scanIn() { router.push('/add-device?role=new') }
 /** PC / 平板接入：直接输入 12 词身份码 */

@@ -182,7 +182,7 @@ async function installNow() {
 }
 
 function goIdentity() { router.push('/identity/create') }
-function goRecover() { router.push('/recovery') }
+function goRecover() { router.push('/identity/input') }
 /** 暂时不安装：直接进入微信式扫码登录页 */
 function continueToLogin() { router.replace('/add-device?role=new') }
 /** 从接入页返回安装引导页 */
