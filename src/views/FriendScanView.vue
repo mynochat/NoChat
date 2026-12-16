@@ -456,7 +456,7 @@ onUnmounted(() => {
   <div v-if="blocked" class="nc-scan nc-scan--blocked" role="alert">
     <div class="nc-scan__fallback-body">
       <p class="nc-scan__fallback-title">请在手机上操作</p>
-      <p class="nc-scan__fallback-desc">扫一扫只支持手机端；电脑和平板为消费端，不能打开摄像头扫码。</p>
+      <p class="nc-scan__fallback-desc">扫一扫只支持手机端；电脑和平板不能扫码，请在手机上操作。</p>
       <button type="button" class="nc-scan__cta" @click="router.back()">返回</button>
     </div>
   </div>

@@ -1527,4 +1527,6 @@ export const en = {
   'friend.nc.reinput': 'Re-enter',
   'me.profile.privacyHint': 'Only your friends can see this info.',
   'me.profile.copyHint': 'Tap the number to copy',
+  'tip.chat.direct.title': 'Direct transfer',
+  'tip.chat.direct.body': 'Devices on the same Wi-Fi transfer directly, without a server; pair another device under Me → Devices first.',
 } satisfies Record<MessageKey, string>

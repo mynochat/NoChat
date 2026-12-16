@@ -432,4 +432,6 @@ export const ko = {
   'friend.nc.reinput': 'Re-enter',
   'me.profile.privacyHint': 'Only your friends can see this info.',
   'me.profile.copyHint': 'Tap the number to copy',
+  'tip.chat.direct.title': '직접 파일 전송',
+  'tip.chat.direct.body': '같은 Wi-Fi의 기기끼리 서버 없이 직접 전송합니다. 먼저 나 → 기기에서 다른 기기를 페어링하세요.',
 } satisfies Record<MessageKey, string>

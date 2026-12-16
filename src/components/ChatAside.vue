@@ -153,7 +153,6 @@ watch(id, load)
       <NcIcon name="settings" :size="17" /><span class="nc-aside__label">聊天详情</span><NcIcon name="chevron-right" :size="15" class="nc-aside__chev" />
     </button>
 
-    <p class="nc-aside__foot">{{ t('nav.tagline') }}</p>
     <div v-if="toast" class="nc-toast">{{ toast }}</div>
   </div>
 </template>

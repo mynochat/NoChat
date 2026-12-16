@@ -432,4 +432,6 @@ export const ja = {
   'friend.nc.reinput': 'Re-enter',
   'me.profile.privacyHint': 'Only your friends can see this info.',
   'me.profile.copyHint': 'Tap the number to copy',
+  'tip.chat.direct.title': '直接ファイル転送',
+  'tip.chat.direct.body': '同じ Wi-Fi の端末同士で直接転送し、サーバーを通りません。先に「自分 → デバイス」で別の端末をペアリングしてください。',
 } satisfies Record<MessageKey, string>

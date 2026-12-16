@@ -713,7 +713,7 @@ onUnmounted(() => {
       <div class="nc-sheet">
         <div class="nc-sheet__title nc-sheet__title--row">
           {{ t('chat.direct.title') }}
-          <NcInfoTip title="直连传文件" body="同一 WiFi 下设备直连传输，不经过服务器；需先在「我 → 设备」配对另一台设备" />
+          <NcInfoTip :title="t('tip.chat.direct.title')" :body="t('tip.chat.direct.body')" />
         </div>
 
         <NcEmptyState v-if="!store.deviceList.length" :title="t('chat.direct.noDevice')" size="compact" />

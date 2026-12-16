@@ -433,4 +433,6 @@ export const es = {
   'friend.nc.reinput': 'Re-enter',
   'me.profile.privacyHint': 'Only your friends can see this info.',
   'me.profile.copyHint': 'Tap the number to copy',
+  'tip.chat.direct.title': 'Transferencia directa de archivos',
+  'tip.chat.direct.body': 'Los dispositivos en la misma Wi-Fi transfieren directamente, sin servidor; empareja otro dispositivo en Yo → Dispositivos.',
 } satisfies Record<MessageKey, string>

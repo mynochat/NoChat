@@ -1449,5 +1449,7 @@ export const zhCN = {
   'friend.nc.reinput': '重新输入',
   'me.profile.privacyHint': '这些信息只有你的好友能看到。',
   'me.profile.copyHint': '点击号码即可复制',
+  'tip.chat.direct.title': '直连传文件',
+  'tip.chat.direct.body': '同一 WiFi 下设备直连传输，不经过服务器；需先在「我 → 设备」配对另一台设备',
 } as const
 

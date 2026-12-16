@@ -1452,4 +1452,6 @@ export const zhTW = {
   'friend.nc.reinput': '重新輸入',
   'me.profile.privacyHint': '這些資訊只有你的好友能看到。',
   'me.profile.copyHint': '點擊號碼即可複製',
+  'tip.chat.direct.title': '直連傳檔',
+  'tip.chat.direct.body': '同一 WiFi 下裝置直連傳輸，不經過伺服器；需先在「我 → 裝置」配對另一台裝置',
 } satisfies Record<MessageKey, string>

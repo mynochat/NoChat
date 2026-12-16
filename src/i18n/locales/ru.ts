@@ -432,4 +432,6 @@ export const ru = {
   'friend.nc.reinput': 'Re-enter',
   'me.profile.privacyHint': 'Only your friends can see this info.',
   'me.profile.copyHint': 'Tap the number to copy',
+  'tip.chat.direct.title': 'Прямая передача файлов',
+  'tip.chat.direct.body': 'Устройства в одной Wi-Fi сети передают напрямую, без сервера; сначала сопрягите другое устройство в разделе Я → Устройства.',
 } satisfies Record<MessageKey, string>
