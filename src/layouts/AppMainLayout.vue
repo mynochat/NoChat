@@ -16,6 +16,8 @@ const route = useRoute()
 const router = useRouter()
 const { isPc, isTablet } = useLayout()
 
+// 聊天/群聊详情页不显示底部 TabBar（微信式：对话内只有输入区，不再叠一层导航）
+const hideTabbar = computed(() => /^\/chat\//.test(route.path) || /^\/group\/(?!new$)[^/]+$/.test(route.path))
 const pane = computed(() => resolvePane(route.path, !!route.query.c))
 const title = computed(() => String((route.meta as Record<string, unknown>).title || ''))
 const quickTabs = [
@@ -79,7 +81,7 @@ function goTab(path: string) {
 
   <div v-else class="nc-shell">
     <AppDetailPane />
-    <nav class="nc-tabbar">
+    <nav v-if="!hideTabbar" class="nc-tabbar">
       <button v-for="tab in tabs" :key="tab.path" type="button" class="nc-tab"
         :class="{ 'nc-tab--active': tabActive(tab.key) }" :aria-label="tab.label" @click="goTab(tab.path)">
         <NcIcon v-if="tab.key === 'messages'" name="message-square" :size="22" class="nc-tab__icon" />
@@ -104,3 +106,4 @@ function goTab(path: string) {
 .nc-tab-quick__btn:hover { background: var(--search-bg); color: var(--text); }
 .nc-tab-quick__btn.is-on { background: var(--primary-soft); color: var(--primary); }
 </style>
+

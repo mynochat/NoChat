@@ -104,13 +104,21 @@ export interface SelfSyncMsgInput {
  * 注意：副本投递失败（离线）**不阻塞发送**——消息本体已经落库并对外投递，
  * 副本补发由发送端按 RETRY_DELAYS 节奏重试一次（见 chat.ts publishWithRetry）。
  */
+// 同一 packet 的重试复用同一事件（同 ev.id/密文）：不再每次重试新建事件，避免多中继重复行。
+const selfSyncEventCache = new WeakMap<object, { pub: string; ev: WireEvent }>()
 export async function publishSelfSync(packet: SelfSyncMsgInput): Promise<WireEvent | null> {
   const id = await getIdentity()
   if (!id) return null
-  const deviceId = await myDeviceId()
-  const content = await encryptFor(id.xPubHex, JSON.stringify(packet))
-  const ev = await buildSignedEvent(id.edSeedHex, id.edPubHex, EVENT_KIND.SELF_SYNC,
-    [['p', id.edPubHex], ['v', '1'], ['d', deviceId], ['sid', packet.sid]], content)
+  let ev: WireEvent | undefined
+  const cached = selfSyncEventCache.get(packet as object)
+  if (cached && cached.pub === id.edPubHex) ev = cached.ev
+  if (!ev) {
+    const deviceId = await myDeviceId()
+    const content = await encryptFor(id.xPubHex, JSON.stringify(packet))
+    ev = await buildSignedEvent(id.edSeedHex, id.edPubHex, EVENT_KIND.SELF_SYNC,
+      [['p', id.edPubHex], ['v', '1'], ['d', deviceId], ['sid', packet.sid]], content)
+    selfSyncEventCache.set(packet as object, { pub: id.edPubHex, ev })
+  }
   if (relay.publish(ev)) return ev
   return null
 }
@@ -143,7 +151,15 @@ export async function openSelfSync(ev: WireEvent): Promise<SelfSyncPacket | null
  *  L2 业务层：messages.clientId === sid（原始消息 + 副本互相去重 —— 这是本次问题的核心）
  *  L3 同步层：db.markSeen(conv, 'sync:'+sid)（副本重复 / 跨会话同 sid）
  */
-export async function receiveSelfSync(ev: WireEvent): Promise<Message | null> {
+// 串行处理所有自我副本：多中继/重试并发到达时，L1/L2/L3 去重与 putMessage 必须原子化，避免多次落库。
+let selfSyncInboxChain: Promise<unknown> = Promise.resolve()
+export function receiveSelfSync(ev: WireEvent): Promise<Message | null> {
+  const run = selfSyncInboxChain.then(() => receiveSelfSyncSerial(ev))
+  selfSyncInboxChain = run.catch(() => {})
+  return run
+}
+
+async function receiveSelfSyncSerial(ev: WireEvent): Promise<Message | null> {
   const id = await getIdentity()
   if (!id) return null
   const packet = await openSelfSync(ev)
@@ -609,3 +625,4 @@ export function syncDevice(entry: DeviceInfo, rev = Date.now()): void {
 }
 
 export { bumpSeqFloor, SELF_CONV }
+

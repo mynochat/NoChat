@@ -272,6 +272,7 @@ const directStateLabel = computed(() => {
 
 const draft = ref('')
 const showEmoji = ref(false)
+const showTools = ref(false)
 const toast = ref('')
 const recording = ref(false)
 const recordingSeconds = ref(0)
@@ -371,6 +372,7 @@ async function sendText() {
   if (!text) return
   draft.value = ''
   showEmoji.value = false
+  showTools.value = false
   const body: any = { type: 'text', text }
   if (replyDraft.value) body.replyTo = replyDraft.value.id
   try {
@@ -382,6 +384,7 @@ async function sendText() {
 
 async function sendEmoji(e: string) {
   showEmoji.value = false
+  showTools.value = false
   try { await store.send(id.value, { type: 'emoji', text: e }) } catch { flash(t('chat.send.failed')) }
   scrollBottom()
 }
@@ -676,25 +679,31 @@ onUnmounted(() => {
       </div>
       <div v-if="recording" class="nc-compose__recording">{{ t('chat.recording.hint', { n: recordingSeconds }) }}</div>
       <div class="nc-compose__row">
-        <button class="nc-icon-btn" :aria-label="t('aria.emoji')" @click="showEmoji = !showEmoji">
-          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c.9 1.1 2.1 1.7 3.5 1.7s2.6-.6 3.5-1.7"/><path d="M9 9.5h.01M15 9.5h.01"/></svg>
-        </button>
-        <label class="nc-icon-btn nc-u-cursor" :aria-label="t('aria.image')">
-          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 17 5-5 4 4 3-3 4 4"/></svg>
-          <input type="file" accept="image/*" class="nc-u-hidden" @change="onImage" />
-        </label>
-        <label class="nc-icon-btn nc-u-cursor" :aria-label="t('aria.file')">
-          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21.4 11.6 12.3 20.7a5 5 0 0 1-7.1-7.1l9.2-9.2a3.3 3.3 0 1 1 4.7 4.7l-9.2 9.2a1.7 1.7 0 0 1-2.4-2.4l8.5-8.5"/></svg>
-          <input ref="fileInput" type="file" multiple class="nc-u-hidden" @change="onFiles" />
-        </label>
         <button class="nc-icon-btn" :class="{ 'nc-u-danger': recording }" :aria-label="t('aria.voice')" @click="toggleRecord">
-          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
         </button>
         <textarea v-model="draft" class="nc-compose__input" rows="1" :placeholder="t('chat.input.placeholder')"
           @keydown.enter.exact.prevent="sendText" />
-        <button class="nc-btn nc-btn--primary nc-btn--sm" :disabled="!draft.trim()" @click="sendText">{{ t('chat.send') }}</button>
+        <button class="nc-icon-btn" :aria-label="t('aria.emoji')" @click="showEmoji = !showEmoji; showTools = false">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c.9 1.1 2.1 1.7 3.5 1.7s2.6-.6 3.5-1.7"/><path d="M9 9.5h.01M15 9.5h.01"/></svg>
+        </button>
+        <button class="nc-icon-btn" aria-label="更多功能" :aria-expanded="showTools ? 'true' : 'false'" @click="showTools = !showTools; showEmoji = false">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
+        </button>
+        <button v-if="draft.trim()" class="nc-btn nc-btn--primary nc-btn--sm" @click="sendText">{{ t('chat.send') }}</button>
       </div>
-      <div v-if="showEmoji" class="nc-emoji-panel">
+      <div v-if="showTools" class="nc-compose__tools">
+        <label class="nc-compose__tool nc-u-cursor">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 17 5-5 4 4 3-3 4 4"/></svg>
+          <span>{{ t('aria.image') }}</span>
+          <input type="file" accept="image/*" class="nc-u-hidden" @change="onImage" />
+        </label>
+        <label class="nc-compose__tool nc-u-cursor">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21.4 11.6 12.3 20.7a5 5 0 0 1-7.1-7.1l9.2-9.2a3.3 3.3 0 1 1 4.7 4.7l-9.2 9.2a1.7 1.7 0 0 1-2.4-2.4l8.5-8.5"/></svg>
+          <span>{{ t('aria.file') }}</span>
+          <input ref="fileInput" type="file" multiple class="nc-u-hidden" @change="onFiles" />
+        </label>
+      </div>      <div v-if="showEmoji" class="nc-emoji-panel">
         <button v-for="e in EMOJIS" :key="e" @click="sendEmoji(e)">{{ e }}</button>
       </div>
     </div>
@@ -853,5 +862,14 @@ onUnmounted(() => {
 .nc-forward-item__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nc-forward-item__kind { flex: none; color: var(--text-tertiary); font-size: var(--font-xs); }
 .nc-forward-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+/* 聊天输入区（微信式）：整行输入优先，图片/文件收进「+」工具面板，不再与输入框挤一行 */
+.nc-compose { padding: 4px 8px calc(var(--safe-bottom) + 4px); }
+.nc-compose__row { gap: 6px; min-height: 52px; }
+.nc-compose__row .nc-icon-btn { flex: 0 0 36px; min-width: 36px; min-height: 40px; padding: 0; }
+.nc-compose__row .nc-btn { flex: none; padding: 0 12px; min-height: 36px; white-space: nowrap; }
+.nc-compose__input { min-width: 0; height: 38px; min-height: 38px; padding: 8px 12px; font-size: 15px; line-height: 1.4; }
+.nc-compose__tools { display: flex; align-items: center; gap: 18px; padding: 12px 4px 8px; border-top: 1px solid var(--row-line); }
+.nc-compose__tool { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; min-width: 48px; color: var(--text-secondary); font-size: 11px; cursor: pointer; }
 </style>
+
 
