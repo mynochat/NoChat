@@ -1,12 +1,21 @@
+// @vitest-environment jsdom
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
+import { correctEntryAfterInit } from '../router'
 
 const read = (p: string) => readFileSync(p, 'utf8')
 
 describe('页面审查 P0 第一批修复守卫（2026-12-15）', () => {
-  it('P0-1 游客公开视频：App.vue 无身份守卫白名单包含 /v', () => {
+  it('P0-1 游客公开视频：无身份守卫放行 /v（correctEntryAfterInit 行为回归）', () => {
+    // #947 后 App.vue 的守卫已重构为 correctEntryAfterInit(...)，旧源码字面量断言改为行为断言。
     const app = read('src/App.vue')
-    expect(app).toMatch(/\['\/identity', '\/add-device', '\/recovery', '\/install', '\/v'\]/)
+    expect(app).toContain('correctEntryAfterInit(')
+    const ua = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile/15E148'
+    for (const path of ['/v', '/v/publish', '/v/abc123']) {
+      expect(correctEntryAfterInit({ path, hasIdentity: false, deviceRemoved: false, hasGrantQuery: false, ua })).toBeNull()
+    }
+    // 非白名单主壳路径：无身份仍回入口
+    expect(correctEntryAfterInit({ path: '/messages', hasIdentity: false, deviceRemoved: false, hasGrantQuery: false, ua })).toBe('/install')
   })
 
   it('P0-2 新建身份后启动监听与设备上线广播', () => {
