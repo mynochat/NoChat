@@ -195,10 +195,10 @@ onMounted(async () => {
 
         <!-- 画布 .cellgrp：每条评论一行，左「名字：」右内容 -->
         <div v-if="comments.length" class="nc-cellgrp d-cmtgrp">
-          <button v-for="(c, i) in comments" :key="i" class="nc-cell d-cmt" @click="flash(t('circle.detail.commentToast'))">
+          <div v-for="(c, i) in comments" :key="i" class="nc-cell d-cmt">
             <span class="nc-cell__label d-cmt__who">{{ c.name }}：</span>
             <span class="nc-cell__value d-cmt__text">{{ c.text }}</span>
-          </button>
+          </div>
         </div>
         <p v-else class="nc-hint d-hint">{{ t('circle.detail.noComments') }}</p>
 
@@ -261,7 +261,7 @@ onMounted(async () => {
 
 /* 评论组：画布 #circle-detail 里 .cellgrp 紧贴 .moment 下沿（实测间距 0），自身 margin-bottom 16 */
 .d-cmtgrp { margin-top: 0; }
-.d-cmt { width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--row-line); background: transparent; font-family: inherit; cursor: pointer; }
+.d-cmt { width: 100%; text-align: left; border-bottom: 1px solid var(--row-line); background: transparent; font-family: inherit; }
 .d-cmt:last-child { border-bottom: 0; }
 /* 画布 .cell .cl：左侧「王悦：」15 号 --text，撑满；.cr：右侧评论 14 号 --text-3 */
 .d-cmt__who { flex: 1; min-width: 0; color: var(--text); }
