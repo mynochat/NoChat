@@ -105,6 +105,14 @@ export function resolveNCNumber(input: string, timeoutMs = 8000): Promise<NCReso
           try {
             const body = JSON.parse(ev.content)
             if (!body || body.number !== number || !body.card) return
+            // G-I 修复（#948）：publishNCNumber 写的是 ContactCard 包裹 `{ p: Profile, ts }`，
+            // 而旧版 resolve 把 body.card 当扁平 Profile 读（body.card.pubkey 永远是 undefined → 全被丢弃，
+            // 导致按 NC 号查人永远「查无结果」）。这里兼容两种结构，统一归一成 Profile 再验签。
+            const rawCard = body.card
+            const card: Profile = rawCard && typeof rawCard === 'object' && rawCard.p && typeof rawCard.p === 'object'
+              ? rawCard.p
+              : rawCard
+            if (!card || typeof card !== 'object' || !card.pubkey || !card.sig) return
             // 防伪铁律：v2 号必须 = 签名者公钥的指纹（重算比对）；对不上即伪造，拒收。
             const isV2 = (await makeNCNumber(ev.pub)) === body.number
             if (!isV2) {
@@ -113,11 +121,11 @@ export function resolveNCNumber(input: string, timeoutMs = 8000): Promise<NCReso
               const namePart = number.slice(0, -4)
               if (makeNCNumberV1(namePart, ev.pub) !== number) return
             }
-            if (body.card.pubkey !== ev.pub) return
+            if (card.pubkey !== ev.pub) return
             // 名片本身也要验签（中继上的内容不可信）
-            const ok = await verify(body.card.pubkey, body.card.sig, profileCanonical(body.card))
+            const ok = await verify(card.pubkey, card.sig, profileCanonical(card))
             if (!ok || done) return
-            const cand = { number, pub: ev.pub, card: body.card, v: isV2 ? 2 : 1, ts: Number(body.ts) || 0 }
+            const cand = { number, pub: ev.pub, card, v: isV2 ? 2 : 1, ts: Number(body.ts) || 0 }
             if (!best || cand.v > best.v || (cand.v === best.v && cand.ts < best.ts)) best = cand
           } catch { /* ignore */ }
         })()
