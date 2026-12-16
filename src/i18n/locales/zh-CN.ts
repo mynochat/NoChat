@@ -58,7 +58,7 @@ export const zhCN = {
   'identity.create.have': '已有身份',
   'identity.code.title': '记录你的身份码',
   'identity.code.desc': '这 12 个词是你找回身份的唯一凭据，只显示这一次。',
-  'identity.code.warn': '请妥善保存。身份码丢失后，身份将无法找回。',
+  'identity.code.warn': '身份码丢失后，身份将无法找回。',
   'identity.code.checked': '已记录身份码',
   'identity.code.copy': '复制身份码',
   'identity.code.enter': '进入 NoChat',

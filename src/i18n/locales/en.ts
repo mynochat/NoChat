@@ -67,7 +67,7 @@ export const en = {
   'identity.code.desc':
     'These 12 words are the only way back to your identity. Shown once.',
   'identity.code.warn':
-    'Keep it safe. Lose your Identity Code and the identity is gone forever.',
+    'Lose your Identity Code and the identity is gone forever.',
   'identity.code.checked': "I've written it down",
   'identity.code.copy': 'Copy Identity Code',
   'identity.code.enter': 'Enter NoChat',

@@ -61,7 +61,7 @@ export const zhTW = {
   'identity.create.have': '已有身份',
   'identity.code.title': '記錄你的身份碼',
   'identity.code.desc': '這 12 個詞是你找回身份的唯一憑據，只顯示這一次。',
-  'identity.code.warn': '請妥善保存。身份碼丟失後，身份將無法找回。',
+  'identity.code.warn': '身份碼丟失後，身份將無法找回。',
   'identity.code.checked': '已記錄身份碼',
   'identity.code.copy': '複製身份碼',
   'identity.code.enter': '進入 NoChat',
