@@ -18,6 +18,8 @@ describe('Logo 全站矢量守卫（2026-12-15 老板反馈「logo 加载极慢�
     expect(html).toMatch(/<link rel="preload" as="image" type="image\/svg\+xml" href="\.\/nc-logo-vector\.svg"/)
     // apple-touch-icon 仍保留 PNG（iOS 加主屏强制要求位图），但不得用作 <link rel="icon">
     expect(html).not.toMatch(/rel="icon"[^>]*\.png/)
+    // 首屏 logo 已内联，启动壳不再额外请求 SVG
+    expect(html).not.toMatch(/<img src="\.\/nc-logo-vector\.svg"/)
   })
 
   it('所有页面 logo 组件都走 SVG（__NC_LOGO__ 兜底 nc-logo-vector.svg，没有 PNG logo）', () => {

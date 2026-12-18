@@ -65,7 +65,7 @@ const desktopSteps = computed(() => desktopInstallInstructions(ua))
  *   · 已安装 PWA（独立窗口）或用户主动选「直接接入」→ 直接跳扫码登录页（#946 精简）。
  */
 // 平板不画安装引导：直接进「接入方式选择」（NC-421/422）
-const desktopGuideMode = computed(() => desktopMode.value && !standalone.value && route.query.login !== '1' && !tabletMode.value)
+const desktopGuideMode = computed(() => desktopMode.value && route.query.guide === '1' && !standalone.value && route.query.login !== '1' && !tabletMode.value)
 
 /* ---- 手机侧文案：三种环境各一套（设计稿 NC-400 / NC-401 / NC-402），全部走 i18n ---- */
 const isInstalled = computed(() => installed.value || guide.value.kind === 'installed')
@@ -132,13 +132,18 @@ function refreshGuide() {
   try { state = getInstallState() } catch { /* 老浏览器 */ }
   let displayStandalone = false
   try { displayStandalone = !!window.matchMedia && (window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches) } catch { /* ignore */ }
+  // PWA 启动标记：装到桌面后的地址含 ?pwa=1，绝不再把用户推回安装引导。
+  let pwaLaunch = false
+  try { pwaLaunch = new URLSearchParams(window.location.search).get('pwa') === '1' } catch { /* ignore */ }
+  try { pwaLaunch = pwaLaunch || localStorage.getItem('nochat:pwa-installed') === '1' } catch { /* ignore */ }
+  displayStandalone = displayStandalone || pwaLaunch
   const navStandalone = typeof navigator !== 'undefined' && (navigator as Navigator & { standalone?: boolean }).standalone === true
-  standalone.value = displayStandalone || navStandalone
+  standalone.value = displayStandalone || navStandalone || pwaLaunch
   installed.value = !!state.installed
   guide.value = detectInstallGuide({
     ua,
     touchPoints: typeof navigator !== 'undefined' ? (navigator as Navigator & { maxTouchPoints?: number }).maxTouchPoints || 0 : 0,
-    standalone: navStandalone,
+    standalone: navStandalone || pwaLaunch,
     displayModeStandalone: displayStandalone,
     hasInstallPrompt: !!state.prompt,
   })
@@ -251,6 +256,7 @@ function goInstallGuide() { router.replace('/install?mode=desktop') }
               <img v-if="phoneQr" class="pcw-brand__qr" :src="phoneQr" alt="扫码打开 NoChat 并安装到手机" />
               <div class="pcw-brand__phone-txt">
                 <p class="pcw-brand__phone-title">用手机相机扫一扫，安装到手机</p>
+                <button class="install__link" @click="continueToLogin">已经安装到桌面？进入登录 →</button>
               </div>
             </div>
           </main>
@@ -447,4 +453,8 @@ function goInstallGuide() { router.replace('/install?mode=desktop') }
 .pcw--simple { justify-content: center; }
 .pcw--simple .pcw__main { justify-content: center; padding-top: 32px; }
 .pcw--simple .pcw__sub { margin: 10px 0 22px; color: var(--text-secondary); font-size: 14px; text-align: center; }</style>
+
+
+
+
 

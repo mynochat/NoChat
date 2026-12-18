@@ -21,6 +21,7 @@ export function startInstallWatch() {
   })
   window.addEventListener('appinstalled', () => {
     installed = true
+    try { localStorage.setItem('nochat:pwa-installed', '1') } catch { /* ignore */ }
     pending = null
     emit()
   })
@@ -48,3 +49,4 @@ export async function doInstall(): Promise<'accepted' | 'dismissed' | 'none'> {
   emit()
   return outcome
 }
+

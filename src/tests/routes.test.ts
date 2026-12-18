@@ -202,7 +202,7 @@ describe('首启落地分家 · 老板 2026-12-12 定案', () => {
     expect(resolveLanding(false, 'Mozilla/5.0 (iPhone)', false, true)).toBe('/identity')
     // 2026-12-14 晚 老板要求：PC 删掉 PWA 后打开站点 → 先进安装引导页（/install），不给接入页
     expect(resolveLanding(false, 'Mozilla/5.0 (Windows NT 10.0)')).toBe('/install')
-    expect(resolveEntry(false, 'Mozilla/5.0 (Windows NT 10.0)', false, false)).toBe('/install?mode=desktop')
+    expect(resolveEntry(false, 'Mozilla/5.0 (Windows NT 10.0)', false, false)).toBe('/install?mode=desktop&guide=1')
     expect(resolveEntry(false, 'Mozilla/5.0 (Windows NT 10.0)', false, true)).toBe('/add-device?role=new')
     expect(resolveLanding(false, 'Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X)')).toBe('/add-device')
   })

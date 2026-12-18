@@ -97,4 +97,4 @@ if (errors) {
   console.error(`\n检查失败：${errors} 类结构错误`)
   process.exit(1)
 }
-console.log('\n检查通过：10 个语言包 key 对齐，占位符一致，缺失项均有英文源文本可回退。')
+console.log('\n检查通过：源语言 key 完整，小语种缺失项均有 en 回退，占位符一致，无多余 key。')

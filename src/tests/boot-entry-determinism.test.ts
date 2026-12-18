@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { correctEntryAfterInit, landingRoute } from '../router'
 
-// V080-pc-01 根因回归：冷启动深链被 App.onMounted 的 route.path='/' 竞态覆盖，且 {path:'/install?mode=desktop'} 会吞 query。
+// V080-pc-01 根因回归：冷启动深链被 App.onMounted 的 route.path='/' 竞态覆盖，且 {path:'/install?mode=desktop&guide=1'} 会吞 query。
 describe('冷启动入口确定性（V080-pc-01）', () => {
   const app = readFileSync('src/App.vue', 'utf8')
   it('等待 router.isReady() 后再判定冷启动入口', () => {
@@ -41,7 +41,7 @@ describe('冷启动纠偏：有身份重开不得再回登录码入口（V080-pc
     try { localStorage.setItem('nochat:has-identity', '1') } catch {}
     expect(landingRoute()).toBe('/messages')
     try { localStorage.removeItem('nochat:has-identity') } catch {}
-    expect(landingRoute()).toBe('/install?mode=desktop')
+    expect(landingRoute()).toBe('/install?mode=desktop&guide=1')
   })
   it('有身份已在 /messages、/pc、/tablet 等主壳 → 不动（null）', () => {
     for (const p of ['/messages', '/pc', '/tablet', '/circle', '/me']) {
@@ -56,7 +56,7 @@ describe('冷启动纠偏：有身份重开不得再回登录码入口（V080-pc
     expect(correctEntryAfterInit({ ...base, path: '/add-device', deviceRemoved: true })).toBeNull()
   })
   it('无身份停在主壳 → 回入口（PC 桌面 → /install?mode=desktop；手机 → /install）', () => {
-    expect(correctEntryAfterInit({ ...base, hasIdentity: false, path: '/messages' })).toBe('/install?mode=desktop')
+    expect(correctEntryAfterInit({ ...base, hasIdentity: false, path: '/messages' })).toBe('/install?mode=desktop&guide=1')
     expect(correctEntryAfterInit({ ...base, hasIdentity: false, ua: IPHONE, path: '/messages' })).toBe('/install')
   })
   it('无身份停在 /install、/identity、/recovery、/v 等入口 → 保持不动（null）', () => {

@@ -1,7 +1,7 @@
 {
-  "version": "0.8.1",
+  "version": "0.8.2",
   "protocol": 1,
-  "notes": "0.8.1：离线推送改为硬需求；用户节点互备 + WAKE_GRANT + PUSH_HINT + 零内容 Web Push；设置页真实诊断；移除中心网关口径。协议新增 PUSH_NODE_ANNOUNCE=1026，复用 WAKE_GRANT=1037。",
+  "notes": "0.8.2：修复已安装 PC PWA 冷启动误入安装页；首屏 logo 内联；小语种去除英文副本回退，首包从 1.24MB 降到 817KB。",
   "downloads": [
     "https://mynochat.github.io/NoChat/"
   ],

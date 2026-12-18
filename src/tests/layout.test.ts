@@ -43,7 +43,7 @@ describe('统一入口 · /pc /tablet 只作兼容', () => {
   it('无身份仍按 UA 去创建身份或登录设备', () => {
     expect(resolveEntry(false, 'Mozilla/5.0 (iPhone)')).toBe('/install')
     expect(resolveEntry(false, 'Mozilla/5.0 (iPhone)', false, true)).toBe('/identity')
-    expect(resolveEntry(false, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)')).toBe('/install?mode=desktop')
+    expect(resolveEntry(false, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)')).toBe('/install?mode=desktop&guide=1')
     expect(resolveEntry(false, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', false, true)).toBe('/add-device?role=new')
   })
 

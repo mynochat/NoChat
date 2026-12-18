@@ -11,7 +11,7 @@ export default defineConfig({
     vue(),
     VitePWA({
       registerType: 'prompt',
-      manifestFilename: 'nc-seed-manifest-v5.webmanifest',
+      manifestFilename: 'nc-seed-manifest-v6.webmanifest',
       includeAssets: ['nc-logo-vector.svg'],
       manifest: {
         name: 'NoChat 无聊',
@@ -20,7 +20,7 @@ export default defineConfig({
         theme_color: '#087BFA',
         background_color: '#FFFFFF',
         display: 'standalone',
-        start_url: './',
+        start_url: './?pwa=1',
         scope: './',
         // 与主站一致：矢量 SVG（sizes: any）优先；种子页的 manifest 运行时由同一份 SVG 生成
         icons: [
@@ -47,4 +47,5 @@ export default defineConfig({
   },
   test: { environment: 'node', setupFiles: ['./src/tests/setup.ts'] }
 } as any)
+
 

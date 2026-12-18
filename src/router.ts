@@ -35,6 +35,9 @@ export function resolveLanding(hasIdentity: boolean, ua: string, touchTablet = f
  */
 export function isStandaloneShell(): boolean {
   if (typeof window === 'undefined') return false
+  // PWA manifest 启动地址带 ?pwa=1：即使某些桌面 PWA 窗口不报告 standalone，也能稳定识别已安装态。
+  try { if (new URLSearchParams(window.location.search).get('pwa') === '1') return true } catch { /* ignore */ }
+  try { if (localStorage.getItem('nochat:pwa-installed') === '1') return true } catch { /* ignore */ }
   try {
     if (window.matchMedia?.('(display-mode: standalone)').matches) return true
     if (window.matchMedia?.('(display-mode: fullscreen)').matches) return true
@@ -53,7 +56,7 @@ export function resolveEntry(hasIdentity: boolean, ua: string, touchTablet = fal
     if (mobilePhone) return landing
     // 老板 #936（微信式 PC 登录）：已装桌面 App（PWA 独立窗口/托盘壳）打开且无身份 → 直接出登录二维码，
     // 由手机扫码批准；不再先给「这台电脑还没有身份」两张大卡片。浏览器标签页仍先走安装引导 /install。
-    return standalone ? '/add-device?role=new' : '/install?mode=desktop'
+    return standalone ? '/add-device?role=new' : '/install?mode=desktop&guide=1'
   }
   return '/messages'
 }
@@ -402,3 +405,6 @@ router.afterEach((to) => {
 })
 
 export default router
+
+
+

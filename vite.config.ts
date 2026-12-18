@@ -42,7 +42,7 @@ export default defineConfig({
       filename: 'sw.ts',
       // manifest 换全新文件名：破 Chromium 已装 PWA 对旧 manifest 的缓存，
       // 让系统重新读取图标地址（否则桌面一直显示旧 logo）。
-      manifestFilename: 'nc-manifest-v6.webmanifest',
+      manifestFilename: 'nc-manifest-v7.webmanifest',
       // 2026-12-15：只要矢量 logo 进 precache（13KB gzip）；安装用 PNG（512/180）与 maskable
       // 仍在 dist 里供 manifest / apple-touch-icon 使用，但不进预缓存（省 ~390KB 首次预缓存）。
       includeAssets: ['nc-logo-vector.svg'],
@@ -55,7 +55,7 @@ export default defineConfig({
         display: 'standalone',
         id: './',
         lang: 'zh-CN',
-        start_url: './',
+        start_url: './?pwa=1',
         scope: './',
         // 矢量优先：nc-logo-vector.svg(gzip 12.8KB) 一份全尺寸复用，解决 logo 加载慢。
         // PNG 兜底：老安卓/部分启动器不认 SVG 安装图标；maskable 自适应图标必须位图裁安全区。
@@ -94,5 +94,6 @@ export default defineConfig({
     testTimeout: 30000
   }
 } as any)
+
 
 

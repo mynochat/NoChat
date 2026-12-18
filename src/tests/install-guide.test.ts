@@ -67,6 +67,16 @@ describe('PWA 安装元数据与缓存修复静态守卫', () => {
     expect(html).toMatch(/apple-mobile-web-app-title/)
     expect(html).toMatch(/nc-touch-180\.png/)
   })
+  it('PWA 启动标记与 v7 manifest：已安装应用不再进入安装页', () => {
+    const router = read('src/router.ts')
+    const view = read('src/views/InstallView.vue')
+    const cfg = read('vite.config.ts')
+    expect(router).toMatch(/search\)\.get\('pwa'\) === '1'/)
+    expect(view).toMatch(/URLSearchParams\(window\.location\.search\)\.get\('pwa'\) === '1'/)
+    expect(cfg).toMatch(/nc-manifest-v7\.webmanifest/)
+    expect(cfg).toMatch(/start_url: '\.\/\?pwa=1'/)
+  })
+
   it('manifest 带 192 + 512 PNG 图标与 id', () => {
     const c = read('vite.config.ts')
     expect(c).toMatch(/nc-round-192\.png/)
@@ -82,6 +92,7 @@ describe('PWA 安装元数据与缓存修复静态守卫', () => {
   it('PC 两态：未装 PWA 先看安装引导页；已装/选择直接接入才看接入方式页', () => {
     const v = read('src/views/InstallView.vue')
     expect(v).toMatch(/desktopGuideMode/)
+    expect(v).toMatch(/route\.query\.guide === '1'/)
     // 品牌首屏（NC-425/426 大厂风煽情版）
     expect(v).toMatch(/一种更安静的聊天方式/)
     expect(v).toMatch(/想聊就聊/)
@@ -133,4 +144,5 @@ describe('PWA 安装元数据与缓存修复静态守卫', () => {
     expect(read('src/bootstrap.ts')).toMatch(/startInstallWatch\(\)/)
   })
 })
+
 

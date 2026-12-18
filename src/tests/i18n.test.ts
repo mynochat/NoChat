@@ -58,30 +58,32 @@ describe('i18n · 默认语言与 10 语种语言包', () => {
     expect(en['settings.theme.system']).toBe('Follow system')
   })
 
-  it('10 个语言包 key 完全对齐、占位符一致、术语合规、布局预算达标', () => {
+  it('10 语种覆盖：源语言完整，小语种缺失项均可由 en 回退', () => {
     const report = inspectI18nIntegrity()
     for (const which of SUPPORTED_LOCALES) {
-      expect(report.locales[which].missing, which + ' missing').toEqual([])
       expect(report.locales[which].extra, which + ' extra').toEqual([])
       expect(report.locales[which].placeholderMismatch, which + ' placeholder').toEqual([])
+      if (PARTIAL_LOCALES.includes(which as (typeof PARTIAL_LOCALES)[number])) {
+        expect(report.locales[which].missing.length, which + ' missing').toBeGreaterThan(0)
+        expect(report.locales[which].missing.every(k => k in en)).toBe(true)
+      } else {
+        expect(report.locales[which].missing, which + ' missing').toEqual([])
+      }
     }
     expect(Object.keys(zhCN)).toHaveLength(1368)
     expect(checkI18nIntegrity()).toEqual([])
   })
 
-  it('7 个小语种保留原译文并用英文源文本补齐其余 key，不伪造翻译', () => {
+  it('7 个小语种只保留真实译文，不把英文副本写进运行时包', () => {
     const report = inspectI18nIntegrity()
     for (const which of PARTIAL_LOCALES) {
       const dict = ALL_LOCALES[which] as Record<string, string>
-      expect(Object.keys(dict)).toHaveLength(Object.keys(zhCN).length)
-      expect(report.locales[which].englishFallback.length, which + ' fallback').toBeGreaterThan(900)
-      // 英文补齐项必须逐字等于 en 源文本
-      for (const key of report.locales[which].englishFallback) {
-        expect(dict[key]).toBe(en[key as keyof typeof en])
-      }
+      expect(Object.keys(dict).length, which + ' keys').toBeLessThan(Object.keys(zhCN).length)
+      expect(report.locales[which].missing.length, which + ' fallback').toBeGreaterThan(900)
+      expect(report.locales[which].missing.every(k => k in en)).toBe(true)
     }
-    // 源语言包不参与“待本地化”计数
     for (const which of ['zh-CN', 'zh-TW', 'en'] as const) {
+      expect(report.locales[which].missing).toEqual([])
       expect(report.locales[which].englishFallback).toEqual([])
     }
   })
