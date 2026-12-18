@@ -137,6 +137,8 @@ export const useAppStore = defineStore('app', () => {
     fontScale.value = getFontScalePref() // 迁移后重新对齐真值（ref 建立时可能尚未迁移）
     applyFontScale()
     try { await db.runMigrations() } catch { /* 迁移失败不拦截启动，UI 有字段兜底 */ }
+    try { await chat.restoreSendQueue() } catch { /* 出站队列恢复失败不拦截启动 */ }
+    try { await sync.restoreSyncQueue() } catch { /* 同步队列恢复失败不拦截启动 */ }
     try { await db.purgeLegacyControlKeys() } catch { /* 旧控制密钥清理失败不影响使用 */ }
     // SEC-22：启动时清理过期 guardian 清单/持有分片（只动 guardian kv，不碰聊天记录）。
     try { await guardian.cleanupGuardianData() } catch { /* TTL 清理失败不拦截启动 */ }
@@ -716,3 +718,4 @@ export const useAppStore = defineStore('app', () => {
     SELF_CONV: chat.SELF_CONV
   }
 })
+

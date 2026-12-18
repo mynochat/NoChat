@@ -47,6 +47,19 @@ describe('发现页（#1044）', () => {
     expect(readFileSync('src/views/VideoFeedView.vue', 'utf8')).toContain("router.push('/circle')")
   })
 })
+describe('PC 圈子真实数据（假动态清零）', () => {
+  it('PCCircleView 不再混入 DEMO_POSTS / 示例点赞数，只展示真实本机与好友动态', () => {
+    const c = readFileSync('src/views/PCCircleView.vue', 'utf8')
+    expect(c).not.toContain('DEMO_POSTS')
+    expect(c).not.toContain('demo:lizhou')
+    expect(c).not.toContain('likeCount?: number')
+    expect(c).toContain("from '../core/circle'")
+    expect(c).toContain('loadCirclePosts()')
+    expect(c).toContain('fetchCircleInteractions(core)')
+    expect(c).toContain('return p.likes?.length || 0')
+    expect(c).toContain('<NcEmptyState')
+  })
+})
 describe('平板/PC 列表列发现页（#1073）', () => {
   it('AppListPane 的 circles 分支用 DiscoverView（headless，不重复标题）；旧 CircleView 不再进列表列', () => {
     const pane = readFileSync('src/layouts/AppListPane.vue', 'utf8')

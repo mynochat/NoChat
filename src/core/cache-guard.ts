@@ -23,14 +23,18 @@ export async function purgeCaches(): Promise<void> {
       await Promise.all(keys.map(k => caches.delete(k)))
     }
   } catch { /* ignore */ }
-  try {
-    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
-      const regs = await navigator.serviceWorker.getRegistrations()
-      await Promise.all(regs.map(r => r.unregister()))
-    }
-  } catch { /* ignore */ }
+
 }
 
+/**
+ * 仅供明确的新版本 SW 替换流程调用。
+ * 调用方必须立即重新注册 SW 并重新校验推送订阅；普通浏览器关闭/新会话清理禁止调用。
+ */
+export async function unregisterServiceWorkerForUpgrade(): Promise<void> {
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return
+  const regs = await navigator.serviceWorker.getRegistrations()
+  await Promise.all(regs.map(r => r.unregister()))
+}
 const GUARD_FLAG = 'nochat:cache-guard-reloaded'
 
 /**
@@ -107,3 +111,4 @@ export function installBrowserCloseCleanup(): void {
   window.addEventListener('pagehide', clean)
   window.addEventListener('beforeunload', clean)
 }
+

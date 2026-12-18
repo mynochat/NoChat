@@ -8,8 +8,11 @@ import { EVENT_KIND, type Message, type MessageStatus, type WireEvent, type Memb
 import { relay, type AckResult } from './relay'
 import { randomUuid } from './capabilities'
 import { publishSelfSync, receiveSelfSync, syncGroupPut, syncGroupDel } from './sync'
+import { loadOutbox, saveOutbox, type OutboxRecord } from './outbox'
 import { applyReadReceipt } from './read-receipts'
 import { getGroupRoles, receiveGroupDismiss, receiveGroupJoinDecide, receiveGroupJoinRequest, receiveGroupMeta, receiveGroupNick, updateGroupMeta } from './group'
+import { applyGroupKeyProof, verifyGroupKeyProof, type GroupKeyProof } from './group-key'
+import { buildPushHint } from './push'
 
 // 消息快路径：本地先落库秒显；网络侧只做「尽力投递 + 有界重试」。
 // 只用 relay 现有公共 API：publish / publishWithAck / hasConnection / onOpen；不改 wire。
@@ -39,7 +42,11 @@ interface SelfSyncTask extends SendTaskBase {
   kind: 'self-sync'
   packet: Parameters<typeof publishSelfSync>[0]
 }
-type SendTask = EventTask | SelfSyncTask
+interface ControlTask extends SendTaskBase {
+  kind: 'control'
+  ev: WireEvent
+}
+type SendTask = EventTask | ControlTask | SelfSyncTask
 
 let sendQueue: SendTask[] = []
 let pumpTimer: ReturnType<typeof setTimeout> | null = null
@@ -47,6 +54,8 @@ let pumping = false
 let pumpAgain = false
 let openHookRegisteredOn: ((cb: (url: string) => void) => () => void) | null = null
 const activeTaskByMsgId = new Map<string, string>()
+let restorePromise: Promise<void> | null = null
+let persistChain: Promise<void> = Promise.resolve()
 
 const statusWrites = new Map<string, Message>()
 let statusFlushScheduled = false
@@ -73,6 +82,48 @@ export async function flushStatusWrites(): Promise<void> {
 
 function relayOnline(): boolean {
   try { return typeof relay.hasConnection === 'function' && relay.hasConnection() } catch { return false }
+}
+
+function toOutboxRecord(task: SendTask): OutboxRecord {
+  const base = { key: task.key, attempts: task.attempts, nextAttemptAt: task.nextAttemptAt, token: task.token, updatedAt: Date.now() }
+  if (task.kind === 'self-sync') return { ...base, kind: 'self-sync', packet: task.packet }
+  if (task.kind === 'control') return { ...base, kind: 'control', ev: task.ev }
+  return { ...base, kind: 'event', ev: task.ev, msg: task.msg }
+}
+
+function persistOutbox(): void {
+  const snapshot = sendQueue.map(toOutboxRecord)
+  persistChain = persistChain.then(() => saveOutbox(snapshot)).catch(() => {})
+}
+
+/** 进程重启后恢复未确认任务；新任务与恢复任务按 key 合并，不互相覆盖。 */
+export async function restoreSendQueue(): Promise<void> {
+  if (!restorePromise) restorePromise = (async () => {
+    const records = await loadOutbox()
+    for (const r of records) {
+      if (sendQueue.some(t => t.key === r.key)) continue
+      let task: SendTask | null = null
+      if (r.kind === 'event' && r.ev) task = { kind: 'event', key: r.key, ev: r.ev, msg: r.msg, attempts: r.attempts || 0, nextAttemptAt: r.nextAttemptAt || 0, token: r.token || randomUuid() }
+      else if (r.kind === 'control' && r.ev) task = { kind: 'control', key: r.key, ev: r.ev, attempts: r.attempts || 0, nextAttemptAt: r.nextAttemptAt || 0, token: r.token || randomUuid() }
+      else if (r.kind === 'self-sync' && r.packet) task = { kind: 'self-sync', key: r.key, packet: r.packet as Parameters<typeof publishSelfSync>[0], attempts: r.attempts || 0, nextAttemptAt: r.nextAttemptAt || 0, token: r.token || randomUuid() }
+      if (!task) continue
+      sendQueue.push(task)
+      if (task.kind === 'event' && task.msg) activeTaskByMsgId.set(task.msg.id, task.token)
+    }
+    if (sendQueue.length) persistOutbox()
+  })()
+  return restorePromise
+}
+
+/** 测试/调试用：查看与重置内存出站队列。 */
+export function pendingSendTasks(): readonly SendTask[] { return sendQueue.slice() }
+export function _resetSendQueue(): void {
+  sendQueue = []
+  restorePromise = null
+  activeTaskByMsgId.clear()
+  if (pumpTimer) { clearTimeout(pumpTimer); pumpTimer = null }
+  pumping = false
+  pumpAgain = false
 }
 
 /** relay.onOpen 是现有公共钩子；测试桩换方法引用时，下一次入队会自动重新绑定。 */
@@ -106,6 +157,7 @@ function removeTask(task: SendTask): void {
   if (task.kind === 'event' && task.msg && activeTaskByMsgId.get(task.msg.id) === task.token) {
     activeTaskByMsgId.delete(task.msg.id)
   }
+  persistOutbox()
 }
 
 function upsertTask(task: SendTask, force = false): void {
@@ -121,6 +173,7 @@ function upsertTask(task: SendTask, force = false): void {
     sendQueue.push(task)
   }
   if (task.kind === 'event' && task.msg) activeTaskByMsgId.set(task.msg.id, task.token)
+  persistOutbox()
   if (pumping) pumpAgain = true
   else if (relayOnline()) schedulePump()
 }
@@ -133,6 +186,12 @@ function enqueueEventTask(ev: WireEvent, msg?: Message, force = false): void {
 function enqueueSelfSyncTask(packet: Parameters<typeof publishSelfSync>[0]): void {
   ensureOpenHook()
   upsertTask({ kind: 'self-sync', key: selfSyncTaskKey(packet), packet, attempts: 0, nextAttemptAt: 0, token: randomUuid() })
+}
+
+/** 群控制等无消息状态事件也走可靠队列，避免关闭页面后永久不同步。 */
+export function enqueueControlEvent(ev: WireEvent): void {
+  ensureOpenHook()
+  upsertTask({ kind: 'control', key: `control:${ev.id}`, ev, attempts: 0, nextAttemptAt: 0, token: randomUuid() })
 }
 
 async function publishEventOnce(ev: WireEvent): Promise<{ outcome: SendOutcome; ack?: AckResult }> {
@@ -161,7 +220,12 @@ async function publishSelfSyncOnce(packet: Parameters<typeof publishSelfSync>[0]
 }
 
 function applyOutcome(task: SendTask, outcome: SendOutcome, ack?: AckResult): void {
-  if (outcome === 'delivered') { removeTask(task); return }
+  if (outcome === 'delivered') {
+    if (task.kind === 'event' && task.msg && activeTaskByMsgId.get(task.msg.id) === task.token) {
+      queueMessageStatus(task.msg, 'sent')
+    }
+    removeTask(task); return
+  }
   if (outcome === 'offline') { task.nextAttemptAt = 0; return } // 只等 onOpen，不计时、不判失败
 
   task.attempts += 1
@@ -182,11 +246,12 @@ function applyOutcome(task: SendTask, outcome: SendOutcome, ack?: AckResult): vo
     return
   }
   task.nextAttemptAt = Date.now() + delay
+  persistOutbox()
   void ack // 回执详情只用于判定，状态文案不扩大语义
 }
 
 async function deliverTask(task: SendTask): Promise<void> {
-  if (task.kind === 'event') {
+  if (task.kind === 'event' || task.kind === 'control') {
     const { outcome, ack } = await publishEventOnce(task.ev)
     applyOutcome(task, outcome, ack)
   } else {
@@ -195,6 +260,7 @@ async function deliverTask(task: SendTask): Promise<void> {
 }
 
 async function pumpSendQueue(): Promise<void> {
+  await restoreSendQueue()
   if (pumpTimer) { clearTimeout(pumpTimer); pumpTimer = null }
   if (pumping) { pumpAgain = true; return }
   pumping = true
@@ -280,6 +346,16 @@ export async function sendSelfNote(body: Omit<MessageBody, 'v' | 'clientId'>): P
   return msg
 }
 
+/** 发送成功后补一条零内容 PUSH_HINT，让推送网关能唤醒离线端；失败不影响主消息。 */
+async function publishPushHints(ev: WireEvent, type: string, recipients: string[]): Promise<void> {
+  for (const to of Array.from(new Set(recipients)).filter(Boolean)) {
+    try {
+      const hint = await buildPushHint(to, ev.id, type, 30)
+      relay.publish(hint)
+    } catch { /* 推送提示是尽力而为，不影响消息投递 */ }
+  }
+}
+
 // ---------- 发送单聊 ----------
 export async function sendDM(toPub: string, body: Omit<MessageBody, 'v' | 'clientId'>): Promise<Message> {
   const id = await getIdentity()
@@ -304,6 +380,7 @@ export async function sendDM(toPub: string, body: Omit<MessageBody, 'v' | 'clien
     op: 'msg', sid: full.clientId, conv: toPub, kind: 'dm',
     from: id.edPubHex, body: full, ev, ts: msg.ts
   }))
+  void publishPushHints(ev, 'dm', [toPub])
   return msg
 }
 
@@ -331,6 +408,7 @@ export async function sendGroup(groupId: string, body: Omit<MessageBody, 'v' | '
     op: 'msg', sid: full.clientId, conv: groupId, kind: 'group',
     from: id.edPubHex, body: full, ev, ts: msg.ts
   }))
+  void publishPushHints(ev, 'group', g.members.map(m => m.pubkey).filter(p => p !== id.edPubHex))
   return msg
 }
 
@@ -381,12 +459,16 @@ export async function retryMessage(msgId: string): Promise<boolean> {
   if (!target) return false
   // 状态写入走合并器；重发事件走同一个出站队列（force 覆盖同内容旧任务，避免重复堆积）。
   queueMessageStatus(target, 'retrying')
-  // 重建事件：不存原 sig，用原 ciphertext 重新签一个等价事件；新 id 与老 id 都会被对端按 clientId/密文去重。
-  const kind = target.to === id.edPubHex ? EVENT_KIND.SELF_NOTE : (target.kind === 'group' ? EVENT_KIND.GROUP : EVENT_KIND.DM)
-  const tags = target.kind === 'group'
-    ? [['g', target.groupId || target.convId], ['v', '1']]
-    : [['p', target.to || id.edPubHex], ['v', '1']]
-  const ev = await buildSignedEvent(id.edSeedHex, id.edPubHex, kind, tags, target.ciphertext)
+  await restoreSendQueue()
+  const active = sendQueue.find(t => t.kind === 'event' && t.msg?.id === msgId) as EventTask | undefined
+  let ev = active?.ev
+  if (!ev) {
+    const kind = target.to === id.edPubHex ? EVENT_KIND.SELF_NOTE : (target.kind === 'group' ? EVENT_KIND.GROUP : EVENT_KIND.DM)
+    const tags = target.kind === 'group'
+      ? [['g', target.groupId || target.convId], ['v', '1']]
+      : [['p', target.to || id.edPubHex], ['v', '1']]
+    ev = await buildSignedEvent(id.edSeedHex, id.edPubHex, kind, tags, target.ciphertext)
+  }
   enqueueEventTask(ev, target, true)
   return true // true = 重试已受理（离线也会入队等 onOpen），不代表已送达
 }
@@ -617,31 +699,49 @@ async function receiveLegacySelfNote(ev: WireEvent, myPub: string, xSeedHex: str
 // 收到群钥匙：首次加入时建群；更新时校验发送者身份与版本号，防重放。
 async function applyGroupKey(body: MessageBody, fromPub: string, myPubLocal: string) {
   if (!body.groupId || !body.key) return
+  const proof = (body as MessageBody & { proof?: unknown; keyProof?: unknown }).proof
+    ?? (body as MessageBody & { proof?: unknown; keyProof?: unknown }).keyProof
   const g = await getGroup(body.groupId)
   if (!g) {
-    // 首次被拉进群：建群记录，邀请人就是发钥匙的人。
-    // 每个用户只对自己的通讯录负责——邀请人必然在我通讯录里（receiveEvent 已校验）。
+    // 首次进群必须带合法凭据；旧格式不再凭一条 DM 凭空建群。
+    if (!(await verifyGroupKeyProof(proof))) return
+    const p = proof as GroupKeyProof
     await putGroup({
       id: body.groupId,
-      key: body.key,
-      keyVersion: body.keyVersion ?? 1,
+      key: p.key,
+      keyVersion: p.keyVersion,
+      owner: p.issuer,
+      admins: [],
+      metaRev: p.metaRev,
       members: [
         { pubkey: fromPub, invitedBy: fromPub },
         { pubkey: myPubLocal, invitedBy: fromPub }
       ],
       createdAt: Date.now()
-    })
+    } as Group)
     return
   }
-  // 已是群成员：只有「我加入时那位邀请人」或群里的人能换钥匙，且版本号必须递增，防旧钥匙重放。
-  const inviter = g.members.find(m => m.pubkey === myPubLocal)?.invitedBy
-  const senderIsMember = g.members.some(m => m.pubkey === fromPub)
-  if (fromPub !== inviter && !senderIsMember) return
-  const incoming = body.keyVersion ?? 1
-  const current = g.keyVersion ?? 0
-  if (incoming <= current) return // 旧钥匙/重放，忽略
-  g.keyVersion = incoming
-  g.key = body.key
+  const roles = await getGroupRoles(body.groupId, myPubLocal).catch(() => null)
+  const authority = {
+    groupId: body.groupId,
+    owner: roles?.owner || '',
+    admins: roles?.admins || [],
+    metaRev: roles?.rev || 0
+  }
+  const result = await applyGroupKeyProof({
+    currentKey: g.key,
+    currentVersion: g.keyVersion,
+    proof,
+    authority,
+    legacy: { key: body.key, keyVersion: body.keyVersion }
+  })
+  if (result.status !== 'applied' || !result.key || !result.keyVersion) return
+  const withRoles = g as Group & { owner?: string; admins?: string[]; metaRev?: number }
+  withRoles.owner = authority.owner || withRoles.owner
+  withRoles.admins = authority.admins
+  withRoles.metaRev = authority.metaRev
+  g.key = result.key
+  g.keyVersion = result.keyVersion
   await putGroup(g)
 }
 
@@ -767,3 +867,9 @@ export async function rotateGroupKey(groupId: string): Promise<boolean> {
 }
 
 export { listMessages }
+
+
+
+
+
+

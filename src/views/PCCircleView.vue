@@ -7,14 +7,15 @@ import NcEmptyState from '../components/NcEmptyState.vue'
 //   图标栏 62（圈子选中）+ 左列表 230（--tabbar-bg，标题「圈子」18-700 --brand-deep，
 //   「全部动态」/「我的动态」两行）+ 右内容（顶条 44 标题 + 相机按钮，动态流 padding 15）
 //
-// 动态数据与手机端同源：localStorage `nochat-circle-posts` 里的本机动态 + 画布示例两条
-// （仅在有通讯录时出现，一条好友都没有时走空态）。不伪造点赞数、不伪造同步状态。
+// 动态数据与手机端同源：本机已发动态 + core 解密的真实好友动态；点赞/评论取真实互动。
+// 没有任何示例动态、示例点赞数或伪造同步状态；无数据时走空态。
 //
 // 窗口按钮只在桌面外壳里出现（§4.5 第 6 条），Web 上整条不渲染。
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '../stores/app'
-import { getProfile } from '../core/db'
+import { getKV, getProfile } from '../core/db'
+import { loadCirclePosts, fetchCircleInteractions, type CirclePost as CoreCirclePost } from '../core/circle'
 
 const router = useRouter()
 const store = useAppStore()
@@ -43,9 +44,11 @@ function winAction(kind: 'min' | 'max' | 'close') {
 }
 
 const POSTS_KEY = 'nochat-circle-posts'
+const LOCAL_KEY = 'circle-posts-local'
 
 interface CirclePost {
   id: string
+  q?: string
   owner: string
   name: string
   art: string
@@ -53,40 +56,15 @@ interface CirclePost {
   imgs: { art?: string; src?: string }[]
   time: string
   likes: string[]
-  /** 画布示例动态的点赞数（S39：李舟 ❤️12、王悦 ❤️8）；真动态不填，用 likes.length */
-  likeCount?: number
   comments: { owner: string; name: string; text: string }[]
 }
 
-/** 画布 #pc-circle 原文两条。owner 用稳定假 id，仅用于归属判定。 */
-const DEMO_POSTS: CirclePost[] = [
-  {
-    id: 'demo-lizhou-hike',
-    owner: 'demo:lizhou',
-    name: '李舟',
-    art: 'li',
-    text: '周末爬了趟山，天气好到不像话。',
-    imgs: [{ art: 'm1' }, { art: 'm2' }, { art: 'm3' }],
-    time: '今天 09:18',
-    likes: ['王悦'],
-    likeCount: 12,
-    comments: []
-  },
-  {
-    id: 'demo-wangyue-coffee',
-    owner: 'demo:wangyue',
-    name: '王悦',
-    art: 'wang',
-    text: '今天这杯咖啡绝了 ☕',
-    imgs: [{ art: 'coffee' }],
-    time: '昨天',
-    likes: ['李舟'],
-    likeCount: 8,
-    comments: []
-  }
-]
-
-function readMine(): CirclePost[] {
+/** 本机已发动态：优先 IndexedDB（含图片 dataUrl），兼容旧 localStorage 缓存。 */
+async function readMine(): Promise<CirclePost[]> {
+  try {
+    const kv = await getKV<CirclePost[]>(LOCAL_KEY)
+    if (Array.isArray(kv)) return kv
+  } catch { /* fallthrough */ }
   try {
     const raw = localStorage.getItem(POSTS_KEY)
     if (!raw) return []
@@ -95,37 +73,100 @@ function readMine(): CirclePost[] {
   } catch { return [] }
 }
 
-const mine = ref<CirclePost[]>([])
+function timeOf(ts: number): string {
+  const ago = Math.max(0, Date.now() - ts)
+  if (ago < 60_000) return '刚刚'
+  if (ago < 3_600_000) return `${Math.floor(ago / 60_000)}分钟前`
+  if (ago < 86_400_000) return `${Math.floor(ago / 3_600_000)}小时前`
+  const d = new Date(ts)
+  return `${d.getMonth() + 1}月${d.getDate()}日 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+}
+
+/** core 解密并验签后的真实动态 → 列表展示形态。媒体明文只留本机缓存，远端不展示伪造图片。 */
+function fromCore(p: CoreCirclePost): CirclePost {
+  const c = store.contactList.find(x => x.pubkey === p.author)
+  const name = p.author === store.myPub ? '我'
+    : (c?.remark || c?.profile?.displayName || p.author.slice(0, 8))
+  return {
+    id: `core-${p.q}`, q: p.q, owner: p.author, name, art: '', text: p.text,
+    imgs: [], time: timeOf(p.createdAt), likes: [], comments: []
+  }
+}
+
+const localPosts = ref<CirclePost[]>([])
+const corePosts = ref<CirclePost[]>([])
 const scope = ref<'all' | 'mine'>('all')
 const myAvatar = ref('')
 
 const meAvatar = computed(() => myAvatar.value || logoSrc)
 
-/** 全部动态 = 自己的 + 画布示例（有好友才给示例，S73）；我的动态 = 只自己发的。 */
-const allPosts = computed<CirclePost[]>(() =>
-  mine.value.length || store.contactList.length ? [...mine.value, ...DEMO_POSTS] : []
-)
-const posts = computed<CirclePost[]>(() => (scope.value === 'mine' ? mine.value : allPosts.value))
+/** 按 (作者, 正文) 去重：本机即时缓存与 core 回显不重复展示。 */
+function mergePosts(list: CirclePost[]): CirclePost[] {
+  const seen = new Set<string>()
+  const out: CirclePost[] = []
+  for (const p of list) {
+    if (!p || typeof p.text !== 'string') continue
+    const key = `${p.owner}|${p.text}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push(p)
+  }
+  return out
+}
+
+const allPosts = computed<CirclePost[]>(() => mergePosts([...localPosts.value, ...corePosts.value]))
+const minePosts = computed<CirclePost[]>(() => allPosts.value.filter(p => !p.owner || p.owner === store.myPub))
+const posts = computed<CirclePost[]>(() => (scope.value === 'mine' ? minePosts.value : allPosts.value))
 
 function avatarOf(post: CirclePost): string {
-  if (!post.owner || post.owner.startsWith('demo:')) return ''
+  if (!post.owner) return ''
   return store.contactList.find(c => c.pubkey === post.owner)?.profile?.avatar || ''
 }
 
 function openPost(id: string) { router.push(`/circle/${id}`) }
 function goPost() { router.push('/circle/post') }
 
-/** 点赞数：示例动态用画布给的数字，真动态数真名单 */
+/** 点赞数只数真实互动名单，不再使用画布给的数字。 */
 function likeCountOf(p: CirclePost): number {
-  return typeof p.likeCount === 'number' ? p.likeCount : p.likes.length
+  return p.likes?.length || 0
+}
+
+async function mergeFromCore(): Promise<void> {
+  try {
+    const core = await loadCirclePosts()
+    if (!core.length) { corePosts.value = []; return }
+    let interactions = new Map<string, { likes: string[]; comments: { id: string; from: string; text: string; ts: number }[]; deleted?: boolean }>()
+    try { interactions = await fetchCircleInteractions(core) } catch { /* 互动拉取失败不挡主列表 */ }
+    const nameOfPub = (pub: string) => {
+      if (pub === store.myPub) return '我'
+      const c = store.contactList.find(x => x.pubkey === pub)
+      return c?.remark || c?.profile?.displayName || pub.slice(0, 8)
+    }
+    const out: CirclePost[] = []
+    for (const p of core) {
+      const act = interactions.get(p.q)
+      if (act?.deleted) continue
+      const item = fromCore(p)
+      if (act) {
+        item.likes = act.likes.map(nameOfPub)
+        item.comments = act.comments.map(c => ({ owner: c.from, name: nameOfPub(c.from), text: c.text }))
+      }
+      out.push(item)
+    }
+    corePosts.value = out
+  } catch {
+    corePosts.value = []
+    // 离线时本机即时缓存照常显示，不拿示例数据补位
+  }
 }
 
 onMounted(async () => {
-  mine.value = readMine()
   try { await store.refresh() } catch { /* 离线也能看本机内容 */ }
+  localPosts.value = await readMine()
   if (store.myPub) {
     try { myAvatar.value = (await getProfile(store.myPub))?.avatar || '' } catch { /* 读不到就用 logo */ }
   }
+  await mergeFromCore()
 })
 </script>
 
@@ -173,7 +214,7 @@ onMounted(async () => {
         </button>
         <button class="pc-cell" :class="{ 'pc-cell--on': scope === 'mine' }" @click="scope = 'mine'">
           <span class="pc-cell__label">我的动态</span>
-          <span class="pc-cell__count">{{ mine.length }}</span>
+          <span class="pc-cell__count">{{ minePosts.length }}</span>
         </button>
       </aside>
 
@@ -217,7 +258,7 @@ onMounted(async () => {
                 </span>
               </div>
 
-              <!-- 画布 .mmeta：左时间、右 ❤️ 数，整行可点进动态详情 -->
+              <!-- 左时间、右真实点赞人数，整行可点进动态详情 -->
               <div class="pc-moment__meta">
                 <span class="pc-moment__time">{{ p.time }}</span>
                 <span class="pc-moment__like"><NcIcon name="heart" :size="14" /> {{ likeCountOf(p) }}</span>

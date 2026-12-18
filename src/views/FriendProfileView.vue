@@ -99,6 +99,11 @@ function openMutual(pub: string) {
   router.push({ path: `/mutual/${pub}`, query: { from: 'profile' } })
 }
 
+function introduce() {
+  if (!pubkey.value) return
+  router.push(`/introduce/${pubkey.value}`)
+}
+
 async function saveRemark() {
   if (!contact.value) return
   try {
@@ -202,7 +207,7 @@ onMounted(() => store.refresh())
 
       <button class="nc-btn nc-btn--primary nc-btn--block nc-btn--lg" @click="router.push('/chat/' + pubkey)">{{ t('contacts.message') }}</button>
 
-      <button class="nc-btn nc-btn--secondary nc-btn--block nc-u-mt-4" disabled aria-disabled="true">{{ t('mutual.introduce') }}</button>
+      <button class="nc-btn nc-btn--secondary nc-btn--block nc-u-mt-4" @click="introduce">{{ t('mutual.introduce') }}</button>
 
       <!-- #1093：页眉不放图标；原三点菜单的「删除好友」改为页内按钮 -->
       <button class="nc-fp__remove" type="button" @click="remove">{{ t('contacts.remove') }}</button>

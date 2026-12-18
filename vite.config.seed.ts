@@ -27,7 +27,7 @@ export default defineConfig({
           { src: 'nc-logo-vector.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }
         ]
       },
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2}'], globIgnores: ['**/nochat-seed.html'], navigateFallback: 'index.html' }
+      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2}'], globIgnores: ['**/nochat-seed.html'], navigateFallback: 'index.html', maximumFileSizeToCacheInBytes: 4 * 1024 * 1024 }
     })
   ],
   build: {
@@ -47,3 +47,4 @@ export default defineConfig({
   },
   test: { environment: 'node', setupFiles: ['./src/tests/setup.ts'] }
 } as any)
+

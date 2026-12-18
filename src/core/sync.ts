@@ -27,6 +27,7 @@ import type {
 import { DIST_EVENT_KIND, POST_PLAINTEXT_MAX_BYTES, SHARD_MAX_BYTES, tag } from './distributed-constants'
 import { relay } from './relay'
 import { getThemePref, setThemePref } from './theme'
+import { applyMemberChange, type GroupMemberRecord } from './group-key'
 import { randomUuid } from './capabilities'
 
 /** 本机 deviceId 的内存缓存（同步包里几乎每条都要带 device 字段）。 */
@@ -221,6 +222,7 @@ let queue: SyncOp[] = []
 let needsSnapshot = false
 let flushTimer: ReturnType<typeof setTimeout> | null = null
 let flushing = false
+let restorePromise: Promise<void> | null = null
 const QUEUE_CAP = 200
 const DEBOUNCE_MS = 800
 
@@ -236,7 +238,19 @@ function opKey(op: SyncOp): string {
 }
 
 /** 测试用：清空内存队列与标志位。 */
-export function _resetSyncQueue() { queue = []; needsSnapshot = false; flushing = false; if (flushTimer) { clearTimeout(flushTimer); flushTimer = null } }
+export function _resetSyncQueue() { queue = []; needsSnapshot = false; flushing = false; restorePromise = null; if (flushTimer) { clearTimeout(flushTimer); flushTimer = null } }
+
+/** 进程启动后把持久化的待发同步包恢复到内存队列；与当前队列按 key 去重合并。 */
+export async function restoreSyncQueue(): Promise<void> {
+  if (!restorePromise) restorePromise = (async () => {
+    const stored = await getPendingSyncOps()
+    for (const op of stored) {
+      const key = opKey(op)
+      if (!queue.some(x => opKey(x) === key)) queue.push(op)
+    }
+  })()
+  return restorePromise
+}
 
 /** 当前队列快照（测试/调试用）。 */
 export function pendingSyncOps(): SyncOp[] { return queue.slice() }
@@ -246,6 +260,7 @@ export function pendingSyncOps(): SyncOp[] { return queue.slice() }
  * 无连接时只入队，连上后 flushSyncQueue 补发（方案 §3.2.4）。
  */
 export function enqueueSync(op: SyncOp, opts: { immediate?: boolean } = {}): void {
+  void restoreSyncQueue()
   const key = opKey(op)
   queue = queue.filter(x => opKey(x) !== key)
   queue.push(op)
@@ -293,6 +308,7 @@ export async function publishSyncPacket(packet: SyncOp | SyncSnapshot): Promise<
  * 失败按 RETRY_DELAYS 指数退避重试。
  */
 export async function flushSyncQueue(attempt = 0): Promise<boolean> {
+  await restoreSyncQueue()
   if (flushing) return false
   if (!queue.length && !needsSnapshot) return true
   if (!relay.hasConnection()) return false // 连上后由 relay 事件/定时器再次触发
@@ -441,11 +457,32 @@ export async function mergeGroup(op: Extract<SyncOp, { op: 'group' }>): Promise<
       if ((incoming.name || '') !== (local.name || '')) { local.name = incoming.name; changed = true }
       if ((incoming.announcement || '') !== (local.announcement || '')) { local.announcement = incoming.announcement; changed = true }
     }
-    // 成员取并集
-    const have = new Set(local.members.map(m => m.pubkey))
-    for (const m of incoming.members || []) {
-      if (!have.has(m.pubkey)) { local.members.push(m); have.add(m.pubkey); changed = true }
+    // 成员合并：加入/移出走墓碑裁决，旧快照不能把被踢成员复活。
+    type GroupWithMeta = Group & { memberTombstones?: GroupMemberRecord[] }
+    const localWithMeta = local as GroupWithMeta
+    const incomingWithMeta = incoming as GroupWithMeta
+    let merged = (local.members || []) as GroupMemberRecord[]
+    let tombstones = (localWithMeta.memberTombstones || []).slice()
+    for (const t of incomingWithMeta.memberTombstones || []) {
+      const r = applyMemberChange(merged, {
+        groupId: incoming.id, pubkey: t.pubkey, action: 'leave',
+        rev: Number(t.rev) || op.rev, actor: t.removedBy, ts: t.removedAt, member: t
+      }, tombstones)
+      if (r.changed) changed = true
+      merged = r.members; tombstones = r.tombstones
     }
+    for (const m of (incoming.members || []) as GroupMemberRecord[]) {
+      // 已存在且没有墓碑的成员不重复裁决，避免仅因 rev 变大被误判为变更。
+      if (merged.some(x => x.pubkey === m.pubkey) && !tombstones.some(x => x.pubkey === m.pubkey)) continue
+      const r = applyMemberChange(merged, {
+        groupId: incoming.id, pubkey: m.pubkey, action: 'join',
+        rev: op.rev, actor: op.device, ts: Number(m.joinedAt) || Date.now(), member: m
+      }, tombstones)
+      if (r.changed) changed = true
+      merged = r.members; tombstones = r.tombstones
+    }
+    local.members = merged as Group['members']
+    localWithMeta.memberTombstones = tombstones
     // 群钥匙：版本号大者赢（防旧钥匙重放）
     if (typeof incoming.keyVersion === 'number' && incoming.keyVersion > (local.keyVersion || 0)) {
       local.key = incoming.key; local.keyVersion = incoming.keyVersion; changed = true
@@ -625,4 +662,7 @@ export function syncDevice(entry: DeviceInfo, rev = Date.now()): void {
 }
 
 export { bumpSeqFloor, SELF_CONV }
+
+
+
 

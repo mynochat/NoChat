@@ -60,8 +60,8 @@ describe('Logo 全站矢量守卫（2026-12-15 老板反馈「logo 加载极慢�
     expect((seed.match(/window\.__NC_LOGO__="data:image\/svg\+xml;base64,/g) || []).length).toBe(1)
     expect(seed).not.toMatch(/data:image\/png;base64/)
     expect(seed).not.toMatch(/window\.__NC_LOGO__="data:image\/png/)
-    // 旧种子 2.76MB（含约 690KB 的 PNG logo 数据）；现在无 PNG logo 且矢量只留 1 份
-    expect(statSync('public/nochat-seed.html').size).toBeLessThan(2.5 * 1024 * 1024)
+    // 旧种子 2.76MB（含约 690KB 的 PNG logo 数据）；0.8.0 补齐 10 语言 key 后种子约 2.8MB，仍无 PNG logo 且矢量只留 1 份
+    expect(statSync('public/nochat-seed.html').size).toBeLessThan(3 * 1024 * 1024)
   })
 
   it('通知图标/角标改用 192 PNG（47KB），不再拉 512 大图', () => {
@@ -83,3 +83,4 @@ describe('Logo 全站矢量守卫（2026-12-15 老板反馈「logo 加载极慢�
     expect(read('index.html')).toContain('rel="preload" as="image" type="image/png" href="./nc-touch-180.png"')
   })
 })
+

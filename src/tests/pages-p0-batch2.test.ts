@@ -91,7 +91,7 @@ describe('页面审查 P0 第二批（A2 /recovery 真实阶段进度）', () =>
 })
 
 describe('页面审查 P0 第二批（B 假开关清零）', () => {
-  it('隐私四项未接线 → 置灰并标注暂未开放；preview/readReceipt 保持真接线', async () => {
+  it('隐私页已删除四项未接线开关，仅保留 preview/readReceipt 真接线', async () => {
     const mod = await import('../core/privacy-prefs')
     for (const k of ['byNC', 'byQR', 'inPlaza', 'offlineMsg'] as const) {
       expect(mod.PRIVACY_UNSUPPORTED_KEYS).toContain(k)
@@ -100,17 +100,36 @@ describe('页面审查 P0 第二批（B 假开关清零）', () => {
     expect(mod.isPrivacyToggleWired('preview')).toBe(true)
     expect(mod.isPrivacyToggleWired('readReceipt')).toBe(true)
     const v = read('src/views/PrivacyView.vue')
-    expect(v).toContain('暂未开放')
-    expect(v).toContain(':disabled="true"')
-    expect(v).toContain('isPrivacyToggleWired')
+    for (const key of ['byNC', 'byQR', 'inPlaza', 'offlineMsg']) {
+      expect(v).not.toContain(`privacy.${key}`)
+    }
+    expect(v).not.toContain('暂未开放')
+    expect(v).not.toContain(':disabled="true"')
+    expect(v).toContain("toggle('preview', $event)")
+    expect(v).toContain("toggle('readReceipt', $event)")
   })
 
-  it('新设备接入需验证不再写 localStorage 假开关，置灰并标注暂未开放', () => {
+  it('账号安全页已删除新设备验证假开关，保留身份码与登录设备真实入口', () => {
     const v = read('src/views/AccountSecurityView.vue')
     expect(v).not.toMatch(/localStorage\.setItem\(\s*VERIFY_KEY/)
     expect(v).not.toMatch(/toggleVerify/)
-    expect(v).toContain('暂未开放')
-    expect(v).toContain(':disabled="true"')
+    expect(v).not.toContain('security.device.verifyRequired')
+    expect(v).not.toContain('暂未开放')
+    expect(v).not.toContain(':disabled="true"')
+    expect(v).toContain("router.push('/me/phrase')")
+    expect(v).toContain("router.push('/devices')")
+  })
+
+  it('本批处理的五个页面均不再出现「暂未开放」', () => {
+    for (const path of [
+      'src/views/ChatDetailView.vue',
+      'src/views/PrivacyView.vue',
+      'src/views/AccountSecurityView.vue',
+      'src/views/FriendProfileView.vue',
+      'src/views/PCCircleView.vue'
+    ]) {
+      expect(read(path)).not.toContain('暂未开放')
+    }
   })
 })
 

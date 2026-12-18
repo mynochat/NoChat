@@ -3,7 +3,7 @@
 //
 // 画布口径：顶栏「聊天详情」左返回→会话；四组格子：
 //   ① 头像 40 + 名字 + ›（进对方资料）
-//   ② 消息免打扰 / 置顶聊天（尚未接核心行为：置灰标「暂未开放」，不写假本地开关）/ 查找聊天记录 ›
+//   ② 查找聊天记录 ›
 //   ③ 清空聊天记录 ›
 //   ④ 删除并退出（红字居中）
 //
@@ -22,8 +22,6 @@ const router = useRouter()
 const store = useAppStore()
 const { t, locale } = useI18n()
 
-interface ChatPrefs { mute: boolean; pinned: boolean }
-
 const convId = computed(() => String(route.params.convId || ''))
 const isSelf = computed(() => convId.value === store.SELF_CONV)
 const isGroup = computed(() => store.groupList.some(g => g.id === convId.value))
@@ -36,13 +34,10 @@ const peerName = computed(() => {
 })
 const peerAvatar = computed(() => peer.value?.profile?.avatar || '')
 
-const prefs = ref<ChatPrefs>({ mute: false, pinned: false })
 const msgCount = ref(0)
 const sheet = ref<'' | 'clear' | 'delete'>('')
 const busy = ref(false)
 const toast = ref('')
-
-// 免打扰/置顶尚未接入核心行为（无可切换能力）：不写 localStorage 假开关，UI 置灰标注「暂未开放」
 
 function flash(msg: string) {
   toast.value = msg
@@ -155,24 +150,8 @@ onMounted(async () => {
         </button>
       </div>
 
-      <!-- ② 通知与置顶 -->
+      <!-- ② 查找聊天记录 -->
       <div class="nc-cellgrp">
-        <div class="nc-cell nc-cell--switch">
-          <span class="nc-cell__label">{{ t('group.mute') }}</span>
-          <span class="cd-soon">暂未开放</span>
-          <label class="nc-switch cd-disabled" :aria-label="t('chatDetail.mute')">
-            <input type="checkbox" :checked="prefs.mute" :disabled="true" />
-            <span class="nc-switch__track" />
-          </label>
-        </div>
-        <div class="nc-cell nc-cell--switch">
-          <span class="nc-cell__label">{{ t('group.pinned') }}</span>
-          <span class="cd-soon">暂未开放</span>
-          <label class="nc-switch cd-disabled" :aria-label="t('chatDetail.pin')">
-            <input type="checkbox" :checked="prefs.pinned" :disabled="true" />
-            <span class="nc-switch__track" />
-          </label>
-        </div>
         <button class="nc-cell" @click="openSearch">
           <span class="nc-cell__label">{{ t('chatDetail.findHistory') }}</span>
           <span class="nc-cell__chev">›</span>
@@ -253,8 +232,6 @@ button.nc-cell:last-child { border-bottom: 0; }
   background: var(--primary-soft); color: var(--primary);
 }
 
-/* 开关：直接用 theme.css 的 .nc-switch（46×28 胶囊 + 圆钮），这里不重复定义 */
-
 /* 确认弹层（画布 chat-clear-confirm / chat-delete-confirm） */
 .d-confirm {
   width: calc(100% - 48px); max-width: 320px;
@@ -281,9 +258,6 @@ button.nc-cell:last-child { border-bottom: 0; }
 .d-confirm__btn + .d-confirm__btn { border-left: 1px solid var(--row-line); }
 .d-confirm__btn:disabled { opacity: .5; cursor: default; }
 .d-confirm__danger { color: var(--danger); font-weight: 600; }
-.cd-soon { margin-left: auto; margin-right: 8px; padding: 1px 8px; border-radius: 999px; font-size: 11px; color: var(--text-tertiary); background: var(--bg-subtle); }
-.cd-disabled { opacity: .45; pointer-events: none; }
-.nc-cell--switch { display: flex; align-items: center; }
 </style>
 
 

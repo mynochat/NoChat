@@ -31,7 +31,7 @@ function makeEnv(opts: { standalone?: boolean; cached?: string[] } = {}) {
 afterEach(() => { vi.unstubAllGlobals() })
 
 describe('浏览器标签页缓存管理（关闭浏览器即清缓存）', () => {
-  it('未安装 PWA（非独立窗口）：注册 pagehide / beforeunload，关闭时清 Cache Storage + 反注册 SW', async () => {
+  it('未安装 PWA（非独立窗口）：注册 pagehide / beforeunload，关闭时只清 Cache Storage，保留 SW/Push', async () => {
     const env = makeEnv()
     expect(isStandaloneDisplay()).toBe(false)
     installBrowserCloseCleanup()
@@ -40,7 +40,7 @@ describe('浏览器标签页缓存管理（关闭浏览器即清缓存）', () =
     env.listeners.pagehide![0]()
     await new Promise(r => setTimeout(r, 0))
     expect(env.deleted).toEqual(['workbox-precache-v2'])
-    expect(env.getUnregistered()).toBe(1)
+    expect(env.getUnregistered()).toBe(0)
   })
 
   it('已安装 PWA（standalone）：不清缓存，保住离线能力', () => {
@@ -60,3 +60,4 @@ describe('浏览器标签页缓存管理（关闭浏览器即清缓存）', () =
     expect(env.store.get('nochat:browser-session')).toBe('1')
   })
 })
+

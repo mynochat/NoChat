@@ -19,12 +19,26 @@ describe('页面审查 P1 第一批（Codex lead）', () => {
     expect(search).toMatch(/if \(!hasQuery\.value \|\| !previewEnabled\.value\) return \[\]/)
   })
 
-  it('ChatDetail 免打扰/置顶不再写不生效的 localStorage，置灰标暂未开放', () => {
+  it('ChatDetail 删除免打扰/置顶假入口，保留查找/清空/删除真实动作', () => {
     const v = read('src/views/ChatDetailView.vue')
     expect(v).not.toContain('nochat-chat-prefs')
     expect(v).not.toContain('localStorage.setItem')
-    expect(v).toContain('暂未开放')
-    expect(v).toContain(':disabled="true"')
+    expect(v).not.toContain('暂未开放')
+    expect(v).not.toContain('chatDetail.mute')
+    expect(v).not.toContain('group.pinned')
+    expect(v).not.toContain(':disabled="true"')
+    expect(v).toContain("t('chatDetail.findHistory')")
+    expect(v).toContain("t('chatDetail.clear')")
+    expect(v).toContain("t('chatDetail.deleteExit')")
+  })
+
+  it('好友资料的「介绍给朋友」直达 /introduce/:pubkey，不再保留禁用按钮', () => {
+    const v = read('src/views/FriendProfileView.vue')
+    expect(v).toContain('function introduce()')
+    expect(v).toContain('router.push(`/introduce/${pubkey.value}`)')
+    const line = v.split('\n').find(l => l.includes("t('mutual.introduce')")) || ''
+    expect(line).toContain('@click="introduce"')
+    expect(line).not.toContain('disabled')
   })
 
   it('GroupNotice 群角色改读 core getGroupRoles，不读 localStorage 假群主表', () => {

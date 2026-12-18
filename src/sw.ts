@@ -45,24 +45,21 @@ interface PushPayload {
   v: 1
   type: 'dm' | 'friend-request' | 'friend-accept' | 'intro' | 'hello' | 'meet-msg' | 'call' | 'missed-call' | 'test'
   eventIds?: string[]
-  fromName?: string   // 仅好友请求/来电显示（来自签名名片，无隐私内容）
-  video?: boolean
-  sid?: string
+  ttl?: number
 }
 
 // 通知文案：按类型生成（不含消息正文）
 function notifyText(p: PushPayload): { title: string; body: string } {
   switch (p.type) {
     case 'call':
-      return { title: 'NoChat', body: `${p.fromName || '有人'} 邀请你${p.video ? '视频' : '语音'}通话` }
+      return { title: 'NoChat', body: '你有一条 NoChat 通话邀请' }
     case 'friend-request':
-      return { title: 'NoChat', body: `${p.fromName || '有人'}想加你为好友` }
+      return { title: 'NoChat', body: '有人想加你为好友' }
     case 'friend-accept':
       return { title: 'NoChat', body: '对方通过了你的好友请求' }
     case 'intro':
-      return { title: 'NoChat', body: `${p.fromName || '有人'}给你介绍了一位朋友` }
+      return { title: 'NoChat', body: '有人给你介绍了一位朋友' }
     case 'hello':
-      return { title: 'NoChat', body: '有人在遇见跟你打招呼' }
     case 'meet-msg':
       return { title: 'NoChat', body: '遇见里有一条新消息' }
     default:
@@ -99,8 +96,8 @@ self.addEventListener('push', (event: PushEvent) => {
     // 2026-12-15 logo 瘦身：通知图标/角标改用 192 PNG（47KB），不再为一条通知拉 179KB/167KB 大图
     icon: './nc-round-192.png',
     badge: './nc-round-192.png',
-    tag: `nochat-${payload.type}-${payload.sid || ''}`, // 同类型/同会话只弹一条
-    requireInteraction: payload.type === 'call', // 来电通知不自动消失
+    tag: 'nochat-' + payload.type + '-' + (payload.eventIds || []).join(','), // 同一事件只弹一条
+    requireInteraction: payload.type === 'call' && (payload.ttl ?? 30) <= 30, // 来电高优先级且 30 秒后自动作废
     data: { type: payload.type, eventIds: payload.eventIds || [], route: notifyRoute(payload) }
   }
 
@@ -177,8 +174,7 @@ async function savePendingCall(p: PushPayload): Promise<void> {
     tx.objectStore(STORE).put({
       type: 'call',
       eventIds: p.eventIds || [],
-      video: !!p.video,
-      fromName: p.fromName || '',
+      ttl: p.ttl || 30,
       ts: Date.now()
     }, 'pending-call')
   } catch { /* 存不了就跳过 */ }
@@ -216,3 +212,4 @@ self.addEventListener('message', (event: ExtendableMessageEvent) => {
     )
   }
 })
+

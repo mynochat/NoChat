@@ -2,14 +2,13 @@
 import NcIcon from '../components/NcIcon.vue'
 // 账号与安全（画布 #account-security，01 篇 S93）
 //
-// 画布三行：
-//   身份码        → 右侧「再次查看需验证 ›」→ 门禁页 /me/phrase（刷脸/指纹验过才看得到）
-//   登录设备      → 右侧「N 台 ›」          → /devices（可远程下线）
-//   新设备登录需验证 → 开关（默认开）
+// 画布两行：
+//   身份码   → 右侧「再次查看需验证 ›」→ 门禁页 /me/phrase（刷脸/指纹验过才看得到）
+//   登录设备 → 右侧「N 台 ›」          → /devices（可远程下线）
 //
 // 术语铁律：写「身份码」，不写「恢复码 / 助记词」。
 // 设备台数取真实的 store.deviceList（不含已移出的条目），不是写死的 1。
-import { ref, computed } from 'vue'
+import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '../stores/app'
 import { useI18n } from '../i18n/composables/useI18n'
@@ -17,11 +16,6 @@ import { useI18n } from '../i18n/composables/useI18n'
 const router = useRouter()
 const store = useAppStore()
 const { t, locale } = useI18n()
-
-// 新设备接入验证：核心流程目前没有可切换的开关（新设备接入固定走扫码+SAS 校验），
-// 本页不再写只读不回读的 localStorage 假开关，明确置灰并标注「暂未开放」。
-const verifyNewDevice = true
-const toast = ref('')
 
 /** 在用的设备台数（status === 'removed' 的不算，口径与 DevicesView 的 activeCount 一致） */
 const deviceCount = computed(() => {
@@ -55,19 +49,8 @@ const deviceCount = computed(() => {
           <span class="nc-cell__value">{{ t('security.device.count', { count: deviceCount }) }}</span>
           <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
         </div>
-        <div class="nc-cell nc-cell--switch">
-          <NcIcon class="nc-cell__ico" name="shield-check" :size="20" />
-          <span class="nc-cell__label">{{ t('security.device.verifyRequired') }}</span>
-          <span class="c-soon">暂未开放</span>
-          <label class="nc-switch c-disabled" @click.stop>
-            <input type="checkbox" :checked="verifyNewDevice" :disabled="true" />
-            <span class="nc-switch__track"></span>
-          </label>
-        </div>
       </div>
     </div>
-
-    <div v-if="toast" class="nc-toast">{{ toast }}</div>
   </section>
 </template>
 
@@ -94,8 +77,5 @@ const deviceCount = computed(() => {
 .nc-sheet { border-radius: 12px; border: 1px solid var(--border); }
 
 .c-body { padding: 16px; }
-.c-soon { margin-left: auto; margin-right: 8px; padding: 1px 8px; border-radius: 999px; font-size: 11px; color: var(--text-tertiary); background: var(--bg-subtle); }
-.c-disabled { opacity: .45; pointer-events: none; }
-.nc-cell--switch { display: flex; align-items: center; }
 </style>
 

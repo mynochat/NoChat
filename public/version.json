@@ -1,7 +1,7 @@
 {
-  "version": "0.7.2",
+  "version": "0.8.0",
   "protocol": 1,
-  "notes": "0.7.2：P1 第一批（隐私预览真生效/ChatDetail 假开关置灰/群公告角色真源）+ WorkBuddy W2 群昵称展示 + W3 群聊四入口与 GRP-18 提示 + W5 群管理/公告/群名/群昵称编辑页权限守卫 + R1 vitest 超时调宽/R2 Member groupNick 类型/R3 群管理入口仅群主可见；另含视频号三端设计帧与微信对标规格文档（W6/W7/W8/W9）。协议号不变(protocol=1)。",
+  "notes": "0.8.0：消息可靠出站队列与重启恢复；群钥匙凭据与成员墓碑；同步队列持久化与合并修正；可替换 Web Push 桥与零内容推送；10 语言包 key 对齐；清理假开关与假数据；聊天文件大小上限。协议号不变(protocol=1)。",
   "downloads": [
     "https://mynochat.github.io/NoChat/"
   ],
@@ -9,3 +9,4 @@
     "https://dongkunjian.github.io/NoChat/"
   ]
 }
+

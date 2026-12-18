@@ -2,16 +2,16 @@
 import NcIcon from '../components/NcIcon.vue'
 // 隐私（设计稿 NC-PC-17 / NC-TAB-17 / 手机版）
 //
-// 默认已经很保守，你可以再收紧一点。
-// 第一组「谁能找到我」：通过 NC 号加我 / 通过二维码加我 / 在遇见广场被看到
-// 第二组「消息」：显示消息内容预览 / 发送已读回执 / 接收离线消息
+// 只保留真实接线的两项：显示消息内容预览 / 发送已读回执。
 // 开关落本机 localStorage（core/privacy-prefs.ts），切换立即生效并记住：
 // 读回执开关真的决定 ChatView 是否发已读回执；预览开关真的决定消息列表是否显示正文。
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from '../i18n/composables/useI18n'
 import type { MessageKey } from '../i18n/types'
-import { PRIVACY_DEFAULTS, readPrivacyPrefs, writePrivacyPrefs, isPrivacyToggleWired, type PrivacyPrefs } from '../core/privacy-prefs'
+import { PRIVACY_DEFAULTS, readPrivacyPrefs, writePrivacyPrefs, type PrivacyPrefs } from '../core/privacy-prefs'
+
+type WiredPrivacyKey = 'preview' | 'readReceipt'
 
 const router = useRouter()
 const { t } = useI18n()
@@ -24,18 +24,13 @@ function flash(msg: string) {
   setTimeout(() => { if (toast.value === msg) toast.value = '' }, 3000)
 }
 
-function toggle(key: keyof PrivacyPrefs, e: Event) {
-  if (!isPrivacyToggleWired(key)) return
+function toggle(key: WiredPrivacyKey, e: Event) {
   const on = (e.target as HTMLInputElement).checked
   prefs.value = { ...prefs.value, [key]: on }
   writePrivacyPrefs(prefs.value)
-  const labels: Record<keyof PrivacyPrefs, MessageKey> = {
-    byNC: 'privacy.byNC',
-    byQR: 'privacy.byQR',
-    inPlaza: 'privacy.inPlaza',
+  const labels: Record<WiredPrivacyKey, MessageKey> = {
     preview: 'privacy.preview',
     readReceipt: 'privacy.readReceipt',
-    offlineMsg: 'privacy.offlineMsg',
   }
   flash(`${t(labels[key])}：${t(on ? 'privacy.on' : 'privacy.off')}`)
 }
@@ -58,39 +53,6 @@ onMounted(() => { prefs.value = readPrivacyPrefs() })
 
       <div class="pv-group">
         <div class="pv-group__head">
-          <span class="pv-group__title">{{ t('privacy.group.findTitle') }}</span>
-          <span class="pv-group__sub">{{ t('privacy.group.findSub') }}</span>
-        </div>
-        <div class="nc-cellgrp">
-          <div class="nc-cell nc-cell--switch">
-            <span class="nc-cell__label">{{ t('privacy.byNC') }}</span>
-            <span class="pv-soon">暂未开放</span>
-            <label class="nc-switch nc-switch--disabled" @click.stop>
-              <input type="checkbox" :checked="prefs.byNC" :disabled="true" :aria-label="t('privacy.byNC')" />
-              <span class="nc-switch__track"></span>
-            </label>
-          </div>
-          <div class="nc-cell nc-cell--switch">
-            <span class="nc-cell__label">{{ t('privacy.byQR') }}</span>
-            <span class="pv-soon">暂未开放</span>
-            <label class="nc-switch nc-switch--disabled" @click.stop>
-              <input type="checkbox" :checked="prefs.byQR" :disabled="true" :aria-label="t('privacy.byQR')" />
-              <span class="nc-switch__track"></span>
-            </label>
-          </div>
-          <div class="nc-cell nc-cell--switch">
-            <span class="nc-cell__label">{{ t('privacy.inPlaza') }}</span>
-            <span class="pv-soon">暂未开放</span>
-            <label class="nc-switch nc-switch--disabled" @click.stop>
-              <input type="checkbox" :checked="prefs.inPlaza" :disabled="true" :aria-label="t('privacy.inPlaza')" />
-              <span class="nc-switch__track"></span>
-            </label>
-          </div>
-        </div>
-      </div>
-
-      <div class="pv-group">
-        <div class="pv-group__head">
           <span class="pv-group__title">{{ t('privacy.group.msgTitle') }}</span>
           <span class="pv-group__sub">{{ t('privacy.group.msgSub') }}</span>
         </div>
@@ -106,14 +68,6 @@ onMounted(() => { prefs.value = readPrivacyPrefs() })
             <span class="nc-cell__label">{{ t('privacy.readReceipt') }}</span>
             <label class="nc-switch" @click.stop>
               <input type="checkbox" :checked="prefs.readReceipt" :aria-label="t('privacy.readReceipt')" @change="toggle('readReceipt', $event)" />
-              <span class="nc-switch__track"></span>
-            </label>
-          </div>
-          <div class="nc-cell nc-cell--switch">
-            <span class="nc-cell__label">{{ t('privacy.offlineMsg') }}</span>
-            <span class="pv-soon">暂未开放</span>
-            <label class="nc-switch nc-switch--disabled" @click.stop>
-              <input type="checkbox" :checked="prefs.offlineMsg" :disabled="true" :aria-label="t('privacy.offlineMsg')" />
               <span class="nc-switch__track"></span>
             </label>
           </div>
@@ -143,8 +97,6 @@ onMounted(() => { prefs.value = readPrivacyPrefs() })
 .nc-cellgrp { border-radius: 12px; overflow: hidden; }
 .nc-cell { min-height: 52px; font-size: 15px; }
 .nc-hint { font-size: 13px; line-height: 1.7; color: var(--text-secondary); }
-.pv-soon { margin-left: auto; margin-right: 8px; padding: 1px 8px; border-radius: 999px; font-size: 11px; color: var(--text-tertiary); background: var(--bg-subtle); }
-.nc-switch--disabled { opacity: .45; pointer-events: none; }
 .nc-cell--switch { display: flex; align-items: center; }
 </style>
 

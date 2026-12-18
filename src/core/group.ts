@@ -10,6 +10,13 @@ import { buildSignedEvent, groupDismissTags, groupJoinDecideTags, groupJoinReque
 import { relay } from './relay'
 import { syncGroupPut, syncGroupDel } from './sync'
 import { decryptFrom, decryptSym, encryptFor, encryptSym, sha256Hex } from './crypto'
+import {
+  applyGroupKeyProof, applyMemberChange, isGroupKeyProof, signGroupKeyProof,
+  verifyGroupKeyProof, type GroupKeyAuthority, type GroupKeyProof,
+  type GroupMemberRecord
+} from './group-key'
+export { signGroupKeyProof, verifyGroupKeyProof, applyGroupKeyProof, applyMemberChange } from './group-key'
+export type { GroupKeyProof, GroupKeyAuthority, GroupMemberRecord } from './group-key'
 
 type RoleValue = 'owner' | 'admin' | 'member'
 interface RoleMember extends Member { role?: RoleValue; joinedAt?: number; groupNick?: string; groupNickAt?: number }
@@ -20,6 +27,8 @@ interface GroupWithRoles extends Group {
   metaRev?: number
   /** 本地记录上一条 GROUP_META 的 created_at（秒），只用于同 rev 冲突裁决（§5.6）。 */
   metaCreatedAtSec?: number
+  /** 被移出成员的墓碑；由 applyMemberChange 维护，供 sync.ts 做版本裁决。 */
+  memberTombstones?: GroupMemberRecord[]
 }
 
 export interface GroupRoles {
@@ -251,6 +260,9 @@ export async function transferOwner(groupId: string, newOwner: string): Promise<
 
 /** 设置 / 撤销管理员：仅群主；管理员上限 5 人（03 §5.1）。 */
 export async function setGroupAdmin(groupId: string, pub: string, enabled: boolean): Promise<GroupRoleChange> {
+  const target = await getGroup(groupId) as GroupWithRoles | undefined
+  if (!target) throw new Error('群不存在')
+  if (!isMember(target, pub)) throw new Error('目标不是群成员，不能变更角色')
   return changeRoles(groupId, (cur, myPub) => {
     if (!pub || pub === myPub) throw new Error('不能把群主设为管理员')
     const admins = enabled ? [...cur.admins, pub] : cur.admins.filter(p => p !== pub)
@@ -569,6 +581,7 @@ interface JoinRequestBody {
   joinPolicy?: 'confirm' | 'open'
   announcement?: string
   metaRev?: number
+  proof?: GroupKeyProof
 }
 
 async function readJoinBody(ev: WireEvent, xSeedHex: string): Promise<JoinRequestBody | null> {
@@ -649,9 +662,14 @@ export async function decideGroupJoin(groupId: string, applicant: string, approv
     await putGroup(g)
     syncGroupPut(g)
     const cur = derive(g)
+    const keyVersion = Number(g.keyVersion) || 1
+    const proof = await signGroupKeyProof({
+      groupId, key: g.key, keyVersion, issuer: id.edPubHex, metaRev: cur.rev, ts: Date.now()
+    }, id)
     Object.assign(body, {
       key: g.key,
-      keyVersion: g.keyVersion,
+      keyVersion,
+      proof,
       members: g.members,
       name: typeof g.name === 'string' ? g.name : '群聊',
       announcement: typeof g.announcement === 'string' ? g.announcement : '',
@@ -672,7 +690,7 @@ export async function decideGroupJoin(groupId: string, applicant: string, approv
   return { groupId, applicant, approved: approve, published }
 }
 
-/** 申请人收到 1041：验签 + p=我 + 审批人必须是从二维码拿到的群主；批准后建群/更新群钥。 */
+/** 申请人收到 1041：验签 + 群钥凭据 + 当前角色裁决；旧格式只读取，不提权。 */
 export async function receiveGroupJoinDecide(ev: WireEvent): Promise<boolean> {
   if (ev.kind !== EVENT_KIND.GROUP_JOIN_DECIDE) return false
   if (!(await verifyEvent(ev))) return false
@@ -684,54 +702,112 @@ export async function receiveGroupJoinDecide(ev: WireEvent): Promise<boolean> {
   const raw = await readJoinBody(ev, id.xSeedHex)
   if (!raw || raw.g !== gid || raw.to !== id.edPubHex || raw.from !== ev.pub) return false
   const out = await getKV<GroupInviteInfo & { requestedAt?: number }>(inviteKey(gid))
-  if (out && out.owner && raw.from !== out.owner) return false
   if (raw.ok !== true) {
     if (!out) return false
+    if (out.owner && raw.from !== out.owner) {
+      const local = await getGroup(gid) as GroupWithRoles | undefined
+      if (!local) return false
+      const cur = derive(local)
+      if (raw.from !== cur.owner && !cur.admins.includes(raw.from)) return false
+    }
     await delKV(inviteKey(gid))
     return true
   }
-  if (typeof raw.key !== 'string' || !raw.key || !Number.isInteger(Number(raw.keyVersion))) return false
-  const keyVersion = Number(raw.keyVersion)
+
+  // 旧的无凭据审批：同版本/旧版本只能按本机已有群钥读取，绝不换钥、加人、提权或凭空建群。
+  if (!isGroupKeyProof(raw.proof)) return false
+  const proof = raw.proof
+  if (proof.groupId !== gid || proof.issuer !== ev.pub || proof.issuer !== raw.from) return false
+
+  const existing = await getGroup(gid) as GroupWithRoles | undefined
+  let authority: GroupKeyAuthority
+  if (existing) {
+    const cur = derive(existing)
+    authority = { groupId: gid, owner: cur.owner, admins: cur.admins, metaRev: cur.rev }
+    // 本地已有群状态时，凭据必须对应当前角色版本，避免用旧管理员身份提权。
+    if (proof.metaRev !== authority.metaRev) return false
+    if (!(await verifyGroupKeyProof(proof, authority))) return false
+  } else {
+    // 首次入群只信任二维码里的审批人公钥；管理员审批需申请人端已有同步到的群角色。
+    if (!out?.owner || proof.issuer !== out.owner) return false
+    if (typeof raw.owner === 'string' && raw.owner !== out.owner) return false
+    const admins = Array.isArray(raw.admins)
+      ? (raw.admins as string[]).filter(p => typeof p === 'string' && p).slice(0, MAX_ADMINS)
+      : []
+    authority = { groupId: gid, owner: out.owner, admins, metaRev: proof.metaRev }
+    if (!(await verifyGroupKeyProof(proof, authority))) return false
+  }
+
+  const applied = await applyGroupKeyProof({
+    currentKey: existing ? existing.key : '',
+    currentVersion: Number(existing?.keyVersion) || 0,
+    proof,
+    authority,
+    legacy: { key: typeof raw.key === 'string' ? raw.key : undefined, keyVersion: Number(raw.keyVersion) }
+  })
+  if (applied.status === 'rejected' || applied.status === 'legacy') return false
+
   const members = Array.isArray(raw.members) ? raw.members as RoleMember[] : []
   const cleanMembers: RoleMember[] = members
     .filter(m => m && typeof m.pubkey === 'string' && m.pubkey)
     .map(m => ({ ...m }))
   if (!cleanMembers.some(m => m.pubkey === id.edPubHex)) {
-    cleanMembers.push({ pubkey: id.edPubHex, invitedBy: ev.pub, role: 'member', joinedAt: Date.now() })
+    cleanMembers.push({ pubkey: id.edPubHex, invitedBy: proof.issuer, role: 'member', joinedAt: Date.now() })
   }
-  const existing = await getGroup(gid) as GroupWithRoles | undefined
-  if (existing) {
-    let changed = false
-    if (keyVersion > (existing.keyVersion || 0)) {
-      existing.key = raw.key
-      existing.keyVersion = keyVersion
-      changed = true
-    }
-    const have = new Set((existing.members || []).map(m => m.pubkey))
+
+  if (!existing) {
+    let nextMembers: GroupMemberRecord[] = []
+    let tombstones: GroupMemberRecord[] = []
     for (const m of cleanMembers) {
-      if (!have.has(m.pubkey)) { existing.members.push(m); have.add(m.pubkey); changed = true }
+      const r = applyMemberChange(nextMembers, {
+        groupId: gid, pubkey: m.pubkey, action: 'join', rev: proof.metaRev + 1,
+        actor: proof.issuer, ts: Number(m.joinedAt) || proof.ts || Date.now(), member: m
+      }, tombstones)
+      nextMembers = r.members
+      tombstones = r.tombstones
     }
-    if (typeof raw.name === 'string' && raw.name && raw.name !== existing.name) { existing.name = raw.name; changed = true }
-    if (typeof raw.announcement === 'string' && raw.announcement !== (existing.announcement || '')) { existing.announcement = raw.announcement; changed = true }
-    if (changed) { await putGroup(existing); syncGroupPut(existing) }
+    const next: GroupWithRoles = {
+      id: gid,
+      name: typeof raw.name === 'string' && raw.name ? raw.name : '群聊',
+      announcement: typeof raw.announcement === 'string' ? raw.announcement : '',
+      key: applied.key || proof.key,
+      keyVersion: applied.keyVersion || proof.keyVersion,
+      members: nextMembers as Member[],
+      memberTombstones: tombstones,
+      createdAt: Date.now(),
+      owner: authority.owner,
+      admins: authority.admins,
+      joinPolicy: raw.joinPolicy === 'open' ? 'open' : 'confirm',
+      metaRev: proof.metaRev
+    }
+    await putGroup(next)
+    syncGroupPut(next)
     if (out) await delKV(inviteKey(gid))
-    return changed
+    return true
   }
-  const next: GroupWithRoles = {
-    id: gid,
-    name: typeof raw.name === 'string' && raw.name ? raw.name : '群聊',
-    announcement: typeof raw.announcement === 'string' ? raw.announcement : '',
-    key: raw.key,
-    keyVersion,
-    members: cleanMembers,
-    createdAt: Date.now(),
-    owner: typeof raw.owner === 'string' ? raw.owner : ev.pub,
-    admins: Array.isArray(raw.admins) ? (raw.admins as string[]).filter(p => typeof p === 'string') : [],
-    joinPolicy: raw.joinPolicy === 'open' ? 'open' : 'confirm',
-    metaRev: Number(raw.metaRev) || 0
+
+  let changed = false
+  if (applied.status === 'applied' && applied.key && applied.keyVersion) {
+    existing.key = applied.key
+    existing.keyVersion = applied.keyVersion
+    changed = true
   }
-  await putGroup(next)
-  syncGroupPut(next)
+  let nextMembers = (existing.members || []) as GroupMemberRecord[]
+  let tombstones = (existing.memberTombstones || []) as GroupMemberRecord[]
+  for (const m of cleanMembers) {
+    const r = applyMemberChange(nextMembers, {
+      groupId: gid, pubkey: m.pubkey, action: 'join', rev: proof.metaRev + 1,
+      actor: proof.issuer, ts: Number(m.joinedAt) || proof.ts || Date.now(), member: m
+    }, tombstones)
+    if (r.changed) changed = true
+    nextMembers = r.members
+    tombstones = r.tombstones
+  }
+  existing.members = nextMembers as Member[]
+  existing.memberTombstones = tombstones
+  if (typeof raw.name === 'string' && raw.name && raw.name !== existing.name) { existing.name = raw.name; changed = true }
+  if (typeof raw.announcement === 'string' && raw.announcement !== (existing.announcement || '')) { existing.announcement = raw.announcement; changed = true }
+  if (changed) { await putGroup(existing); syncGroupPut(existing) }
   if (out) await delKV(inviteKey(gid))
-  return true
+  return changed
 }

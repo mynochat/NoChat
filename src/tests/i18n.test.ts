@@ -1,6 +1,7 @@
 /**
- * i18n 模块单测（07 篇验收点 1/3/4/6/8）
- * 重点：语言切换即时生效且持久化、12 词身份码永不翻译、术语例外、布局预算。
+ * i18n 模块单测（07 篇验收点 1/3/4/6/8 + 0.8.0 i18n 完整性）
+ * 重点：10 语种 key 对齐、小语种不回退中文、语言切换即时生效、12 词身份码永不翻译、
+ *       术语例外、布局预算、CI 可独立校验。
  */
 
 import { describe, it, expect, beforeEach, vi } from 'vitest'
@@ -11,10 +12,21 @@ import {
   t,
   locale,
   checkI18nIntegrity,
+  inspectI18nIntegrity,
+  registerLocale,
   SUPPORTED_LOCALES,
 } from '../i18n/index'
 import { zhCN } from '../i18n/locales/zh-CN'
+import { zhTW } from '../i18n/locales/zh-TW'
 import { en } from '../i18n/locales/en'
+import { ja } from '../i18n/locales/ja'
+import { ko } from '../i18n/locales/ko'
+import { fr } from '../i18n/locales/fr'
+import { es } from '../i18n/locales/es'
+import { de } from '../i18n/locales/de'
+import { ru } from '../i18n/locales/ru'
+import { pt } from '../i18n/locales/pt'
+import type { MessageKey } from '../i18n/types'
 import {
   isForbiddenKey,
   formatIdentityCode,
@@ -25,6 +37,9 @@ import {
 import { checkLayoutBudget } from '../i18n/layout'
 import { createApp } from 'vue'
 
+const ALL_LOCALES = { 'zh-CN': zhCN, 'zh-TW': zhTW, en, ja, ko, fr, es, de, ru, pt }
+const PARTIAL_LOCALES = ['de', 'es', 'fr', 'ja', 'ko', 'pt', 'ru'] as const
+
 // node 测试环境无 localStorage：用最小 mock 注入，验证持久化读写。
 const store = new Map<string, string>()
 vi.stubGlobal('localStorage', {
@@ -34,7 +49,7 @@ vi.stubGlobal('localStorage', {
   clear: () => store.clear(),
 } as Storage)
 
-describe('i18n · 默认语言与语言包', () => {
+describe('i18n · 默认语言与 10 语种语言包', () => {
   it('默认 zh-CN，en 为首个目标语言', () => {
     expect(SUPPORTED_LOCALES).toEqual([
       'zh-CN', 'zh-TW', 'en', 'ja', 'ko', 'fr', 'es', 'de', 'ru', 'pt',
@@ -43,8 +58,32 @@ describe('i18n · 默认语言与语言包', () => {
     expect(en['settings.theme.system']).toBe('Follow system')
   })
 
-  it('中英词条 key 完全对齐、占位符一致、术语合规、布局预算达标', () => {
+  it('10 个语言包 key 完全对齐、占位符一致、术语合规、布局预算达标', () => {
+    const report = inspectI18nIntegrity()
+    for (const which of SUPPORTED_LOCALES) {
+      expect(report.locales[which].missing, which + ' missing').toEqual([])
+      expect(report.locales[which].extra, which + ' extra').toEqual([])
+      expect(report.locales[which].placeholderMismatch, which + ' placeholder').toEqual([])
+    }
+    expect(Object.keys(zhCN)).toHaveLength(1368)
     expect(checkI18nIntegrity()).toEqual([])
+  })
+
+  it('7 个小语种保留原译文并用英文源文本补齐其余 key，不伪造翻译', () => {
+    const report = inspectI18nIntegrity()
+    for (const which of PARTIAL_LOCALES) {
+      const dict = ALL_LOCALES[which] as Record<string, string>
+      expect(Object.keys(dict)).toHaveLength(Object.keys(zhCN).length)
+      expect(report.locales[which].englishFallback.length, which + ' fallback').toBeGreaterThan(900)
+      // 英文补齐项必须逐字等于 en 源文本
+      for (const key of report.locales[which].englishFallback) {
+        expect(dict[key]).toBe(en[key as keyof typeof en])
+      }
+    }
+    // 源语言包不参与“待本地化”计数
+    for (const which of ['zh-CN', 'zh-TW', 'en'] as const) {
+      expect(report.locales[which].englishFallback).toEqual([])
+    }
   })
 
   it('布局预算：切到 en 后底栏/按钮词条不超限（语言切换不破布局）', () => {
@@ -55,11 +94,10 @@ describe('i18n · 默认语言与语言包', () => {
 
 describe('i18n · 语言切换（即选即生效、持久化、不动身份）', () => {
   beforeEach(() => {
-    // 每个 case 从干净存储开始
     try {
       localStorage.clear()
     } catch {
-      /* node 环境无 localStorage时忽略 */
+      /* node 环境无 localStorage 时忽略 */
     }
     setLocale('zh-CN')
   })
@@ -92,6 +130,51 @@ describe('i18n · 语言切换（即选即生效、持久化、不动身份）',
       '圈子',
     )
   })
+
+  it('小语种逐条切换只回退 en，不显示中文源文案', () => {
+    const han = /[\u3400-\u9fff]/
+    const isAutonym = (key: string) => key.startsWith('settings.language.')
+    const allKeys = Object.keys(zhCN) as MessageKey[]
+
+    // 非日语语种：除语言自名外，界面文案不得残留中文汉字。
+    for (const which of ['de', 'es', 'fr', 'ko', 'pt', 'ru'] as const) {
+      setLocale(which)
+      for (const key of allKeys) {
+        const value = t(key)
+        if (han.test(value) && !han.test(en[key]) && !isAutonym(key)) {
+          throw new Error(which + ' / ' + key + ' 残留中文源文案: ' + value)
+        }
+      }
+    }
+
+    // 日语允许汉字，但“共同好友”模块旧值是简体中文残留，必须已换成英文源文本。
+    setLocale('ja')
+    const mutualKeys = allKeys.filter(
+      (key) => key.startsWith('mutual.') || key === 'route.mutual',
+    )
+    for (const key of mutualKeys) {
+      expect(t(key), 'ja / ' + key).toBe(en[key])
+      expect(t(key), 'ja / ' + key).not.toBe(zhCN[key])
+    }
+    setLocale('zh-CN')
+  })
+
+  it('缺失 key 时按 当前语言 → en → zh-CN 回退，且绝不回显 key 名', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      registerLocale('de', { 'settings.language': 'Sprache' } as any)
+      setLocale('de')
+      expect(t('settings.language')).toBe('Sprache')
+      expect(t('settings.theme.system')).toBe(en['settings.theme.system'])
+      expect(t('settings.theme.system')).not.toBe(zhCN['settings.theme.system'])
+      expect((t as any)('not.a.real.key')).toBe('')
+      expect(warn).toHaveBeenCalled()
+    } finally {
+      registerLocale('de', de as any)
+      setLocale('zh-CN')
+      warn.mockRestore()
+    }
+  })
 })
 
 describe('i18n · 12 词身份码永不翻译（07 §4.1 硬约束）', () => {
@@ -103,10 +186,10 @@ describe('i18n · 12 词身份码永不翻译（07 §4.1 硬约束）', () => {
   it('任何 locale 下身份码渲染结果完全相同（不翻译、不换表）', () => {
     const zhCode = formatIdentityCode(CANVAS_SAMPLE_WORDS)
     expect(zhCode).toBe('苹果 山河 路灯 MKSE 飞鸟 冬天 海岸 清晨 松果 BOAT 星河 归途')
-    setLocale('zh-CN')
-    expect(formatIdentityCode(CANVAS_SAMPLE_WORDS)).toBe(zhCode)
-    setLocale('en')
-    expect(formatIdentityCode(CANVAS_SAMPLE_WORDS)).toBe(zhCode)
+    for (const which of SUPPORTED_LOCALES) {
+      setLocale(which)
+      expect(formatIdentityCode(CANVAS_SAMPLE_WORDS), which).toBe(zhCode)
+    }
     // 全角/连续空白归一化后仍回到同一 canonical 串
     expect(normalizeIdentityCode('　苹果  山河\n路灯 ')).toBe('苹果 山河 路灯')
   })
@@ -139,7 +222,9 @@ describe('i18n · 术语例外（07 §4.2）', () => {
     expect(t('group.role.admin')).toBe('Admin')
   })
 
-  it('英文包禁词零命中（Recovery Code / NoChat ID / Moments 等）', () => {
+  it('10 个语言包禁词零命中（含全部回退值）', () => {
+    const report = inspectI18nIntegrity()
     expect(checkI18nIntegrity().filter((v) => v.includes('禁用写法'))).toEqual([])
+    expect(report.violations.filter((v) => v.includes('中文禁词'))).toEqual([])
   })
 })

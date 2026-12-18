@@ -44,9 +44,28 @@ export async function clearTurnConfig(): Promise<void> {
   await setKV(TURN_KEY, null as any)
 }
 
-/** 合并 STUN 池 + 用户 TURN → 完整 iceServers。 */
+const DISCOVERED_TURN_KEY = 'call-turn-discovered'
+let discoveredCache: TurnConfig | null | undefined
+
+/** 同源发现社区 TURN 凭证端点：部署者放 /.well-known/nochat-turn，凭证短时有效。 */
+export async function discoverTurnConfig(): Promise<TurnConfig | null> {
+  if (discoveredCache !== undefined) return discoveredCache
+  try {
+    if (typeof location === 'undefined' || !/^https?:$/.test(location.protocol)) return (discoveredCache = null)
+    const res = await fetch(`${location.origin}/.well-known/nochat-turn`, { cache: 'no-store' })
+    if (!res.ok) return (discoveredCache = null)
+    const data = await res.json() as Partial<TurnConfig>
+    const urls = Array.isArray(data.urls) ? data.urls.map(u => String(u)).filter(u => /^turns?:/.test(u)) : []
+    discoveredCache = urls.length ? { urls, username: String(data.username || ''), credential: String(data.credential || '') } : null
+  } catch {
+    discoveredCache = null
+  }
+  return discoveredCache
+}
+
+/** 合并 STUN 池 + 用户 TURN + 同源发现的 TURN → 完整 iceServers。 */
 export async function getIceServers(): Promise<RTCIceServer[]> {
-  const turn = await getTurnConfig()
+  const turn = await getTurnConfig() || await discoverTurnConfig()
   if (!turn) return DEFAULT_STUN
   return [
     ...DEFAULT_STUN,
@@ -122,3 +141,4 @@ export async function getCallQuality(pc: RTCPeerConnection): Promise<CallQuality
     }
   } catch { return 'unknown' }
 }
+

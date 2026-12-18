@@ -19,6 +19,7 @@ import {
 } from '../core/translate'
 import { useTranslatePrefs } from '../composables/useTranslatePrefs'
 
+const MAX_CHAT_FILE_BYTES = 25 * 1024 * 1024
 const store = useAppStore()
 // 翻译偏好来自共享单例（设置在「我 → 设置」里改，这里只读取生效）
 const { autoTranslate, targetLang, setAutoTranslate } = useTranslatePrefs()
@@ -408,7 +409,13 @@ async function onFiles(e: Event) {
   input.value = ''
   if (!files.length) return
   let ok = 0
+  let failed = 0
   for (const file of files) {
+    if (file.size > MAX_CHAT_FILE_BYTES) {
+      failed++
+      flash(`${t('chat.file.failed')}：${file.name} 超过 25 MB 上限`)
+      continue
+    }
     try {
       const dataUrl = await blobToDataUrl(file)
       // store.send 的类型声明还没跟上 core 的 file 消息，运行时已支持
@@ -417,9 +424,9 @@ async function onFiles(e: Event) {
         media: { mime: file.type || 'application/octet-stream', dataUrl, fileName: file.name }
       } as unknown as Parameters<typeof store.send>[1])
       ok++
-    } catch { /* 单个文件失败不影响其他文件 */ }
+    } catch { failed++; /* 单个文件失败不影响其他文件 */ }
   }
-  flash(ok ? t('chat.file.sent', { n: ok }) : t('chat.file.failed'))
+  flash(failed ? `已发送 ${ok} 个，失败 ${failed} 个` : (ok ? t('chat.file.sent', { n: ok }) : t('chat.file.failed')))
   scrollBottom()
 }
 
@@ -874,5 +881,6 @@ onUnmounted(() => {
 .nc-compose__tool { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; min-width: 48px; color: var(--text-secondary); font-size: 11px; cursor: pointer; }
 .nc-sheet__title--row { display: flex; align-items: center; gap: 6px; }
 </style>
+
 
 
