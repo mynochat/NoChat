@@ -1,7 +1,7 @@
 {
-  "version": "0.8.0",
+  "version": "0.8.1",
   "protocol": 1,
-  "notes": "0.8.0：消息可靠出站队列与重启恢复；群钥匙凭据与成员墓碑；同步队列持久化与合并修正；可替换 Web Push 桥与零内容推送；10 语言包 key 对齐；清理假开关与假数据；聊天文件大小上限。协议号不变(protocol=1)。",
+  "notes": "0.8.1：离线推送改为硬需求；用户节点互备 + WAKE_GRANT + PUSH_HINT + 零内容 Web Push；设置页真实诊断；移除中心网关口径。协议新增 PUSH_NODE_ANNOUNCE=1026，复用 WAKE_GRANT=1037。",
   "downloads": [
     "https://mynochat.github.io/NoChat/"
   ],
@@ -9,4 +9,3 @@
     "https://dongkunjian.github.io/NoChat/"
   ]
 }
-

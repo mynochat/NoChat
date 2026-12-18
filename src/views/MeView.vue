@@ -52,7 +52,24 @@ let relayTimer: ReturnType<typeof setInterval> | null = null
 // 层 1：Web Push 来电通知
 const pushOn = computed(() => store.pushEnabled)
 const pushBusy = ref(false)
-const pushGatewayUrl = ref('')
+const pushDiag = computed(() => store.pushDiag)
+const pushNodeDraft = ref('')
+const pushNodeSaving = ref(false)
+const pushTestBusy = ref(false)
+
+const pushPermissionText = computed(() => {
+  const p = pushDiag.value?.permission
+  if (p === 'granted') return '已允许'
+  if (p === 'denied') return '已拒绝'
+  if (p === 'default') return '未申请'
+  return '不支持'
+})
+const pushReadyText = (v?: boolean) => (v ? '正常' : '未就绪')
+const pushLastTestText = computed(() => {
+  const lt = store.pushLastTest || pushDiag.value?.lastTest
+  if (!lt) return '尚未测试'
+  return lt.ok ? '成功' : store.pushReasonText(lt.reason)
+})
 // P0-2：TURN 自填
 const turnUrls = ref('')
 const turnUsername = ref('')
@@ -116,36 +133,44 @@ async function testTurn() {
     flash(r.ok ? r.detail : 'TURN 测试失败')
   } finally { turnTesting.value = false }
 }
-const pushGatewayEdit = ref(false)
-
-async function loadPushGateway() {
-  pushGatewayUrl.value = await store.pushGateway()
+async function loadPushPanel() {
+  const [, nodes] = await Promise.all([store.pushDiagnostics(), store.getPushNodes()])
+  pushNodeDraft.value = nodes.join('\n')
 }
+
 async function togglePush() {
   if (pushBusy.value) return
   pushBusy.value = true
   try {
-    if (pushOn.value) await store.pushUnsubscribe()
-    else {
-      const r = await store.pushSubscribe()
-      if (!r.ok) {
-        const hint = r.reason === 'permission-denied' ? '你在浏览器里拒绝了通知权限，请到系统设置里开启'
-          : r.reason === 'gateway-unreachable' ? '推送服务器暂时联系不上，稍后再试'
-          : r.reason === 'unsupported' ? '当前浏览器不支持推送，请用最新版 Chrome 或把 NoChat 添加到主屏幕'
-          : '没开启成功，请重试'
-        flash(hint)
-      }
+    if (pushOn.value) {
+      await store.unsubscribePush()
+      flash('已关闭离线提醒')
+    } else {
+      const r = await store.subscribePush()
+      flash(r.ok ? '离线提醒已开启' : store.pushReasonText(r.reason))
     }
+    await loadPushPanel()
   } finally { pushBusy.value = false }
 }
-async function savePushGateway() {
-  await store.setPushGateway(pushGatewayUrl.value)
-  pushGatewayEdit.value = false
-  flash('已保存')
+
+async function savePushNodes() {
+  const nodes = store.parsePushNodes(pushNodeDraft.value)
+  if (!nodes.length) { flash('请至少填写一位推送节点公钥'); return }
+  pushNodeSaving.value = true
+  try {
+    await store.setPushNodes(nodes)
+    flash('推送节点已保存并重新订阅')
+    await loadPushPanel()
+  } finally { pushNodeSaving.value = false }
 }
+
 async function doPushTest() {
-  const ok = await store.pushTest()
-  flash(ok ? '测试推送已发出，注意看通知栏' : '推送服务器不支持测试，等真实消息来验证')
+  pushTestBusy.value = true
+  try {
+    const r = await store.testPushDetailed()
+    flash(r.ok ? '测试推送已送达' : store.pushReasonText(r.reason))
+    await store.pushDiagnostics()
+  } finally { pushTestBusy.value = false }
 }
 
 // 一级页只显示转话站连通状态，配置一律去 /settings/network，不在「我」里铺开表单。
@@ -220,7 +245,7 @@ function loadMyProfile() {
 }
 onMounted(() => {
   refreshNotifyState()
-  void loadPushGateway()
+  void loadPushPanel()
   void loadTurnConfig()
   void loadP2P()
   autoEnableNotify()
@@ -300,7 +325,7 @@ onActivated(() => { loadMyProfile(); void store.meetRefresh() })
         </div>
         <!-- 层 1：来电通知（Web Push） -->
         <div class="nc-cell nc-push-cell">
-          <span class="nc-cell__label">{{ t('me.push.title') }}</span>
+          <span class="nc-cell__label">开启离线提醒</span>
           <span class="nc-cell__value">{{ pushOn ? t('me.push.on') : t('me.push.off') }}</span>
           <button
             class="nc-push-switch"
@@ -310,11 +335,28 @@ onActivated(() => { loadMyProfile(); void store.meetRefresh() })
             @click="togglePush"
           ><span class="nc-push-switch__dot"></span></button>
         </div>
-        <div v-if="pushOn" class="nc-cell nc-push-gateway">
-          <span class="nc-cell__label">{{ t('me.push.gateway') }}</span>
-          <span v-if="!pushGatewayEdit" class="nc-cell__value nc-push-gw" @click="pushGatewayEdit = true">{{ pushGatewayUrl }}</span>
-          <input v-else v-model="pushGatewayUrl" class="nc-cell__input" @keyup.enter="savePushGateway" @keyup.esc="pushGatewayEdit = false" />
-          <button v-if="!pushGatewayEdit" class="nc-push-test" @click="doPushTest">{{ t('me.push.test') }}</button>
+        <div class="nc-push-note">开启离线提醒至少需要一位好友，或你自己的其他设备运行推送节点。NoChat 没有中心网关，也不会把消息内容交给提醒服务。</div>
+        <div class="nc-push-diag">
+          <div class="nc-push-diag__row"><span>通知权限</span><b>{{ pushPermissionText }}</b></div>
+          <div class="nc-push-diag__row"><span>Service Worker</span><b>{{ pushReadyText(pushDiag?.swRegistered) }}</b></div>
+          <div class="nc-push-diag__row"><span>浏览器订阅</span><b>{{ pushReadyText(pushDiag?.browserSubscribed) }}</b></div>
+          <div class="nc-push-diag__row"><span>本地授权有效性</span><b>{{ pushReadyText(pushDiag?.localSubscriptionValid) }}</b></div>
+          <div class="nc-push-diag__row"><span>中继数量</span><b>{{ pushDiag?.relayCount ?? 0 }}</b></div>
+          <div class="nc-push-diag__row"><span>服务节点数量</span><b>{{ pushDiag?.nodeCount ?? 0 }}</b></div>
+          <div class="nc-push-diag__row"><span>首选节点</span><b class="nc-push-diag__mono">{{ pushDiag?.primaryNode || '未设置' }}</b></div>
+          <div class="nc-push-diag__row"><span>最近测试推送结果</span><b>{{ pushLastTestText }}</b></div>
+          <div v-if="pushDiag?.platformNotes?.length" class="nc-push-diag__notes">
+            <span>平台能力说明</span>
+            <p v-for="(note, idx) in pushDiag.platformNotes" :key="idx">{{ note }}</p>
+          </div>
+        </div>
+        <div class="nc-push-node">
+          <label>推送节点公钥（逗号或换行分隔）</label>
+          <textarea v-model="pushNodeDraft" rows="3" placeholder="填写好友或自己其他设备的公钥"></textarea>
+          <div class="nc-push-node__actions">
+            <button class="nc-btn nc-btn--sm" :disabled="pushNodeSaving" @click="savePushNodes">{{ pushNodeSaving ? '保存中…' : '保存并重新订阅' }}</button>
+            <button class="nc-btn nc-btn--ghost nc-btn--sm" :disabled="pushTestBusy" @click="doPushTest">{{ pushTestBusy ? '测试中…' : '测试推送' }}</button>
+          </div>
         </div>
         <div v-if="isPhone" class="nc-cell" role="button" tabindex="0" @click="router.push('/add-friend/scan')">
           <span class="nc-cell__label">{{ t('friend.scan.title') }}</span>
@@ -441,5 +483,18 @@ onActivated(() => { loadMyProfile(); void store.meetRefresh() })
 .nc-turn-hint { margin: 8px 0 0; font-size: 11px; color: var(--text-tertiary); line-height: 1.4; }
 .nc-push-test { margin-left: 8px; border: 0; background: transparent; color: var(--primary); font-size: 12px; cursor: pointer; flex: none; }
 
+
+.nc-push-note { padding: 6px 16px 8px; font-size: 12px; line-height: 1.6; color: var(--text-secondary); }
+.nc-push-diag { padding: 0 16px 8px; }
+.nc-push-diag__row { display: flex; gap: 12px; justify-content: space-between; min-height: 30px; align-items: center; font-size: 13px; color: var(--text-secondary); }
+.nc-push-diag__row b { color: var(--text); font-weight: 600; }
+.nc-push-diag__mono { max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: monospace; font-size: 11px; }
+.nc-push-diag__notes { margin-top: 6px; font-size: 12px; color: var(--text-secondary); }
+.nc-push-diag__notes p { margin: 4px 0; line-height: 1.5; }
+.nc-push-node { padding: 8px 16px 14px; }
+.nc-push-node label { display: block; margin-bottom: 6px; font-size: 12px; color: var(--text-secondary); }
+.nc-push-node textarea { width: 100%; box-sizing: border-box; padding: 10px; resize: vertical; font-family: monospace; font-size: 12px; }
+.nc-push-node__actions { display: flex; gap: 8px; margin-top: 8px; }
+.nc-push-node__actions .nc-btn { flex: 1; min-height: 40px; }
 </style>
 

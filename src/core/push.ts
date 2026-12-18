@@ -1,13 +1,24 @@
-// Web Push 客户端：订阅/退订可替换推送网关。
-// 隐私铁律：网关只知道 pubkey、设备标识与事件类型/ID，永远拿不到消息正文、昵称、群名。
-import { getKV, setKV, getIdentity, listRelays, getDeviceId } from './db'
-import { buildSignedEvent } from './events'
-import { EVENT_KIND, TAGS } from './types'
+// 分布式推送：每个在线用户设备都是免费服务点，推送只在用户授权的在线节点之间代发。
+// 订阅端只把 Web Push 订阅信封加密送给节点；节点只转发“有新事件”的零内容提醒。
+// 硬口径：没有官方/中心网关；任何消息正文、昵称、群名都不进入推送通道。
+import { getKV, setKV, delKV, getIdentity, listRelays, getDeviceId, listContacts } from './db'
+import { buildSignedEvent, verifyEvent, pushNodeAnnounceTags, pushHintTags, wakeGrantTags } from './events'
+import { encryptFor } from './crypto'
+import { relay } from './relay'
+import { EVENT_KIND, TAGS, firstTag, type WireEvent, type PushNode, type PushNodeAnnouncement } from './types'
 
-export interface PushGatewayInfo {
-  vapid_public_key: string
-  version: string
-}
+export const PUSH_VAPID_PUBLIC_KEY_KV = 'push-vapid-public-key'
+const PUSH_NODES_KEY = 'push-node-pubkeys'
+const GATEWAY_KEY = 'push-gateway'
+const SUBSCRIPTION_KEY = 'push-subscription'
+const DIAGNOSTIC_KEY = 'push-diagnostics'
+const NODE_TTL_MS = 7 * 24 * 60 * 60 * 1000
+const SUBSCRIPTION_TTL_MS = 7 * 24 * 60 * 60 * 1000
+const DISCOVERY_TIMEOUT_MS = 2000
+
+/** 兼容旧 UI 的空默认值；新模型没有任何官方/中心网关。 */
+export const DEFAULT_GATEWAY = ''
+export const DEFAULT_GATEWAYS: readonly string[] = []
 
 export interface PushSubscriptionInfo {
   endpoint: string
@@ -17,97 +28,211 @@ export interface PushSubscriptionInfo {
   deviceId?: string
   vapidPublicKey?: string
   expiresAt?: number
+  nodePubkey?: string
+  nodeXpub?: string
   gateways?: string[]
   createdAt?: number
 }
 
-const GATEWAY_KEY = 'push-gateway'
-const SUBSCRIPTION_KEY = 'push-subscription'
-const DIAGNOSTIC_KEY = 'push-diagnostics'
-const SUBSCRIPTION_TTL_MS = 7 * 24 * 60 * 60 * 1000
-
-/** 兼容导出：默认不再指向任何不存在的公共域名。 */
-export const DEFAULT_GATEWAY = ''
-export const DEFAULT_GATEWAYS: readonly string[] = []
-
-function normalizeGateway(raw: string): string {
-  const url = String(raw || '').trim().replace(/\/+$/, '')
-  if (!url) return ''
-  if (url.startsWith('https://')) return url
-  if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(url)) return url
-  return ''
+export interface SubscribePushOptions {
+  nodePubkeys?: string[]
 }
 
-function parseGateways(raw: string | undefined): string[] {
+export type PushTestResult = { ok: boolean; reason?: string; at: number }
+
+export interface PushDiagnostics {
+  available: boolean
+  permission: NotificationPermission | 'unsupported'
+  enabled: boolean
+  swRegistered: boolean
+  browserSubscribed: boolean
+  nodes: string[]
+  nodeCount: number
+  primaryNode?: string
+  relayCount: number
+  subscriptionExpiresAt?: number
+  expiresAt?: number
+  lastTest?: { ok: boolean; reason?: string; at: number }
+  notes: string[]
+  platformNotes: string[]
+  /** 兼容旧 UI 字段名；语义已改为节点公钥列表。 */
+  gateways: string[]
+}
+
+function b64urlToUint8(base64: string): ArrayBuffer {
+  const raw = String(base64 || '')
+  if (!/^[A-Za-z0-9_-]+$/.test(raw)) throw new Error('invalid-base64url')
+  const padding = '='.repeat((4 - raw.length % 4) % 4)
+  const binary = atob((raw + padding).replace(/-/g, '+').replace(/_/g, '/'))
+  const out = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i)
+  return out.buffer as ArrayBuffer
+}
+
+function isHex64(value: unknown): value is string {
+  return typeof value === 'string' && /^[0-9a-fA-F]{64}$/.test(value)
+}
+
+function validVapidPublicKey(value: unknown): value is string {
+  if (typeof value !== 'string' || !value) return false
+  try { return b64urlToUint8(value).byteLength === 65 } catch { return false }
+}
+
+function wssRelays(value: unknown): string[] {
+  if (!Array.isArray(value)) return []
   const out: string[] = []
-  for (const part of String(raw || '').split(/[,;\n]/)) {
-    const url = normalizeGateway(part)
-    if (url && !out.includes(url)) out.push(url)
+  for (const item of value) {
+    const url = typeof item === 'string' ? item.trim() : ''
+    if (/^wss:\/\//.test(url) && !out.includes(url)) out.push(url)
   }
   return out
 }
 
-/** 同源发现：部署者把网关列表放在 /.well-known/nochat-push。 */
-export async function discoverGateways(): Promise<string[]> {
-  try {
-    if (typeof location === 'undefined' || !/^https?:$/.test(location.protocol)) return []
-    const res = await fetch(`${location.origin}/.well-known/nochat-push`, { cache: 'no-store' })
-    if (!res.ok) return []
-    const data = await res.json() as { gateways?: unknown[]; url?: string }
-    const candidates = [...(Array.isArray(data.gateways) ? data.gateways : []), data.url]
-    return parseGateways(candidates.map(String).join('\n'))
-  } catch {
-    return []
+function unique(values: string[]): string[] {
+  const out: string[] = []
+  for (const value of values) if (value && !out.includes(value)) out.push(value)
+  return out
+}
+
+function splitNodeList(raw: unknown): string[] {
+  const list = String(typeof raw === 'string' ? raw : '')
+    .split(/[,;\n]/)
+    .map(item => item.trim())
+    .filter(isHex64)
+  return unique(list)
+}
+
+/** 外部 CLI 生成 VAPID 密钥对后，把公钥写进本地 KV；私钥不进仓库、不进应用。 */
+export async function setPushNodeVapidPublicKey(vapidPublicKey: string): Promise<void> {
+  if (!validVapidPublicKey(vapidPublicKey)) throw new Error('invalid-vapid-public-key')
+  await setKV(PUSH_VAPID_PUBLIC_KEY_KV, vapidPublicKey)
+}
+
+export async function getPushNodeVapidPublicKey(): Promise<string | undefined> {
+  const key = await getKV<string>(PUSH_VAPID_PUBLIC_KEY_KV)
+  return validVapidPublicKey(key) ? key : undefined
+}
+
+/** 发布本机作为分布式推送节点的公开公告。 */
+export async function announcePushNode(name?: string): Promise<WireEvent> {
+  const identity = await getIdentity()
+  if (!identity) throw new Error('no-identity')
+  const deviceId = await getDeviceId()
+  if (!deviceId) throw new Error('no-device')
+  const vapidPublicKey = await getPushNodeVapidPublicKey()
+  if (!vapidPublicKey) throw new Error('no-vapid-public-key')
+  const relays = wssRelays((await listRelays()).filter(r => r.enabled).map(r => r.url))
+  if (!relays.length) throw new Error('relays-empty')
+
+  const announcedName = String(name || '').trim() || deviceId
+  const content: PushNodeAnnouncement = {
+    v: 1,
+    pubkey: identity.edPubHex,
+    xpub: identity.xPubHex,
+    vapidPublicKey,
+    name: announcedName,
+    ts: Date.now(),
+    relays
+  }
+  const event = await buildSignedEvent(
+    identity.edSeedHex,
+    identity.edPubHex,
+    EVENT_KIND.PUSH_NODE_ANNOUNCE,
+    pushNodeAnnounceTags(identity.edPubHex, deviceId, announcedName),
+    JSON.stringify(content)
+  )
+  if (!relay.publish(event)) throw new Error('publish-failed')
+  return event
+}
+
+async function parseNodeEvent(event: WireEvent): Promise<PushNode | null> {
+  if (event.kind !== EVENT_KIND.PUSH_NODE_ANNOUNCE) return null
+  if (!(await verifyEvent(event))) return null
+  if (firstTag(event.tags, TAGS.version) !== '1') return null
+  const announcedPub = firstTag(event.tags, TAGS.recipient)
+  const deviceId = firstTag(event.tags, TAGS.device)
+  if (!isHex64(announcedPub) || announcedPub !== event.pub || !deviceId) return null
+
+  let parsed: unknown
+  try { parsed = JSON.parse(event.content) } catch { return null }
+  if (!parsed || typeof parsed !== 'object') return null
+  const data = parsed as Partial<PushNodeAnnouncement>
+  if (data.v !== 1 || !isHex64(data.pubkey) || data.pubkey !== event.pub || announcedPub !== data.pubkey) return null
+  if (!isHex64(data.xpub) || !validVapidPublicKey(data.vapidPublicKey)) return null
+  const relays = wssRelays(data.relays)
+  if (!relays.length) return null
+  const ts = Number(data.ts)
+  const now = Date.now()
+  if (!Number.isFinite(ts) || ts < now - NODE_TTL_MS || ts > now + 5 * 60 * 1000) return null
+
+  return {
+    v: 1,
+    pubkey: data.pubkey,
+    xpub: data.xpub,
+    vapidPublicKey: data.vapidPublicKey,
+    name: typeof data.name === 'string' ? data.name : deviceId,
+    ts,
+    relays,
+    deviceId,
+    eventId: event.id
   }
 }
 
-export async function getPushGateways(): Promise<string[]> {
-  const configured = parseGateways(await getKV<string>(GATEWAY_KEY))
+/** 从已签名公告中发现节点；只认 7 天内、签名正确、公钥对齐的公告。 */
+export async function discoverPushNodes(timeoutMs = DISCOVERY_TIMEOUT_MS): Promise<PushNode[]> {
+  const since = Math.floor((Date.now() - NODE_TTL_MS) / 1000)
+  const raw: WireEvent[] = []
+  const subId = `nochat-push-nodes-${Date.now()}`
+  let off: (() => void) | undefined
+  try {
+    off = relay.queryOnce(
+      [{ kinds: [EVENT_KIND.PUSH_NODE_ANNOUNCE], since }],
+      subId,
+      event => { raw.push(event) },
+      timeoutMs
+    )
+    await new Promise<void>(resolve => setTimeout(resolve, timeoutMs + 20))
+  } catch {
+    return []
+  } finally {
+    try { off?.() } catch { /* noop */ }
+  }
+
+  const byKey = new Map<string, PushNode>()
+  for (const event of raw) {
+    const node = await parseNodeEvent(event)
+    if (!node) continue
+    const key = `${node.pubkey}:${node.deviceId || ''}`
+    const prev = byKey.get(key)
+    if (!prev || node.ts > prev.ts) byKey.set(key, node)
+  }
+  return [...byKey.values()].sort((a, b) => b.ts - a.ts)
+}
+
+/** 用户配置兼容入口；旧“网关 URL”字段现在统一表示节点公钥列表。 */
+export async function getPushNodes(): Promise<string[]> {
+  const configured = splitNodeList(await getKV<string>(PUSH_NODES_KEY))
   if (configured.length) return configured
-  return discoverGateways()
+  return splitNodeList(await getKV<string>(GATEWAY_KEY))
+}
+
+export async function setPushNodes(nodes: string[] | PushNode[]): Promise<void> {
+  const list: string[] = []
+  for (const node of nodes) {
+    const pubkey = typeof node === 'string' ? node : node.pubkey
+    if (isHex64(pubkey)) list.push(pubkey)
+  }
+  const value = unique(list).join(',')
+  await setKV(PUSH_NODES_KEY, value)
+  await setKV(GATEWAY_KEY, value)
 }
 
 export async function getPushGateway(): Promise<string> {
-  return (await getPushGateways())[0] || ''
+  return (await getPushNodes())[0] || ''
 }
 
-export async function setPushGateway(url: string): Promise<void> {
-  const list = parseGateways(url)
-  await setKV(GATEWAY_KEY, list.join(','))
-}
-
-export async function isPushEnabled(): Promise<boolean> {
-  const saved = await getKV<PushSubscriptionInfo>(SUBSCRIPTION_KEY)
-  if (!saved?.endpoint || (saved.expiresAt && saved.expiresAt <= Date.now())) return false
-  if (typeof Notification !== 'undefined' && Notification.permission !== 'granted') return false
-  try {
-    const reg = await navigator.serviceWorker.ready
-    const current = await reg.pushManager.getSubscription()
-    return !!current && current.endpoint === saved.endpoint
-  } catch {
-    return false
-  }
-}
-
-export async function fetchGatewayInfo(url?: string): Promise<PushGatewayInfo | null> {
-  const gw = normalizeGateway(url || await getPushGateway())
-  if (!gw) return null
-  try {
-    const res = await fetch(`${gw}/info`)
-    if (!res.ok) return null
-    const data = await res.json() as { vapid_public_key?: unknown; version?: unknown }
-    if (!data?.vapid_public_key) return null
-    return { vapid_public_key: String(data.vapid_public_key), version: String(data.version || '1') }
-  } catch { return null }
-}
-
-function b64urlToUint8(base64: string): ArrayBuffer {
-  const padding = '='.repeat((4 - base64.length % 4) % 4)
-  const b64 = (base64 + padding).replace(/-/g, '+').replace(/_/g, '/')
-  const raw = atob(b64)
-  const out = new Uint8Array(raw.length)
-  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i)
-  return out.buffer as ArrayBuffer
+export async function setPushGateway(node: string): Promise<void> {
+  await setPushNodes(splitNodeList(node))
 }
 
 export function notificationPermission(): NotificationPermission | 'unsupported' {
@@ -120,181 +245,242 @@ export function pushAvailable(): boolean {
     && typeof PushManager !== 'undefined' && typeof Notification !== 'undefined'
 }
 
-export interface PushDiagnostics {
-  available: boolean
-  permission: NotificationPermission | 'unsupported'
-  enabled: boolean
-  gateways: string[]
-  relayCount: number
-  subscriptionExpiresAt?: number
-  lastTest?: { ok: boolean; reason?: string; at: number }
-  notes: string[]
+async function selectPushNode(explicitNodePubkeys?: string[]): Promise<PushNode | null> {
+  const identity = await getIdentity()
+  if (!identity) return null
+  const deviceId = await getDeviceId()
+  if (!deviceId) return null
+
+  const allowed = new Set<string>([identity.edPubHex])
+  for (const contact of await listContacts()) allowed.add(contact.pubkey)
+  const explicit = explicitNodePubkeys ? new Set(explicitNodePubkeys.filter(isHex64)) : undefined
+
+  const candidates = (await discoverPushNodes()).filter(node => {
+    if (!allowed.has(node.pubkey)) return false
+    if (node.pubkey === identity.edPubHex && node.deviceId === deviceId) return false
+    if (explicit && !explicit.has(node.pubkey)) return false
+    return true
+  })
+  candidates.sort((a, b) => b.ts - a.ts || a.pubkey.localeCompare(b.pubkey))
+  return candidates[0] || null
 }
 
-export async function pushDiagnostics(): Promise<PushDiagnostics> {
-  const saved = await getKV<PushSubscriptionInfo>(SUBSCRIPTION_KEY)
-  const lastTest = await getKV<{ ok: boolean; reason?: string; at: number }>(DIAGNOSTIC_KEY)
-  const gateways = await getPushGateways()
-  const relays = (await listRelays()).filter(r => r.enabled && /^wss:\/\//.test(r.url))
-  const notes: string[] = []
-  if (!pushAvailable()) notes.push('这个环境不支持 Web Push')
-  if (typeof Notification !== 'undefined' && Notification.permission === 'default') notes.push('尚未授权通知')
-  if (!gateways.length) notes.push('未配置推送网关，且同源没有发现网关')
-  if (!relays.length) notes.push('没有可用的加密转话站，网关无法监听事件')
-  if (!saved && gateways.length) notes.push('尚未订阅推送')
-  return {
-    available: pushAvailable(),
-    permission: notificationPermission(),
-    enabled: await isPushEnabled(),
-    gateways,
-    relayCount: relays.length,
-    subscriptionExpiresAt: saved?.expiresAt,
-    lastTest,
-    notes
-  }
-}
-
-async function authHeaderFor(url: string, method: string, id: { edSeedHex: string; edPubHex: string }, deviceId: string): Promise<string> {
-  const exp = String(Date.now() + 5 * 60 * 1000)
-  const ev = await buildSignedEvent(id.edSeedHex, id.edPubHex, 27235,
-    [[TAGS.event, url], ['method', method], ['exp', exp], ['device', deviceId]], '')
-  return 'Nostr ' + btoa(JSON.stringify(ev))
-}
-
-async function registerWithGateway(gw: string, raw: { endpoint: string; keys: { p256dh: string; auth: string } }, id: { edSeedHex: string; edPubHex: string }, deviceId: string, relays: string[]): Promise<number | null> {
+async function currentBrowserSubscription(): Promise<PushSubscription | null> {
   try {
-    const url = `${gw}/subscription/${id.edPubHex}`
-    const res = await fetch(url, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json', 'Authorization': await authHeaderFor(url, 'PUT', id, deviceId) },
-      body: JSON.stringify({
-        endpoint: raw.endpoint,
-        keys: raw.keys,
-        pubkey: id.edPubHex,
-        deviceId,
-        relays,
-        expiresAt: Date.now() + SUBSCRIPTION_TTL_MS
-      })
-    })
-    return res.status
-  } catch {
-    return null
-  }
+    const registration = await navigator.serviceWorker.ready
+    return await registration.pushManager.getSubscription()
+  } catch { return null }
+}
+
+async function browserEndpoint(): Promise<string | undefined> {
+  const current = await currentBrowserSubscription()
+  return current?.endpoint
+}
+
+export async function isPushEnabled(): Promise<boolean> {
+  if (!pushAvailable()) return false
+  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return false
+  const saved = await getKV<PushSubscriptionInfo>(SUBSCRIPTION_KEY)
+  if (!saved?.endpoint || !saved.nodePubkey || !saved.expiresAt || saved.expiresAt <= Date.now()) return false
+  const endpoint = await browserEndpoint()
+  return !!endpoint && endpoint === saved.endpoint
 }
 
 /** 构造零内容推送提示事件，供发送方在投递消息时随事件一起广播。 */
-export async function buildPushHint(toPub: string, eventId: string, type: string, ttlSec = 30): Promise<{ id: string; pub: string; created_at: number; kind: number; tags: string[][]; content: string; sig: string }> {
-  const id = await getIdentity()
-  if (!id) throw new Error('no identity')
+export async function buildPushHint(toPub: string, eventId: string, type: string, ttlSec = 30): Promise<WireEvent> {
+  const identity = await getIdentity()
+  if (!identity) throw new Error('no identity')
   const deviceId = String(await getDeviceId() || '')
-  return buildSignedEvent(id.edSeedHex, id.edPubHex, EVENT_KIND.PUSH_HINT, [
-    [TAGS.recipient, toPub], [TAGS.event, eventId], ['t', type], ['x', String(ttlSec)],
-    ['d', deviceId], [TAGS.version, '1']
-  ], '')
+  return buildSignedEvent(
+    identity.edSeedHex,
+    identity.edPubHex,
+    EVENT_KIND.PUSH_HINT,
+    pushHintTags(toPub, eventId, type, ttlSec, deviceId),
+    ''
+  )
 }
 
-export async function subscribePush(): Promise<{ ok: boolean; reason?: string }> {
+/** 订阅某个授权节点的 Web Push 代发能力；没有公告节点时明确失败。 */
+export async function subscribePush(options: SubscribePushOptions = {}): Promise<{ ok: boolean; reason?: string }> {
   if (!pushAvailable()) return { ok: false, reason: 'unsupported' }
   const permission = await Notification.requestPermission()
   if (permission !== 'granted') return { ok: false, reason: 'permission-denied' }
 
-  const id = await getIdentity()
-  if (!id) return { ok: false, reason: 'no-identity' }
+  const identity = await getIdentity()
+  if (!identity) return { ok: false, reason: 'no-identity' }
   const deviceId = await getDeviceId()
   if (!deviceId) return { ok: false, reason: 'no-device' }
-  const relays = (await listRelays()).filter(r => r.enabled && /^wss:\/\//.test(r.url)).map(r => r.url)
+  const relays = wssRelays((await listRelays()).filter(r => r.enabled).map(r => r.url))
   if (!relays.length) return { ok: false, reason: 'relays-empty' }
 
-  const gateways = await getPushGateways()
-  if (!gateways.length) return { ok: false, reason: 'gateway-unreachable' }
-  let info: PushGatewayInfo | null = null
-  let gateway = ''
-  for (const candidate of gateways) {
-    const got = await fetchGatewayInfo(candidate)
-    if (got) { info = got; gateway = candidate; break }
+  const node = await selectPushNode(options.nodePubkeys)
+  if (!node) return { ok: false, reason: 'no-push-node' }
+
+  let registration: ServiceWorkerRegistration
+  try { registration = await navigator.serviceWorker.ready } catch { return { ok: false, reason: 'sw-unavailable' } }
+  try {
+    const current = await registration.pushManager.getSubscription()
+    if (current) await current.unsubscribe()
+  } catch { /* 旧订阅失效也继续重建 */ }
+
+  let subscription: PushSubscription
+  try {
+    subscription = await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: b64urlToUint8(node.vapidPublicKey)
+    })
+  } catch { return { ok: false, reason: 'subscribe-failed' } }
+
+  const raw = subscription.toJSON()
+  if (!raw.endpoint || !raw.keys?.p256dh || !raw.keys?.auth) {
+    try { await subscription.unsubscribe() } catch { /* noop */ }
+    return { ok: false, reason: 'subscription-invalid' }
   }
-  if (!info) return { ok: false, reason: 'gateway-unreachable' }
 
-  const reg = await navigator.serviceWorker.ready
-  const existing = await reg.pushManager.getSubscription()
-  if (existing) await existing.unsubscribe()
-  const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64urlToUint8(info.vapid_public_key) })
-  const raw = sub.toJSON()
-  if (!raw.endpoint || !raw.keys?.p256dh || !raw.keys?.auth) return { ok: false, reason: 'subscription-invalid' }
-
-  let status = await registerWithGateway(gateway, raw as { endpoint: string; keys: { p256dh: string; auth: string } }, id, deviceId, relays)
-  if (status === 401 || status === 404 || status === 410) {
-    await sub.unsubscribe()
-    const retry = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64urlToUint8(info.vapid_public_key) })
-    const retryRaw = retry.toJSON()
-    status = await registerWithGateway(gateway, retryRaw as { endpoint: string; keys: { p256dh: string; auth: string } }, id, deviceId, relays)
+  const createdAt = Date.now()
+  const expiresAt = createdAt + SUBSCRIPTION_TTL_MS
+  const envelope = {
+    endpoint: raw.endpoint,
+    keys: { p256dh: raw.keys.p256dh, auth: raw.keys.auth },
+    ownerPub: identity.edPubHex,
+    deviceId,
+    expiresAt,
+    vapidPublicKey: node.vapidPublicKey,
+    relays,
+    createdAt
   }
-  if (status !== 200 && status !== 201 && status !== 204) return { ok: false, reason: status === null ? 'gateway-unreachable' : `gateway-${status}` }
+  const content = await encryptFor(node.xpub, JSON.stringify(envelope))
+  const grant = await buildSignedEvent(
+    identity.edSeedHex,
+    identity.edPubHex,
+    EVENT_KIND.WAKE_GRANT,
+    wakeGrantTags(node.pubkey, identity.edPubHex, deviceId, Math.floor(expiresAt / 1000)),
+    content
+  )
+  if (!relay.publish(grant)) {
+    try { await subscription.unsubscribe() } catch { /* noop */ }
+    return { ok: false, reason: 'grant-publish-failed' }
+  }
 
-  await setKV(SUBSCRIPTION_KEY, {
+  await setKV<PushSubscriptionInfo>(SUBSCRIPTION_KEY, {
     endpoint: raw.endpoint,
     keys: { p256dh: raw.keys.p256dh, auth: raw.keys.auth },
     relays,
-    pubkey: id.edPubHex,
+    pubkey: identity.edPubHex,
     deviceId,
-    vapidPublicKey: info.vapid_public_key,
-    expiresAt: Date.now() + SUBSCRIPTION_TTL_MS,
-    gateways: [gateway],
-    createdAt: Date.now()
-  } satisfies PushSubscriptionInfo)
+    vapidPublicKey: node.vapidPublicKey,
+    expiresAt,
+    nodePubkey: node.pubkey,
+    nodeXpub: node.xpub,
+    gateways: [node.pubkey],
+    createdAt
+  })
   return { ok: true }
 }
 
+/** 退订：发布 x=0 的过期授权，让节点停止代发，然后清理本地和浏览器订阅。 */
 export async function unsubscribePush(): Promise<boolean> {
   const saved = await getKV<PushSubscriptionInfo>(SUBSCRIPTION_KEY)
-  const id = await getIdentity()
+  const identity = await getIdentity()
   const deviceId = await getDeviceId()
-  if (id && saved) {
-    for (const gw of saved.gateways || []) {
-      try {
-        const url = `${gw}/subscription/${id.edPubHex}`
-        await fetch(url, {
-          method: 'DELETE',
-          headers: { 'Content-Type': 'application/json', 'Authorization': await authHeaderFor(url, 'DELETE', id, String(deviceId || '')) },
-          body: JSON.stringify({ endpoint: saved.endpoint })
-        })
-      } catch { /* 网关不可达也要继续本地退订 */ }
-    }
+  if (identity && saved?.nodePubkey) {
+    try {
+      const envelope = {
+        endpoint: saved.endpoint,
+        keys: saved.keys,
+        ownerPub: identity.edPubHex,
+        deviceId: deviceId || saved.deviceId || '',
+        expiresAt: 0,
+        vapidPublicKey: saved.vapidPublicKey || '',
+        relays: saved.relays,
+        createdAt: Date.now()
+      }
+      const content = saved.nodeXpub ? await encryptFor(saved.nodeXpub, JSON.stringify(envelope)) : ''
+      const grant = await buildSignedEvent(
+        identity.edSeedHex,
+        identity.edPubHex,
+        EVENT_KIND.WAKE_GRANT,
+        wakeGrantTags(saved.nodePubkey, identity.edPubHex, envelope.deviceId, 0),
+        content
+      )
+      relay.publish(grant)
+    } catch { /* 离线也要完成本地退订 */ }
   }
   try {
-    const reg = await navigator.serviceWorker.ready
-    const sub = await reg.pushManager.getSubscription()
-    if (sub) await sub.unsubscribe()
+    const current = await currentBrowserSubscription()
+    if (current) await current.unsubscribe()
   } catch { /* noop */ }
-  await setKV(SUBSCRIPTION_KEY, undefined as unknown as PushSubscriptionInfo)
+  await delKV(SUBSCRIPTION_KEY)
   return true
 }
 
-export async function testPushDetailed(): Promise<{ ok: boolean; reason?: string }> {
-  const id = await getIdentity()
-  if (!id) return { ok: false, reason: 'no-identity' }
-  if (!await isPushEnabled()) return { ok: false, reason: 'not-subscribed' }
-  const gw = await getPushGateway()
-  if (!gw) return { ok: false, reason: 'gateway-unreachable' }
-  try {
-    const url = `${gw}/test`
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': await authHeaderFor(url, 'POST', id, String(await getDeviceId() || '')) },
-      body: JSON.stringify({ pubkey: id.edPubHex, type: 'dm', ttl: 30 })
-    })
-    const result = { ok: res.ok, reason: res.ok ? undefined : `gateway-${res.status}`, at: Date.now() }
-    await setKV(DIAGNOSTIC_KEY, result)
-    return result
-  } catch {
-    const result = { ok: false, reason: 'gateway-unreachable', at: Date.now() }
+/**
+ * 测试推送只发布一条发给自己的零内容 PUSH_HINT。
+ * ok=true 只表示提示事件已投递到中继，不代表浏览器已经收到系统通知。
+ */
+export async function testPushDetailed(): Promise<{ ok: boolean; reason?: string; at: number }> {
+  const identity = await getIdentity()
+  if (!identity) {
+    const result: PushTestResult = { ok: false, reason: 'no-identity', at: Date.now() }
     await setKV(DIAGNOSTIC_KEY, result)
     return result
   }
+  const hint = await buildPushHint(identity.edPubHex, `push-test-${Date.now()}`, 'dm', 30)
+  let ok = false
+  try { ok = relay.publish(hint) } catch { ok = false }
+  const result: PushTestResult = { ok, reason: ok ? 'hint-published' : 'publish-failed', at: Date.now() }
+  await setKV(DIAGNOSTIC_KEY, result)
+  return result
 }
 
-/** 兼容现有 UI 的布尔返回；失败原因用 testPushDetailed()/pushDiagnostics() 获取。 */
+/** 兼容现有 UI 的布尔返回；真实语义用 testPushDetailed()/pushDiagnostics() 获取。 */
 export async function testPush(): Promise<boolean> {
   return (await testPushDetailed()).ok
 }
 
+async function swRegistered(): Promise<boolean> {
+  try {
+    if (typeof navigator === 'undefined' || !navigator.serviceWorker?.getRegistrations) return false
+    const registrations = await navigator.serviceWorker.getRegistrations()
+    return registrations.length > 0
+  } catch { return false }
+}
+
+export async function pushDiagnostics(): Promise<PushDiagnostics> {
+  const saved = await getKV<PushSubscriptionInfo>(SUBSCRIPTION_KEY)
+  const lastTest = await getKV<PushTestResult>(DIAGNOSTIC_KEY)
+  const nodes = await getPushNodes()
+  const relays = (await listRelays()).filter(r => r.enabled && /^wss:\/\//.test(r.url))
+  const endpoint = await browserEndpoint()
+  const registered = await swRegistered()
+  const permission = notificationPermission()
+  const platformNotes = [
+    'iOS 16.4+ 且添加到主屏才支持 Web Push；iOS Safari 标签页通常只有打开应用时提醒。',
+    '国内标准安卓浏览器普遍不支持 Web Push；桌面 Chrome/Edge 与 Android Chrome 可用。'
+  ]
+  const notes = [...platformNotes]
+  if (!pushAvailable()) notes.push('这个环境不支持 Web Push')
+  if (permission === 'default') notes.push('尚未授权通知')
+  if (!relays.length) notes.push('没有可用的加密转话站，节点无法监听唤醒提示')
+  if (!nodes.length) notes.push('未配置推送节点；本机也没有发现授权节点公告')
+  if (saved?.expiresAt && saved.expiresAt <= Date.now()) notes.push('节点授权已过期，需要重新订阅')
+  if (lastTest?.reason === 'hint-published') notes.push('测试推送只表示 PUSH_HINT 已发布，不代表已收到系统通知')
+
+  return {
+    available: pushAvailable(),
+    permission,
+    enabled: await isPushEnabled(),
+    swRegistered: registered,
+    browserSubscribed: !!endpoint,
+    nodes,
+    nodeCount: nodes.length,
+    primaryNode: saved?.nodePubkey || nodes[0],
+    relayCount: relays.length,
+    subscriptionExpiresAt: saved?.expiresAt,
+    expiresAt: saved?.expiresAt,
+    lastTest,
+    notes,
+    platformNotes,
+    gateways: nodes
+  }
+}

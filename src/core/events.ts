@@ -51,6 +51,21 @@ export async function verifyEvent(ev: WireEvent): Promise<boolean> {
 /** 版本位：所有对外事件都带 ['v','1'] */
 function versionTag(): string[] { return [TAGS.version, PROTOCOL_VERSION] }
 
+/** 1026 分布式推送节点公告：p=nodePub，d=deviceId，t=name，v=1。 */
+export function pushNodeAnnounceTags(nodePub: string, deviceId: string, name: string): string[][] {
+  return [[TAGS.recipient, nodePub], [TAGS.device, deviceId], [TAGS.topic, name], versionTag()]
+}
+
+/** 1037 唤醒授权：p=nodePub，o=ownerPub，d=deviceId，x=expirySec，v=1。 */
+export function wakeGrantTags(nodePub: string, ownerPub: string, deviceId: string, expirySec: number): string[][] {
+  return [[TAGS.recipient, nodePub], [TAGS.owner, ownerPub], [TAGS.device, deviceId], [TAGS.expire, String(expirySec)], versionTag()]
+}
+
+/** 1004 零内容推送提示：p/to、e、t、x、d、v。 */
+export function pushHintTags(toPub: string, eventId: string, type: string, ttlSec: number, deviceId: string): string[][] {
+  return [[TAGS.recipient, toPub], [TAGS.event, eventId], [TAGS.topic, type], [TAGS.expire, String(ttlSec)], [TAGS.device, deviceId], versionTag()]
+}
+
 export function dmTags(toPub: string): string[][] {
   return [[TAGS.recipient, toPub], versionTag()]
 }

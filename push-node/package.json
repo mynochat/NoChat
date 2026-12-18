@@ -1,0 +1,25 @@
+{
+  "name": "nochat-push-node",
+  "private": true,
+  "version": "0.8.0",
+  "type": "module",
+  "description": "Self-hosted zero-content Web Push service point for NoChat users and friends",
+  "bin": {
+    "nochat-push-node": "./index.mjs"
+  },
+  "scripts": {
+    "smoke": "node test-smoke.mjs",
+    "announce": "node index.mjs announce",
+    "run": "node index.mjs run",
+    "list": "node index.mjs list"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@noble/curves": "2.0.1",
+    "@noble/hashes": "2.0.1",
+    "web-push": "^3.6.7",
+    "ws": "^8.18.0"
+  }
+}

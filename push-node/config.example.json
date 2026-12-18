@@ -1,0 +1,12 @@
+{
+  "seedHex": "000000000000000000000000",
+  "name": "我的推送节点",
+  "deviceId": "push-node-01",
+  "relays": [
+    "wss://relay.example.invalid/nostr"
+  ],
+  "dataDir": "./data",
+  "vapidSubject": "mailto:push-node@localhost",
+  "sinceSeconds": 604800,
+  "publishTimeoutMs": 10000
+}

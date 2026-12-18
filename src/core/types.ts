@@ -130,6 +130,7 @@ export const EVENT_KIND = Object.freeze({
   // ---- 1024–1025：圈子短视频段（只增不改；1018–1023 已占）----
   CIRCLE_VIDEO_MANIFEST: 1024,   // 短视频清单：明文元数据 + postKey 信封
   CIRCLE_VIDEO_CHUNK: 1025,      // 短视频分片：48KB 密文片 + SHA256 校验
+  PUSH_NODE_ANNOUNCE: 1026,      // 分布式推送节点公告：签名公开，零内容索引
 
   // ---- 1030–1039：消息控制段 + 分布式段（编号以 03 §2.5 总表为准）----
   MSG_RECALL: 1030,              // 撤回（主标签 e = 被撤回的消息 id）
@@ -334,6 +335,23 @@ export interface FriendRequest {
 }
 
 export const PROTOCOL_VERSION = '1'
+
+/** 1026 节点公告的公开内容：只含路由/订阅能力元数据，不含任何消息内容。 */
+export interface PushNodeAnnouncement {
+  v: 1
+  pubkey: string
+  xpub: string
+  vapidPublicKey: string
+  name: string
+  ts: number
+  relays: string[]
+}
+
+/** 本地节点视图：公告内容 + 发现时的路由信息。 */
+export interface PushNode extends PushNodeAnnouncement {
+  deviceId?: string
+  eventId?: string
+}
 
 // 中继配置
 export interface RelayConfig {

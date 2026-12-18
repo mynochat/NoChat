@@ -46,6 +46,99 @@ import {
   type FontScale,
 } from '../core/font-size'
 
+export type PushPermissionState = 'granted' | 'denied' | 'default' | 'unsupported'
+
+export interface PushDiagnosticsView {
+  available: boolean
+  permission: PushPermissionState
+  swRegistered: boolean
+  browserSubscribed: boolean
+  localSubscriptionValid: boolean
+  relayCount: number
+  nodeCount: number
+  primaryNode?: string
+  expiresAt?: number
+  lastTest?: { ok: boolean; reason?: string; at: number }
+  platformNotes: string[]
+}
+
+export interface PushResult {
+  ok: boolean
+  reason?: string
+}
+
+type PushCoreApi = {
+  isPushEnabled(): Promise<boolean>
+  pushDiagnostics(): Promise<Record<string, unknown>>
+  testPushDetailed(): Promise<PushResult>
+  getPushNodes(): Promise<string[]>
+  setPushNodes(nodes: string[]): Promise<void>
+  subscribePush(options?: { nodePubkeys?: string[] }): Promise<PushResult>
+  unsubscribePush(): Promise<boolean>
+}
+
+// 逐字使用约定 API；core 尚未合入时用类型断言避免本线编译依赖 core 变更。
+const pushCore = pushSvc as unknown as PushCoreApi
+
+/** 节点公钥支持逗号、分号、换行分隔；去重去空。 */
+export function parsePushNodes(raw: string | string[]): string[] {
+  const parts = Array.isArray(raw) ? raw : String(raw || '').split(/[,;\n]/)
+  const out: string[] = []
+  for (const part of parts) {
+    const node = String(part || '').trim()
+    if (node && !out.includes(node)) out.push(node)
+  }
+  return out
+}
+
+export const PUSH_REASON_TEXT: Record<string, string> = {
+  'no-push-node': '还没有可用的推送节点：至少需要一位好友，或你自己的其他设备运行推送节点。',
+  'permission-denied': '浏览器通知权限被拒绝，请在浏览器设置里允许 NoChat 通知。',
+  'relays-empty': '没有可用的中继，请先在「网络与转话站」里启用中继。',
+  'not-subscribed': '还没有完成离线提醒订阅，请先开启离线提醒。',
+  unsupported: '当前浏览器或系统不支持离线提醒。',
+  'subscribe-failed': '订阅失败，请检查推送节点和中继后重试。',
+  'gateway-unreachable': '暂时联系不上推送节点，请稍后重试或更换节点。',
+  'gateway-401': '推送节点拒绝了本次授权，请重新订阅。',
+  'gateway-404': '推送节点已下线，请更换节点。',
+  'gateway-410': '推送订阅已过期，正在重新订阅。',
+  'gateway-error': '推送节点返回错误，请稍后重试。',
+  'test-failed': '测试推送没有送达，请检查节点与通知权限。',
+}
+
+export function pushReasonText(reason?: string): string {
+  if (!reason) return '状态未知，请重新检测。'
+  return PUSH_REASON_TEXT[reason] || `推送失败：${reason}`
+}
+
+function normalizePushDiagnostics(raw: Record<string, unknown>): PushDiagnosticsView {
+  const r = raw || {}
+  const gateways = Array.isArray(r.gateways) ? r.gateways.map(String) : []
+  const notesRaw = Array.isArray(r.platformNotes) ? r.platformNotes : Array.isArray(r.notes) ? r.notes : []
+  const permission = (['granted', 'denied', 'default', 'unsupported'] as const).includes(r.permission as never)
+    ? r.permission as PushPermissionState
+    : 'unsupported'
+  const lastRaw = r.lastTest && typeof r.lastTest === 'object' ? r.lastTest as Record<string, unknown> : null
+  const lastTest = lastRaw ? {
+    ok: !!lastRaw.ok,
+    reason: lastRaw.reason ? String(lastRaw.reason) : undefined,
+    at: Number(lastRaw.at) || Date.now(),
+  } : undefined
+  return {
+    available: !!r.available,
+    permission,
+    swRegistered: !!r.swRegistered,
+    browserSubscribed: !!r.browserSubscribed,
+    localSubscriptionValid: !!r.localSubscriptionValid,
+    relayCount: Number(r.relayCount) || 0,
+    nodeCount: Number(r.nodeCount) || gateways.length,
+    primaryNode: r.primaryNode ? String(r.primaryNode) : (gateways[0] || ''),
+    expiresAt: Number(r.expiresAt) || Number(r.subscriptionExpiresAt) || undefined,
+    lastTest,
+    platformNotes: notesRaw.map(String),
+  }
+}
+
 // ---- 本地偏好（localStorage，读写全程容错，无存储环境静默降级） ----
 /** 旧三档键：一次性迁移到 core 的 nochat-font-scale（档名 small/normal/large 在 7 档里仍合法，照搬即可）。 */
 const LEGACY_FONT_SCALE_KEY = 'nochat_font_scale'
@@ -79,6 +172,9 @@ export const useAppStore = defineStore('app', () => {
   const meetArea = ref('')
   const meetTempPub = ref('')
   const pushEnabled = ref(false)
+  const pushDiag = ref<PushDiagnosticsView | null>(null)
+  const pushLastTest = ref<{ ok: boolean; reason?: string; at: number } | null>(null)
+  const pushNodeList = ref<string[]>([])
   /** 前台顶部通知横幅（3 秒消失；不遮标题栏，不含正文）。 */
   const banner = ref<{ text: string; path: string } | null>(null)
   const seenRequestsAt = ref(0)
@@ -458,19 +554,68 @@ export const useAppStore = defineStore('app', () => {
   async function meetSetArea(area: string) { await meetSvc.setMeetArea(area); await refresh() }
   async function meetPrune() { return meetSvc.pruneExpired() }
 
-  // ---------- Web Push（层 1） ----------
-  async function pushSubscribe() {
-    const r = await pushSvc.subscribePush()
-    pushEnabled.value = r.ok
+  // ---------- 离线提醒：分布式用户推送节点（零内容） ----------
+  async function isPushEnabled(): Promise<boolean> {
+    return pushCore.isPushEnabled().catch(() => false)
+  }
+
+  async function pushDiagnostics(): Promise<PushDiagnosticsView> {
+    const raw = await pushCore.pushDiagnostics().catch((): Record<string, unknown> => ({}))
+    const diag = normalizePushDiagnostics(raw)
+    pushDiag.value = diag
+    return diag
+  }
+
+  async function testPushDetailed(): Promise<PushResult> {
+    const r = await pushCore.testPushDetailed().catch((): PushResult => ({ ok: false, reason: 'gateway-error' }))
+    const entry = { ok: !!r.ok, reason: r.reason, at: Date.now() }
+    pushLastTest.value = entry
+    if (pushDiag.value) pushDiag.value = { ...pushDiag.value, lastTest: entry }
     return r
   }
-  async function pushUnsubscribe() {
-    await pushSvc.unsubscribePush()
-    pushEnabled.value = false
+
+  async function pushTest(): Promise<boolean> {
+    return (await testPushDetailed()).ok
   }
-  async function pushTest() { return pushSvc.testPush() }
-  async function pushGateway() { return pushSvc.getPushGateway() }
-  async function setPushGateway(url: string) { await pushSvc.setPushGateway(url) }
+
+  async function getPushNodes(): Promise<string[]> {
+    const nodes = parsePushNodes(await pushCore.getPushNodes().catch(() => []))
+    pushNodeList.value = nodes
+    return nodes
+  }
+
+  async function setPushNodes(nodes: string[]): Promise<void> {
+    const list = parsePushNodes(nodes)
+    await pushCore.setPushNodes(list)
+    pushNodeList.value = list
+    // 保存后必须重新订阅，否则新节点不会进入当前浏览器订阅。
+    await subscribePush({ nodePubkeys: list })
+    await pushDiagnostics()
+  }
+
+  async function subscribePush(options?: { nodePubkeys?: string[] }): Promise<PushResult> {
+    const payload = options ? { nodePubkeys: parsePushNodes(options.nodePubkeys || []) } : undefined
+    const r = await pushCore.subscribePush(payload).catch((): PushResult => ({ ok: false, reason: 'subscribe-failed' }))
+    pushEnabled.value = !!r.ok
+    await pushDiagnostics().catch(() => null)
+    return r
+  }
+
+  async function unsubscribePush(): Promise<boolean> {
+    const ok = await pushCore.unsubscribePush().catch(() => false)
+    pushEnabled.value = false
+    await pushDiagnostics().catch(() => null)
+    return ok
+  }
+
+  async function pushSubscribe(options?: { nodePubkeys?: string[] }): Promise<PushResult> {
+    return subscribePush(options)
+  }
+
+  async function pushUnsubscribe(): Promise<boolean> {
+    return unsubscribePush()
+  }
+
   async function meetPrivacySeen() { return meetSvc.hasSeenMeetPrivacy() }
   async function markMeetPrivacySeen() { await meetSvc.markMeetPrivacySeen() }
   async function meetTipSeen() { return meetSvc.hasSeenMeetTip() }
@@ -706,7 +851,10 @@ export const useAppStore = defineStore('app', () => {
     meetSendHello, meetMarkHelloSent, meetSendMessage, meetGetChat, meetMarkChatSeen, meetMarkHellosSeen,
     meetIgnoreHello, meetMute, meetForget, meetEndChat, meetAddFriend, meetSetArea, meetPrune,
     meetPrivacySeen, markMeetPrivacySeen, meetTipSeen, markMeetTipSeen,
-    pushEnabled, pushSubscribe, pushUnsubscribe, pushTest, pushGateway, setPushGateway,
+    pushEnabled, pushDiag, pushLastTest, pushNodeList,
+    pushDiagnostics, testPushDetailed, pushTest, pushReasonText, parsePushNodes,
+    isPushEnabled, getPushNodes, setPushNodes, subscribePush, unsubscribePush,
+    pushSubscribe, pushUnsubscribe,
     mutualOf,
     directSendFile, onDirectFile, onDirectState, resetDirect, directAvailable,
     updateProfile, logout, createGroup, invite, kick, setRemark, removeFriend,

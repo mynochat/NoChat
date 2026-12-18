@@ -32,6 +32,63 @@ const showLangPicker = ref(false)
 
 const notifyOn = ref(typeof Notification !== 'undefined' && Notification.permission === 'granted')
 const notifyBusy = ref(false)
+
+const pushDiag = computed(() => store.pushDiag)
+const pushNodeDraft = ref('')
+const pushNodeSaving = ref(false)
+const pushTestBusy = ref(false)
+
+const pushPermissionText = computed(() => {
+  const p = pushDiag.value?.permission
+  if (p === 'granted') return '已允许'
+  if (p === 'denied') return '已拒绝'
+  if (p === 'default') return '未申请'
+  return '不支持'
+})
+const pushReadyText = (v?: boolean) => (v ? '正常' : '未就绪')
+const pushLastTestText = computed(() => {
+  const lt = store.pushLastTest || pushDiag.value?.lastTest
+  if (!lt) return '尚未测试'
+  return lt.ok ? '成功' : store.pushReasonText(lt.reason)
+})
+
+async function loadPushPanel() {
+  const [diag, nodes] = await Promise.all([store.pushDiagnostics(), store.getPushNodes()])
+  pushNodeDraft.value = nodes.join('\n')
+  void diag
+}
+
+async function toggleOfflinePush(e: Event) {
+  const want = (e.target as HTMLInputElement).checked
+  if (!want) {
+    await store.unsubscribePush()
+    flash('已关闭离线提醒')
+    return
+  }
+  const r = await store.subscribePush()
+  flash(r.ok ? '离线提醒已开启' : store.pushReasonText(r.reason))
+  await loadPushPanel()
+}
+
+async function savePushNodes() {
+  const nodes = store.parsePushNodes(pushNodeDraft.value)
+  if (!nodes.length) { flash('请至少填写一位推送节点公钥'); return }
+  pushNodeSaving.value = true
+  try {
+    await store.setPushNodes(nodes)
+    flash('推送节点已保存并重新订阅')
+    await loadPushPanel()
+  } finally { pushNodeSaving.value = false }
+}
+
+async function runPushTest() {
+  pushTestBusy.value = true
+  try {
+    const r = await store.testPushDetailed()
+    flash(r.ok ? '测试推送已送达' : store.pushReasonText(r.reason))
+    await store.pushDiagnostics()
+  } finally { pushTestBusy.value = false }
+}
 const toast = ref('')
 
 const localeLabel = computed(() =>
@@ -97,6 +154,7 @@ const fontScaleLabel = computed(() => t(`settings.font.level.${store.fontScale}`
 
 onMounted(() => {
   syncNotifyState()
+  void loadPushPanel()
 })
 </script>
 
@@ -131,6 +189,40 @@ onMounted(() => {
           <span class="nc-cell__label">{{ t('settings.fontSize') }}</span>
           <span class="nc-cell__value">{{ fontScaleLabel }}</span>
           <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
+        </div>
+      </div>
+
+      <div class="nc-section-label">离线提醒</div>
+      <div class="nc-cellgrp">
+        <div class="nc-cell nc-cell--switch">
+          <span class="nc-cell__label">开启离线提醒</span>
+          <label class="nc-switch" @click.stop>
+            <input type="checkbox" :checked="store.pushEnabled" :disabled="pushNodeSaving" @change="toggleOfflinePush" />
+            <span class="nc-switch__track"></span>
+          </label>
+        </div>
+        <div class="nc-cell__note">至少需要一位好友，或你自己的其他设备运行推送节点。NoChat 没有中心网关，也不会把消息内容交给提醒服务。</div>
+        <div class="nc-push-diag">
+          <div class="nc-push-diag__row"><span>通知权限</span><b>{{ pushPermissionText }}</b></div>
+          <div class="nc-push-diag__row"><span>Service Worker</span><b>{{ pushReadyText(pushDiag?.swRegistered) }}</b></div>
+          <div class="nc-push-diag__row"><span>浏览器订阅</span><b>{{ pushReadyText(pushDiag?.browserSubscribed) }}</b></div>
+          <div class="nc-push-diag__row"><span>本地授权有效性</span><b>{{ pushReadyText(pushDiag?.localSubscriptionValid) }}</b></div>
+          <div class="nc-push-diag__row"><span>中继数量</span><b>{{ pushDiag?.relayCount ?? 0 }}</b></div>
+          <div class="nc-push-diag__row"><span>服务节点数量</span><b>{{ pushDiag?.nodeCount ?? 0 }}</b></div>
+          <div class="nc-push-diag__row"><span>首选节点</span><b class="nc-push-diag__mono">{{ pushDiag?.primaryNode || '未设置' }}</b></div>
+          <div class="nc-push-diag__row"><span>最近测试推送结果</span><b>{{ pushLastTestText }}</b></div>
+          <div v-if="pushDiag?.platformNotes?.length" class="nc-push-diag__notes">
+            <span>平台能力说明</span>
+            <p v-for="(note, idx) in pushDiag.platformNotes" :key="idx">{{ note }}</p>
+          </div>
+        </div>
+        <div class="nc-push-node">
+          <label>推送节点公钥（逗号或换行分隔）</label>
+          <textarea v-model="pushNodeDraft" rows="3" placeholder="填写好友或自己其他设备的公钥"></textarea>
+          <div class="nc-push-node__actions">
+            <button class="nc-btn" :disabled="pushNodeSaving" @click="savePushNodes">{{ pushNodeSaving ? '保存中…' : '保存并重新订阅' }}</button>
+            <button class="nc-btn nc-btn--ghost" :disabled="pushTestBusy" @click="runPushTest">{{ pushTestBusy ? '测试中…' : '测试推送' }}</button>
+          </div>
         </div>
       </div>
 
@@ -228,4 +320,16 @@ onMounted(() => {
 
 .s-body { padding: 16px; }
 .nc-lang-picker__item--on { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+
+.nc-push-diag { padding: 4px 16px 8px; }
+.nc-push-diag__row { display: flex; gap: 12px; justify-content: space-between; min-height: 30px; align-items: center; font-size: 13px; color: var(--text-secondary); }
+.nc-push-diag__row b { color: var(--text); font-weight: 600; }
+.nc-push-diag__mono { max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: monospace; font-size: 11px; }
+.nc-push-diag__notes { margin-top: 6px; font-size: 12px; color: var(--text-secondary); }
+.nc-push-diag__notes p { margin: 4px 0; line-height: 1.5; }
+.nc-push-node { padding: 8px 16px 16px; }
+.nc-push-node label { display: block; margin-bottom: 6px; font-size: 12px; color: var(--text-secondary); }
+.nc-push-node textarea { width: 100%; box-sizing: border-box; padding: 10px; resize: vertical; font-family: monospace; font-size: 12px; }
+.nc-push-node__actions { display: flex; gap: 8px; margin-top: 8px; }
+.nc-push-node__actions .nc-btn { flex: 1; min-height: 40px; }
 </style>
