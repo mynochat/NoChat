@@ -21,6 +21,18 @@ const store = useAppStore()
 const router = useRouter()
 const route = useRoute()
 const { t } = useI18n()
+
+/** 桌面安装版预加载桥（Electron 注入；浏览器里为 undefined）。 */
+type DesktopBridge = {
+  notify?: (payload: { body: string; path: string }) => void
+  setCallActive?: (active: boolean) => void
+  onNotificationClick?: (cb: (payload: { path?: string }) => void) => () => void
+}
+function desktopBridge(): DesktopBridge | undefined {
+  if (typeof window === 'undefined') return undefined
+  return (window as unknown as { nochatDesktop?: DesktopBridge }).nochatDesktop
+}
+let offDesktopNotify: (() => void) | null = null
 // 手机 = 身份唯一源头；tablet/desktop = 消费者（手机扫码添加设备）
 const isPhone = deviceType() === 'phone'
 // 首屏 logo 用矢量 SVG（gzip 12.8KB）：一次加载全尺寸复用、任意缩放不失真，
@@ -100,6 +112,15 @@ const incomingName = computed(() => {
   return c ? (c.remark || c.profile?.displayName || '未知联系人') : '未知联系人'
 })
 const incomingRingingTimer: { id?: number } = {}
+// 通知桌面壳当前是否在通话/来电中：自动更新只会在托盘隐藏且非通话时静默重启。
+watch(
+  [() => route.path, incoming],
+  ([path, call]) => {
+    const onCallRoute = path === '/call' || path.startsWith('/call/')
+    desktopBridge()?.setCallActive?.(onCallRoute || !!call)
+  },
+  { immediate: true }
+)
 function clearRinging() { if (incomingRingingTimer.id) { clearTimeout(incomingRingingTimer.id); incomingRingingTimer.id = undefined } }
 async function doAcceptCall() {
   if (incomingBusy.value || !incoming.value) return
@@ -222,7 +243,17 @@ onMounted(async () => {
     void onCallRejected(() => { rejectIncoming() })
   }
   navigator.serviceWorker?.addEventListener('message', onPushMessage as unknown as EventListener)
+  const desktop = desktopBridge()
+  if (desktop?.onNotificationClick) {
+    offDesktopNotify = desktop.onNotificationClick((payload) => {
+      const path = typeof payload?.path === 'string' && payload.path.startsWith('/') && !payload.path.startsWith('//')
+        ? payload.path
+        : '/messages'
+      void router.push(path)
+    })
+  }
   // #1055：来电通知/消息通知默认打开——首次用户手势自动申请通知权限；已授权则直接订阅 Web Push（用户拒绝则不再打扰）
+  // 桌面安装版本机原生托盘通知已接管，不再向浏览器 Web Push 订阅（关闭窗口后进程仍在托盘运行）。
   const enableNotifyDefaults = async () => {
     window.removeEventListener('pointerdown', enableNotifyDefaults, true)
     try {
@@ -231,9 +262,9 @@ onMounted(async () => {
     } catch { /* 忽略 */ }
   }
   try {
-    if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+    if (!desktop?.notify && typeof Notification !== 'undefined' && Notification.permission === 'default') {
       window.addEventListener('pointerdown', enableNotifyDefaults, true)
-    } else if (typeof Notification !== 'undefined' && Notification.permission === 'granted' && !store.pushEnabled) {
+    } else if (!desktop?.notify && typeof Notification !== 'undefined' && Notification.permission === 'granted' && !store.pushEnabled) {
       void store.pushSubscribe()
     }
   } catch { /* 忽略 */ }
@@ -248,6 +279,14 @@ onMounted(async () => {
     if (getState() === 'connecting' || getState() === 'connected') return // 通话中忽略新来电
     incoming.value = c
     clearRinging()
+    if (typeof document !== 'undefined' && document.visibilityState !== 'visible') {
+      try {
+        desktopBridge()?.notify?.({
+          body: c.video ? '你有一条 NoChat 视频通话邀请' : '你有一条 NoChat 语音通话邀请',
+          path: '/messages'
+        })
+      } catch { /* 通知失败不阻断来电浮层 */ }
+    }
     incomingRingingTimer.id = window.setTimeout(() => {
       if (incoming.value?.sid === c.sid) { rejectIncoming(); incoming.value = null }
     }, 30000) // 30 秒未接自动拒接
@@ -311,6 +350,8 @@ onMounted(async () => {
 onUnmounted(() => {
   window.removeEventListener('nochat:book-call', onBookCall as EventListener)
   navigator.serviceWorker?.removeEventListener('message', onPushMessage as unknown as EventListener)
+  offDesktopNotify?.(); offDesktopNotify = null
+  desktopBridge()?.setCallActive?.(false)
   stopBeacon?.(); stopThemeWatch?.(); offIncoming?.(); offCallEnded?.(); clearRinging()
   document.removeEventListener('keydown', onRoleButtonKey)
 })

@@ -4,7 +4,7 @@
 // 主源挂了（账号被封/下架）就静默试下一个，全挂则当「无更新」，绝不影响使用。
 
 // 与画布 about-nc 屏「NoChat v0.4.0」对齐（画布是唯一视觉验收源）
-export const VERSION = '0.8.2'
+export const VERSION = '0.8.3'
 
 // 主真源：mynochat 账号（2026-12-11 老板令）。dongkunjian 只是候选之一，不再是唯一命脉。
 export const REPO = 'mynochat/NoChat'
@@ -57,6 +57,11 @@ const sources: VersionSource[] = [
 ]
 
 export async function checkUpdate(): Promise<UpdateInfo | null> {
+  // 桌面安装版由 Electron 自动更新器负责（后台下载、静默安装、无需重装），不走 PWA 页内升级。
+  if (typeof window !== 'undefined'
+    && (window as unknown as { nochatDesktop?: { isDesktop?: boolean } }).nochatDesktop?.isDesktop) {
+    return null
+  }
   for (const src of sources) {
     try {
       const got = await src.fetch()

@@ -103,6 +103,9 @@ describe('PWA 安装元数据与缓存修复静态守卫', () => {
     expect(v).toMatch(/router\.replace\('\/add-device\?role=new'\)/)
     expect(v).toMatch(/扫码登录/)
     expect(v).toMatch(/显示登录二维码/)
+    // Windows 桌面安装包下载入口（品牌首屏）
+    expect(v).toMatch(/downloads\/NoChat-\$\{VERSION\}-Setup-x64\.exe/)
+    expect(v).toMatch(/下载 Windows 安装包（\.exe）/)
     expect(v).toMatch(/输入身份码登录/)
     // 批 1：平板 = 消费端（不画安装引导，直接接入选择）
     expect(v).toMatch(/tabletMode/)

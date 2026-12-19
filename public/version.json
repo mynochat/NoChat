@@ -1,7 +1,7 @@
 {
-  "version": "0.8.2",
+  "version": "0.8.3",
   "protocol": 1,
-  "notes": "0.8.2：修复已安装 PC PWA 冷启动误入安装页；首屏 logo 内联；小语种去除英文副本回退，首包从 1.24MB 降到 817KB。",
+  "notes": "0.8.3：新增 Windows 桌面安装包（本地打包、关闭窗口驻留托盘保持在线、本机系统通知、后台自动升级与开机自启）及品牌页下载按钮；修复 PWA 已安装入口；首包性能优化。",
   "downloads": [
     "https://mynochat.github.io/NoChat/"
   ],

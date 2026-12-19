@@ -1,20 +1,127 @@
-// NoChat 桌面托盘壳（#1051）：网页/PWA 的右上角 × 受浏览器限制无法拦截；
-// 桌面壳里把 × 改成「隐藏到右下角托盘」继续联网，托盘可恢复窗口或真正退出。
-const { app, BrowserWindow, Tray, Menu, nativeImage } = require('electron')
+// NoChat Windows 桌面端（Electron）：
+// - 打包 dist 到本地，启动 127.0.0.1 回环静态服务，离线可打开界面
+// - ?pwa=1 让前端进入已安装态，不再展示“安装到电脑”引导页
+// - 关窗隐藏到托盘，保持页面与 WebSocket 在线；托盘可恢复、开机自启或真正退出
+const { app, BrowserWindow, Tray, Menu, nativeImage, shell, ipcMain, Notification } = require('electron')
+const { autoUpdater } = require('electron-updater')
 const path = require('node:path')
+const fs = require('node:fs')
+const http = require('node:http')
 
-const APP_URL = process.env.NOCHAT_URL || 'https://mynochat.github.io/NoChat/'
+const SMOKE = process.argv.includes('--smoke')
+const UPDATE_CHECK_ONLY = process.argv.includes('--update-check')
+if (process.platform === 'win32') app.setAppUserModelId('app.nochat.desktop')
 const ICON = path.join(__dirname, 'assets', 'icon.png')
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8', '.webmanifest': 'application/manifest+json',
+  '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8'
+}
 
 let win = null
 let tray = null
 let quitting = false
+let localServer = null
+let callActive = false
+let pendingUpdateVersion = ''
+let rebuildTrayMenu = null
+let updateTimers = []
+
+function distRoot() {
+  return app.isPackaged
+    ? path.join(process.resourcesPath, 'app-dist')
+    : path.resolve(__dirname, '..', 'dist')
+}
+
+function startLocalServer() {
+  const root = path.resolve(distRoot())
+  if (!fs.existsSync(path.join(root, 'index.html'))) {
+    return Promise.reject(new Error('dist/index.html 不存在，请先运行 pnpm build'))
+  }
+  return new Promise((resolve, reject) => {
+    localServer = http.createServer((req, res) => {
+      try {
+        const pathname = decodeURIComponent(new URL(req.url || '/', 'http://127.0.0.1').pathname)
+        const rel = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '')
+        const target = path.resolve(root, rel)
+        if (target !== root && !target.startsWith(root + path.sep)) {
+          res.writeHead(403); res.end('forbidden'); return
+        }
+        let file = target
+        if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html')
+        if (!fs.existsSync(file) && !path.extname(rel)) file = path.join(root, 'index.html')
+        if (!fs.existsSync(file)) { res.writeHead(404); res.end('not found'); return }
+        const ext = path.extname(file).toLowerCase()
+        res.writeHead(200, {
+          'Content-Type': MIME[ext] || 'application/octet-stream',
+          'Cache-Control': ext === '.html' ? 'no-store' : 'public, max-age=0'
+        })
+        fs.createReadStream(file).pipe(res)
+      } catch (e) {
+        res.writeHead(500); res.end(String(e && e.message || e))
+      }
+    })
+    localServer.once('error', reject)
+    localServer.listen(0, '127.0.0.1', () => {
+      const addr = localServer.address()
+      resolve(`http://127.0.0.1:${addr.port}/`)
+    })
+  })
+}
+
+function appendUpdateLog(message) {
+  try {
+    const dir = app.getPath('userData')
+    fs.mkdirSync(dir, { recursive: true })
+    fs.appendFileSync(path.join(dir, 'updates.log'), `[${new Date().toISOString()}] ${message}\n`)
+  } catch { /* 日志失败不影响主流程 */ }
+  try { console.log(message) } catch { /* noop */ }
+}
+
+function showNativeNotice(title, body, onClick) {
+  try {
+    if (!Notification.isSupported()) return false
+    const notice = new Notification({
+      title,
+      body,
+      icon: nativeImage.createFromPath(ICON),
+      silent: false
+    })
+    if (typeof onClick === 'function') notice.on('click', onClick)
+    notice.show()
+    return true
+  } catch (e) {
+    console.error('NOTIFY_FAIL', e && e.message || e)
+    return false
+  }
+}
 
 const gotLock = app.requestSingleInstanceLock()
 if (!gotLock) {
   app.quit()
 } else {
   app.on('second-instance', () => showWindow())
+
+  // 渲染进程收到后台消息时调用：即使窗口已隐藏到托盘，也由本机弹出 Windows 系统通知。
+  ipcMain.on('nochat:notify', (event, payload) => {
+    if (!win || event.sender !== win.webContents) return
+    const rawBody = payload && typeof payload.body === 'string' ? payload.body.trim() : ''
+    const body = (rawBody || '你有新消息').slice(0, 120)
+    const path = payload && typeof payload.path === 'string' && payload.path.startsWith('/') && !payload.path.startsWith('//')
+      ? payload.path
+      : '/messages'
+    showNativeNotice('NoChat', body, () => {
+      showWindow()
+      if (win) win.webContents.send('nochat:notification-click', { path })
+    })
+  })
+
+  // 自动更新静默安装前避开正在通话的时段：由渲染层上报是否在通话/来电中。
+  ipcMain.on('nochat:call-state', (event, active) => {
+    if (win && event.sender === win.webContents) callActive = !!active
+  })
 
   function showWindow() {
     if (!win) { createWindow(); return }
@@ -23,66 +130,193 @@ if (!gotLock) {
     win.focus()
   }
 
-  function createWindow() {
+  function openExternalIfSafe(url) {
+    try {
+      const u = new URL(url)
+      if (u.protocol === 'https:' || u.protocol === 'http:' || u.protocol === 'mailto:') shell.openExternal(url)
+    } catch { /* ignore */ }
+  }
+
+  function createWindow(origin) {
     win = new BrowserWindow({
       width: 1280,
       height: 860,
       minWidth: 360,
       minHeight: 560,
-      show: false,
+      show: !SMOKE,
       autoHideMenuBar: true,
       backgroundColor: '#2F6FED',
       icon: ICON,
       title: 'NoChat',
       webPreferences: {
+        preload: path.join(__dirname, 'preload.cjs'),
         contextIsolation: true,
         nodeIntegration: false,
         sandbox: true,
-        backgroundThrottling: false,
-      },
+        backgroundThrottling: false
+      }
     })
-    win.loadURL(APP_URL)
-    win.once('ready-to-show', () => win.show())
-    // 关键：点右上角 × 不退出，只隐藏到托盘 → 页面/WebSocket 保持在线
-    win.on('close', (event) => {
+    win.webContents.setWindowOpenHandler(({ url }) => {
+      openExternalIfSafe(url)
+      return { action: 'deny' }
+    })
+    win.webContents.on('will-navigate', (event, url) => {
+      if (origin && !url.startsWith(origin)) {
+        event.preventDefault()
+        openExternalIfSafe(url)
+      }
+    })
+    win.loadURL(`${origin}?pwa=1`)
+    if (!SMOKE) {
+      win.once('ready-to-show', () => win.show())
+      win.on('close', (event) => {
+        if (quitting) return
+        event.preventDefault()
+        win.hide()
+      })
+    }
+    win.on('closed', () => { win = null; callActive = false })
+    if (SMOKE) {
+      const timer = setTimeout(() => { console.error('SMOKE_TIMEOUT'); app.exit(1) }, 15000)
+      win.webContents.once('did-finish-load', async () => {
+        clearTimeout(timer)
+        try {
+          const result = await win.webContents.executeJavaScript(`({ title: document.title, url: location.href, mounted: !!document.querySelector('#app')?.children?.length, desktopBridge: typeof window.nochatDesktop?.notify === 'function' })`)
+          console.log('SMOKE_OK ' + JSON.stringify(result))
+          app.exit(result && result.mounted && result.desktopBridge ? 0 : 2)
+        } catch (e) {
+          console.error('SMOKE_FAIL ' + (e && e.message || e))
+          app.exit(3)
+        }
+      })
+    }
+  }
+
+  function installUpdateNow() {
+    if (!pendingUpdateVersion || quitting) return
+    quitting = true
+    console.log('UPDATE_INSTALLING', pendingUpdateVersion)
+    try {
+      autoUpdater.quitAndInstall(true, true)
+    } catch (e) {
+      quitting = false
+      console.error('UPDATE_INSTALL_FAIL', e && e.message || e)
+    }
+  }
+
+  function setupAutoUpdater() {
+    if (!app.isPackaged || SMOKE) return
+    autoUpdater.logger = {
+      info: msg => appendUpdateLog(`UPDATE_INFO ${msg}`),
+      warn: msg => appendUpdateLog(`UPDATE_WARN ${msg}`),
+      error: msg => appendUpdateLog(`UPDATE_ERROR ${msg}`),
+      debug: () => {}
+    }
+    autoUpdater.autoDownload = true
+    autoUpdater.autoInstallOnAppQuit = true
+    autoUpdater.autoRunAppAfterInstall = true
+    autoUpdater.allowPrerelease = false
+    autoUpdater.allowDowngrade = false
+    autoUpdater.on('error', err => appendUpdateLog(`UPDATE_ERROR ${err && err.message || err}`))
+    autoUpdater.on('update-available', info => appendUpdateLog(`UPDATE_AVAILABLE ${info && info.version}`))
+    autoUpdater.on('update-not-available', info => appendUpdateLog(`UPDATE_NONE ${info && info.version}`))
+    autoUpdater.on('update-downloaded', info => {
+      pendingUpdateVersion = String(info && info.version || '')
+      appendUpdateLog(`UPDATE_DOWNLOADED ${pendingUpdateVersion}`)
+      if (pendingUpdateVersion) {
+        if (rebuildTrayMenu) rebuildTrayMenu()
+        showNativeNotice(
+          'NoChat 新版本已就绪',
+          `v${pendingUpdateVersion} 已下载，将在后台自动升级，无需重新安装。`,
+          installUpdateNow
+        )
+      }
+    })
+    const check = () => {
       if (quitting) return
-      event.preventDefault()
-      win.hide()
-    })
-    win.on('closed', () => { win = null })
+      autoUpdater.checkForUpdates()
+        .then(result => {
+          if (result) appendUpdateLog(`UPDATE_CHECK_OK latest=${result.updateInfo && result.updateInfo.version || 'unknown'} available=${!!result.isUpdateAvailable}`)
+        })
+        .catch(e => appendUpdateLog(`UPDATE_CHECK_FAIL ${e && e.message || e}`))
+    }
+    const firstCheck = setTimeout(check, 8000)
+    const pollCheck = setInterval(check, 30 * 60 * 1000)
+    const autoInstallWhenIdle = setInterval(() => {
+      if (!pendingUpdateVersion || quitting || callActive) return
+      if (!win || win.isDestroyed()) return
+      if (!win.isVisible()) installUpdateNow()
+    }, 60 * 1000)
+    updateTimers.push(firstCheck, pollCheck, autoInstallWhenIdle)
+  }
+
+  async function runUpdateCheckOnly() {
+    if (!app.isPackaged) {
+      appendUpdateLog('UPDATE_CHECK_FAIL not-packaged')
+      app.exit(3)
+      return
+    }
+    autoUpdater.logger = {
+      info: msg => appendUpdateLog(`UPDATE_INFO ${msg}`),
+      warn: msg => appendUpdateLog(`UPDATE_WARN ${msg}`),
+      error: msg => appendUpdateLog(`UPDATE_ERROR ${msg}`),
+      debug: () => {}
+    }
+    autoUpdater.autoDownload = false
+    autoUpdater.allowPrerelease = false
+    autoUpdater.allowDowngrade = false
+    try {
+      const result = await autoUpdater.checkForUpdates()
+      appendUpdateLog(`UPDATE_CHECK_OK latest=${result && result.updateInfo && result.updateInfo.version || 'unknown'} available=${!!(result && result.isUpdateAvailable)}`)
+      app.exit(0)
+    } catch (e) {
+      appendUpdateLog(`UPDATE_CHECK_FAIL ${e && e.message || e}`)
+      app.exit(1)
+    }
   }
 
   function createTray() {
     const img = nativeImage.createFromPath(ICON)
     tray = new Tray(img.isEmpty() ? img : img.resize({ width: 16, height: 16 }))
     tray.setToolTip('NoChat · 在线中（点此打开）')
-    const rebuild = () => {
+    rebuildTrayMenu = () => {
+      if (!tray) return
       const autoStart = app.getLoginItemSettings().openAtLogin
-      tray.setContextMenu(Menu.buildFromTemplate([
+      const items = []
+      if (pendingUpdateVersion) {
+        items.push({
+          label: `立即重启并升级到 v${pendingUpdateVersion}`,
+          click: () => installUpdateNow()
+        })
+        items.push({ type: 'separator' })
+      }
+      items.push(
         { label: '打开 NoChat', click: () => showWindow() },
-        {
-          label: '开机自动启动（托盘常驻）',
-          type: 'checkbox',
-          checked: autoStart,
-          click: (item) => app.setLoginItemSettings({ openAtLogin: !!item.checked }),
-        },
+        { label: '开机自动启动（托盘常驻）', type: 'checkbox', checked: autoStart, click: (item) => app.setLoginItemSettings({ openAtLogin: !!item.checked }) },
         { type: 'separator' },
-        { label: '退出 NoChat（会离线）', click: () => { quitting = true; app.quit() } },
-      ]))
+        { label: '退出 NoChat（会离线）', click: () => { quitting = true; app.quit() } }
+      )
+      tray.setContextMenu(Menu.buildFromTemplate(items))
     }
     tray.on('click', () => showWindow())
     tray.on('double-click', () => showWindow())
-    tray.on('right-click', () => rebuild())
-    rebuild()
+    tray.on('right-click', () => rebuildTrayMenu && rebuildTrayMenu())
+    rebuildTrayMenu()
   }
 
-  app.whenReady().then(() => {
-    createWindow()
-    createTray()
+  app.whenReady().then(async () => {
+    if (UPDATE_CHECK_ONLY) { await runUpdateCheckOnly(); return }
+    try {
+      const origin = process.env.NOCHAT_URL || await startLocalServer()
+      createWindow(origin.endsWith('/') ? origin : origin + '/')
+      if (!SMOKE) { createTray(); setupAutoUpdater() }
+    } catch (e) {
+      console.error(e)
+      if (SMOKE) app.exit(4)
+    }
   })
 
-  // 关掉窗口后仍驻留托盘，不退出
-  app.on('window-all-closed', () => { /* keep alive in tray */ })
-  app.on('before-quit', () => { quitting = true })
+  app.on('window-all-closed', () => { if (!SMOKE) { /* keep alive in tray */ } })
+  app.on('before-quit', () => { quitting = true; for (const t of updateTimers) { clearTimeout(t); clearInterval(t) } updateTimers = []; try { localServer && localServer.close() } catch {} })
   app.on('activate', () => showWindow())
 }

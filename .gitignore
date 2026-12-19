@@ -29,3 +29,6 @@ coverage
 /certs/
 /vite.config.local.ts
 /vite.config.preview.ts
+
+# Electron 安装包构建产物
+/desktop/release/

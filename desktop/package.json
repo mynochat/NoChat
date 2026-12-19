@@ -1,15 +1,75 @@
 {
   "name": "nochat-desktop",
   "productName": "NoChat",
-  "version": "0.8.0",
+  "version": "0.8.3",
   "private": true,
-  "description": "NoChat 桌面托盘壳：点 × 隐藏到右下角托盘，保持在线",
+  "description": "NoChat Windows 桌面端（本地打包、托盘常驻、离线打开）",
   "main": "main.cjs",
   "scripts": {
     "start": "electron .",
-    "check": "node --check main.cjs"
+    "smoke": "electron . --smoke",
+    "check": "node --check main.cjs",
+    "dist:win": "electron-builder --win nsis --x64 --publish never",
+    "stage:win": "node scripts/stage-dist.mjs",
+    "release:win": "npm run dist:win && npm run stage:win"
   },
   "devDependencies": {
-    "electron": "^33.2.0"
+    "electron": "33.4.11",
+    "electron-builder": "26.0.12"
+  },
+  "build": {
+    "appId": "app.nochat.desktop",
+    "productName": "NoChat",
+    "asar": true,
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "assets/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../dist",
+        "to": "app-dist",
+        "filter": [
+          "**/*",
+          "!**/downloads/**"
+        ]
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.ico",
+      "artifactName": "NoChat-${version}-Setup-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "NoChat",
+      "runAfterFinish": true
+    },
+    "electronDist": "node_modules/electron/dist",
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://mynochat.github.io/NoChat/downloads/"
+      }
+    ]
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
   }
 }

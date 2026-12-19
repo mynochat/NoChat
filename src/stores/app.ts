@@ -446,7 +446,7 @@ export const useAppStore = defineStore('app', () => {
       if (msg) {
         if (msg.convId === activeConv.value) messages.value.push(msg)
         else unread.value[msg.convId] = (unread.value[msg.convId] || 0) + 1
-        await notifyNewMessage()
+        await notifyNewMessage('你有新消息', `/chat/${encodeURIComponent(msg.convId)}`)
       }
     })
     relay.connect()
@@ -813,6 +813,13 @@ export const useAppStore = defineStore('app', () => {
     if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
       banner.value = { text: body, path }
       return
+    }
+    // 桌面安装版（Electron）：窗口隐藏到托盘后由原生系统通知接管，点击可唤起窗口并跳到对应页面。
+    const desktop = typeof window !== 'undefined'
+      ? (window as unknown as { nochatDesktop?: { notify?: (payload: { body: string; path: string }) => void } }).nochatDesktop
+      : undefined
+    if (desktop?.notify) {
+      try { desktop.notify({ body, path }); return } catch { /* 失败时回退浏览器通知 */ }
     }
     // 后台：系统通知；只带一句提示，不带招呼/消息正文，避免锁屏泄露。
     try {
