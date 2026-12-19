@@ -1,7 +1,7 @@
 {
-  "version": "0.8.5",
+  "version": "0.8.6",
   "protocol": 1,
-  "notes": "0.8.5：修复 PWA 弱网冷启动白屏、启动阻塞与低版本 iPhone 身份入口按钮文字丢失。",
+  "notes": "0.8.6：微信式 UI 与全 SVG 图标基线，设置入口去重，消息未接来电图标统一。",
   "downloads": [
     "https://mynochat.github.io/NoChat/"
   ],

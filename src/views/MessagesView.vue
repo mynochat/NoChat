@@ -261,7 +261,7 @@ onUnmounted(() => {
           <!-- 层 0：未接来电（一键回拨） -->
       <div v-if="missedCalls.length" class="nc-missed-calls">
         <div v-for="m in missedCalls" :key="m.sid" class="nc-missed-call" role="button" tabindex="0" @click="redial(m)">
-          <span class="nc-missed-call__ico">{{ m.video ? '📹' : '📞' }}</span>
+          <NcIcon class="nc-missed-call__ico" :name="m.video ? 'video' : 'phone'" :size="16" />
           <span class="nc-missed-call__body">
             <span class="nc-missed-call__title">{{ missedName(m) }} · {{ m.direction === 'in' ? '未接来电' : '对方未接听' }}</span>
             <span class="nc-missed-call__time">{{ missedTime(m.ts) }} · 点击回拨</span>

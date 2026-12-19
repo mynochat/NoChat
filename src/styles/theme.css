@@ -1074,7 +1074,6 @@ svg { display: block; flex: none; }
 .nc-compose__row { max-width: 900px; width: 100%; margin-left: auto; margin-right: auto; }
 
 /* 选中态图标填充品牌色（presentation 属性被 CSS 覆盖） */
-.nc-tab--active .nc-tab__icon { fill: var(--primary); fill-opacity: .18; stroke: var(--primary); }
 
 /* ---------- 请求式加好友：我的号 / 加别人 / 收件箱 ---------- */
 .nc-badge--alert { background: var(--danger); }
@@ -1282,7 +1281,6 @@ svg { display: block; flex: none; }
   .nc-nav-rail .nc-tab--active::after { display: none; }
   .nc-nav-rail .nc-tab__icon { width: 20px; height: 20px; }
   .nc-nav-rail__foot { margin-top: auto; padding: var(--space-3) var(--space-2) 0; font-size: var(--font-xs); color: var(--text-tertiary); line-height: 1.6; }
-  .nc-nav-rail .nc-tab--active .nc-tab__icon { fill: var(--primary); fill-opacity: .14; }
 
   .nc-shell__list {
     display: block; width: 340px; flex: none; overflow: hidden;
