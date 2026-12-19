@@ -1,0 +1,11 @@
+{
+  "version": "0.8.11",
+  "protocol": 1,
+  "notes": "0.8.11：语言包按需加载，首包大幅缩小；PWA 首次/在线/离线打开实测秒开；我页设置无嵌套滚动；身份码图标与遇见定位修复。",
+  "downloads": [
+    "https://mynochat.github.io/NoChat/"
+  ],
+  "also": [
+    "https://dongkunjian.github.io/NoChat/"
+  ]
+}

@@ -1,0 +1,1 @@
+function i(n,t,o){return[n,t,o].filter(Boolean).join("-")}function e(n){const[t="",o="",r=""]=String(n||"").split("-");return{root:t,second:o,third:r}}function a(n){const{second:t,third:o}=e(n);return[t,o].filter(Boolean).join(" · ")}export{i as a,a as b};
