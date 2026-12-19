@@ -9,7 +9,8 @@
 //  · 语言包 10 种齐全，且每种与 zh-CN 的 key 集合一致（i18n 完整性）。
 import { describe, it, expect } from 'vitest'
 import { ROUTE_SPECS, routes } from '../router'
-import { checkI18nIntegrity, SUPPORTED_LOCALES } from '../i18n'
+import { SUPPORTED_LOCALES } from '../i18n'
+import { checkI18nIntegrity } from '../i18n/integrity'
 
 const byName = (n: string) => ROUTE_SPECS.find(s => s.name === n)
 /** 手机契约路由在 ROUTE_SPECS；PC/平板整页路由在独立注册表，两处都认。 */

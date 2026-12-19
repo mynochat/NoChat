@@ -21,15 +21,7 @@
 import { ref, shallowRef, computed } from 'vue'
 import type { App, Plugin, InjectionKey } from 'vue'
 import { zhCN } from './locales/zh-CN'
-import { zhTW } from './locales/zh-TW'
 import { en } from './locales/en'
-import { ja } from './locales/ja'
-import { ko } from './locales/ko'
-import { fr } from './locales/fr'
-import { es } from './locales/es'
-import { de } from './locales/de'
-import { ru } from './locales/ru'
-import { pt } from './locales/pt'
 import {
   type Locale,
   type LocaleSource,
@@ -40,21 +32,36 @@ import {
   FALLBACK_LOCALE,
 } from './types'
 import { isForbiddenKey } from './identityCode'
-import { findGlossaryViolations } from './glossary'
-import { checkLayoutBudget, applyDocumentLocale } from './layout'
+import { applyDocumentLocale } from './layout'
 
 /** 已注册语言包：新增语种只在这里加一行，不改任何业务代码 */
-const messages: Record<Locale, MessageDict> = {
+// 首包只带中文/英文；其余 8 个语言包按需 import，避免 10 语种把启动包撑大。
+const messages: Partial<Record<Locale, MessageDict>> = {
   'zh-CN': zhCN as MessageDict,
-  'zh-TW': zhTW as MessageDict,
   en: en as MessageDict,
-  ja: ja as MessageDict,
-  ko: ko as MessageDict,
-  fr: fr as MessageDict,
-  es: es as MessageDict,
-  de: de as MessageDict,
-  ru: ru as MessageDict,
-  pt: pt as MessageDict,
+}
+const loadedLocales = new Set<Locale>(['zh-CN', 'en'])
+const localeLoaders: Partial<Record<Locale, () => Promise<MessageDict>>> = {
+  'zh-TW': () => import('./locales/zh-TW').then(m => m.zhTW as MessageDict),
+  ja: () => import('./locales/ja').then(m => m.ja as MessageDict),
+  ko: () => import('./locales/ko').then(m => m.ko as MessageDict),
+  fr: () => import('./locales/fr').then(m => m.fr as MessageDict),
+  es: () => import('./locales/es').then(m => m.es as MessageDict),
+  de: () => import('./locales/de').then(m => m.de as MessageDict),
+  ru: () => import('./locales/ru').then(m => m.ru as MessageDict),
+  pt: () => import('./locales/pt').then(m => m.pt as MessageDict),
+}
+
+/** 按需加载非首包语言；加载完刷新当前 translator。失败静默回退 en/zh-CN。 */
+export async function ensureLocale(which: Locale): Promise<void> {
+  if (loadedLocales.has(which)) return
+  const loader = localeLoaders[which]
+  if (!loader) return
+  try {
+    messages[which] = await loader()
+    loadedLocales.add(which)
+    if (locale.value === which) refreshTranslator()
+  } catch { /* 读不到语言包时继续用回退链 */ }
 }
 
 /** 支持的 locale 列表（顺序与画布「设置 · 语言」屏一致） */
@@ -72,8 +79,10 @@ export const SUPPORTED_LOCALES: readonly Locale[] = [
 ]
 
 /** 语言包注册（预留给增量语种；结构与 zh-CN 对齐，缺失 key 走回退） */
-export function registerLocale(locale: Locale, dict: MessageDict): void {
-  messages[locale] = dict
+export function registerLocale(which: Locale, dict: MessageDict): void {
+  messages[which] = dict
+  loadedLocales.add(which)
+  if (locale.value === which) refreshTranslator()
 }
 
 const EN_FALLBACK_LOCALE: Locale = 'en'
@@ -138,19 +147,24 @@ export const locale = ref<Locale>(initial.locale)
 /** 检测来源（埋点与排障，不参与展示） */
 export const localeSource = ref<LocaleSource>(initial.source)
 /** 当前消息表（浅响应式：setLocale 时整体替换） */
-export const currentMessages = shallowRef<MessageDict>(messages[initial.locale])
+export const currentMessages = shallowRef<MessageDict>(messages[initial.locale] ?? messages['en']!)
 
 /** 当前 locale 的 t()：缓存避免每轮渲染重建函数 */
 const translateRef = shallowRef<(key: MessageKey, params?: MessageParams) => string>(
   makeTranslator(initial.locale),
 )
 
+function refreshTranslator(): void {
+  currentMessages.value = messages[locale.value] ?? messages['en']!
+  translateRef.value = makeTranslator(locale.value)
+}
+
 function makeTranslator(
   which: Locale,
 ): (key: MessageKey, params?: MessageParams) => string {
-  const dict = messages[which]
-  const english = messages[EN_FALLBACK_LOCALE]
-  const fallback = messages[FALLBACK_LOCALE]
+  const dict = messages[which] ?? messages['en']!
+  const english = messages[EN_FALLBACK_LOCALE] ?? messages['en']!
+  const fallback = messages[FALLBACK_LOCALE] ?? messages['zh-CN']!
   return (key: MessageKey, params?: MessageParams): string => {
     if (isForbiddenKey(key)) {
       throw new Error(
@@ -165,7 +179,7 @@ function makeTranslator(
     }
     if (!params) return template
     // 具名插值：{name}；只替换已声明的占位符，不碰身份码词表里的字面量
-    return template.replace(/\{(\w+)\}/g, (match, name: string) =>
+    return template.replace(/\{(\w+)\}/g, (match: string, name: string) =>
       Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : match,
     )
   }
@@ -180,8 +194,8 @@ export function setLocale(next: Locale): void {
   if (!isLocale(next)) return
   if (locale.value !== next) {
     locale.value = next
-    currentMessages.value = messages[next] ?? messages[FALLBACK_LOCALE]
-    translateRef.value = makeTranslator(next)
+    refreshTranslator()
+    void ensureLocale(next)
   }
   try {
     storage()?.setItem(LOCALE_KEY, next)
@@ -199,84 +213,6 @@ export function t(key: MessageKey, params?: MessageParams): string {
 
 /** 供 composable 读取的响应式 t（切语言时随 translateRef 更新） */
 export const translate = computed(() => translateRef.value)
-
-export interface I18nLocaleReport {
-  /** zh-CN 有、当前语言包没有的 key；只要 en 有就可由回退链兜住 */
-  missing: string[]
-  /** 当前语言包有、zh-CN 没有的 key */
-  extra: string[]
-  /** 值与 en 完全相同但中文源不同的 key：未本地化，暂用英文源文本 */
-  englishFallback: string[]
-  /** 占位符与 zh-CN 不一致的 key */
-  placeholderMismatch: string[]
-}
-
-export interface I18nIntegrityReport {
-  readonly locales: Record<Locale, I18nLocaleReport>
-  readonly violations: string[]
-}
-
-function slotsOf(value: string | undefined): string {
-  return (value?.match(/\{(\w+)\}/g) ?? []).sort().join(',')
-}
-
-/**
- * 10 语种完整性报告：结构问题进 violations，未本地化项单独进 englishFallback。
- * 缺失 key 若 en 可提供同名英文源，视为可回退警告而不是硬错误；extra / 占位符 / 术语 /
- * 布局 / 身份码禁区仍是硬错误。CI 脚本 scripts/check-i18n.mjs 输出同一口径。
- */
-export function inspectI18nIntegrity(): I18nIntegrityReport {
-  const locales = Object.fromEntries(
-    SUPPORTED_LOCALES.map((which) => [
-      which,
-      { missing: [], extra: [], englishFallback: [], placeholderMismatch: [] } as I18nLocaleReport,
-    ]),
-  ) as Record<Locale, I18nLocaleReport>
-  const violations: string[] = []
-  const zhDict = messages['zh-CN']
-  const enDict = messages[EN_FALLBACK_LOCALE]
-  const zhKeys = Object.keys(zhDict)
-
-  for (const which of SUPPORTED_LOCALES) {
-    const dict = messages[which]
-    const keys = Object.keys(dict)
-    const report = locales[which]
-    report.missing = zhKeys.filter((key) => !(key in dict))
-    report.extra = keys.filter((key) => !(key in zhDict))
-    report.englishFallback =
-      which === EN_FALLBACK_LOCALE
-        ? []
-        : keys.filter(
-            (key) => key in enDict && dict[key] === enDict[key] && zhDict[key] !== enDict[key],
-          )
-    report.placeholderMismatch = zhKeys.filter(
-      (key) => key in dict && slotsOf(dict[key]) !== slotsOf(zhDict[key]),
-    )
-
-    // 校验“实际可显示的值”：当前语言 → en → zh-CN，避免缺失 key 让布局/术语检查失真。
-    const resolved: MessageDict = which === 'zh-CN' ? dict : { ...enDict, ...dict }
-    if (report.extra.length) violations.push(`[${which}] 多余词条: ${report.extra.join(', ')}`)
-    for (const key of report.missing) {
-      if (!(key in enDict)) violations.push(`[${which}] 缺少词条且 en 无回退: ${key}`)
-    }
-    for (const key of report.placeholderMismatch) {
-      violations.push(
-        `[${which}] ${key} 占位符不一致: ${slotsOf(dict[key])} ≠ ${slotsOf(zhDict[key])}`,
-      )
-    }
-    violations.push(...findGlossaryViolations(which, resolved))
-    violations.push(...checkLayoutBudget(which, resolved))
-    for (const key of Object.keys(resolved)) {
-      if (isForbiddenKey(key)) violations.push(`[${which}] 身份码禁区 key: ${key}`)
-    }
-  }
-  return { locales, violations }
-}
-
-/** i18n 合规自检：返回硬错误数组（空数组 = 可发布）；完整报告用 inspectI18nIntegrity()。 */
-export function checkI18nIntegrity(): string[] {
-  return inspectI18nIntegrity().violations
-}
 
 /** Vue 插件：app.use(i18n) 一处挂载即可；不在 main.ts 之外改任何视图模板 */
 export const i18n: Plugin = {
@@ -301,4 +237,5 @@ export const i18nKey: InjectionKey<I18nContext> = Symbol('nochat-i18n')
 
 /** 启动时应用一次（插件也会调；重复调用幂等） */
 updateDocument(locale.value)
+void ensureLocale(initial.locale)
 

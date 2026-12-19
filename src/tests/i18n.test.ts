@@ -11,11 +11,10 @@ import {
   detectLocale,
   t,
   locale,
-  checkI18nIntegrity,
-  inspectI18nIntegrity,
   registerLocale,
   SUPPORTED_LOCALES,
 } from '../i18n/index'
+import { checkI18nIntegrity, inspectI18nIntegrity } from '../i18n/integrity'
 import { zhCN } from '../i18n/locales/zh-CN'
 import { zhTW } from '../i18n/locales/zh-TW'
 import { en } from '../i18n/locales/en'
