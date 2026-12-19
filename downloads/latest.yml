@@ -1,0 +1,8 @@
+version: 0.8.4
+files:
+  - url: https://mynochat.github.io/NoChat/downloads/NoChat-0.8.4-Setup-x64.exe
+    sha512: 1BxQKIEm2IAGn2+xkiTI14Q+ODoh56+jq9SCexePpgK3l6ORRXH49zNS0awNa+PN3+8mln5otQb3zp7K2pPurA==
+    size: 84085762
+path: https://mynochat.github.io/NoChat/downloads/NoChat-0.8.4-Setup-x64.exe
+sha512: 1BxQKIEm2IAGn2+xkiTI14Q+ODoh56+jq9SCexePpgK3l6ORRXH49zNS0awNa+PN3+8mln5otQb3zp7K2pPurA==
+releaseDate: '2026-12-19T11:08:14.241Z'
