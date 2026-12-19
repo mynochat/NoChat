@@ -121,13 +121,7 @@ onUnmounted(() => { window.removeEventListener('keydown', onKeydown) })
       <!-- 画布 .profile-hero：白卡、padding 24 18、头像 66 + 名 19-600 + 「N 位成员」13 -->
       <div class="nc-profile-hero">
         <span class="nc-avatar nc-avatar--lg g-hero__av">
-          <svg viewBox="0 0 48 48" aria-hidden="true">
-            <rect width="48" height="48" fill="#e6e9ef" />
-            <circle cx="16" cy="16" r="7" fill="#7aa2d8" />
-            <circle cx="32" cy="16" r="7" fill="#e0a0b8" />
-            <circle cx="16" cy="32" r="7" fill="#8fc08a" />
-            <circle cx="32" cy="32" r="7" fill="#e8c86a" />
-          </svg>
+          <NcIcon name="users-round" :size="32" />
         </span>
         <div class="nc-profile-hero__meta">
           <div class="nc-profile-hero__name">{{ groupName }}</div>

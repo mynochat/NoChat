@@ -126,7 +126,7 @@ function hello(tempPub: string, alias: string) {
 
     <div v-if="tipOpen" class="nc-meet-square__tip">
       <span>{{ t('meet.square.tip') }}</span>
-      <button type="button" :aria-label="t('aria.close')" @click="dismissTip">×</button>
+      <button type="button" :aria-label="t('aria.close')" @click="dismissTip"><NcIcon name="x" :size="18" /></button>
     </div>
 
     <div
@@ -137,7 +137,7 @@ function hello(tempPub: string, alias: string) {
       @touchend.passive="onTouchEnd"
     >
       <div v-if="!store.meetCards.length" class="nc-meet-square__empty">
-        <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="m15 9-4 4-2-2"/></svg>
+        <NcIcon name="compass" :size="56" />
         <p>{{ t('meet.square.empty') }}</p>
         <button class="nc-btn nc-btn--ghost" @click="router.push('/me/qr')">{{ t('meet.square.invite') }}</button>
       </div>
@@ -180,7 +180,7 @@ function hello(tempPub: string, alias: string) {
 .nc-meet-square__act:disabled { opacity: .5; }
 .nc-meet-square__act .nc-meet-badge { position: static; }
 .nc-meet-square__tip { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin: var(--space-3) var(--space-4) 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--primary-wash); color: var(--primary); font-size: var(--font-xs); }
-.nc-meet-square__tip button { border: 0; background: transparent; color: var(--primary); font-size: calc(18px * var(--font-scale)); line-height: 1; cursor: pointer; }
+.nc-meet-square__tip button { display: inline-flex; align-items: center; justify-content: center; border: 0; background: transparent; color: var(--primary); cursor: pointer; }
 .nc-meet-square__list { padding: 0 var(--space-4) var(--space-8); }
 .nc-meet-square__cards { display: flex; flex-direction: column; gap: var(--space-3); margin-top: var(--space-3); }
 .nc-meet-card { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--row-line); border-radius: var(--radius-md); background: var(--surface); cursor: pointer; }

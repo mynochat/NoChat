@@ -77,7 +77,7 @@ onMounted(async () => {
     <div class="nc-page__body nc-page__scroll g-body">
       <!-- 画布 .search：高 44、radius 9、--search-bg、15 号、图标 18 -->
       <label class="g-search">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.2-3.2"/></svg>
+        <NcIcon name="search" :size="18" />
         <input v-model="keyword" type="search" :placeholder="t('common.search')" />
       </label>
 
@@ -104,14 +104,12 @@ onMounted(async () => {
       <NcEmptyState
         v-else
         :title="keyword.trim() ? t('group.create.notFound') : t('home.empty.title')"
-        :description="keyword.trim() ? t('group.create.notFoundDesc') : t('group.create.emptyDesc')"
         :action-label="t('common.goContacts')"
         icon="search"
         @action="router.push('/contacts')"
       />
 
       <p v-if="error" class="nc-hint g-error">{{ error }}</p>
-      <p v-else class="nc-hint g-hint">{{ t('group.create.hint') }}</p>
     </div>
   </section>
 </template>
@@ -152,7 +150,6 @@ onMounted(async () => {
 .g-dot--on { border-color: var(--primary); background: var(--primary); }
 .g-dot--on::after { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--on-primary); }
 
-.g-hint { margin: 0 2px; }
 .g-error { margin: 0 2px; color: var(--danger); }
 
 /* UI 接线批次3：顶栏 / 列表 / 按钮统一走设计 Token */

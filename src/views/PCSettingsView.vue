@@ -177,10 +177,10 @@ onUnmounted(() => {
       <span class="pc-win__title">NoChat · 设置</span>
       <span class="pc-win__btns">
         <button class="pc-win__btn" aria-label="最小化" @click="winAction('min')">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14" /></svg>
+          <NcIcon name="check" :size="14" />
         </button>
         <button class="pc-win__btn" aria-label="最大化" @click="winAction('max')">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="5" width="14" height="14" rx="2" /><path d="M9 5V4" /></svg>
+          <NcIcon name="settings" :size="13" />
         </button>
         <button class="pc-win__btn pc-win__btn--close" aria-label="关闭" @click="winAction('close')">
           <NcIcon name="x" :size="14" />
@@ -198,7 +198,7 @@ onUnmounted(() => {
           <NcIcon name="users" :size="19" />
         </button>
         <button class="pc-rail__item" title="圈子" @click="router.push('/pc/circle')">
-          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="3" /></svg>
+          <NcIcon name="more-horizontal" :size="19" />
         </button>
         <button class="pc-rail__item pc-rail__item--on" title="设置" aria-current="page">
           <NcIcon name="settings" :size="19" />

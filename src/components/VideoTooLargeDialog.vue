@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // 超限提示：只提示，不进入 48KB 分片流程（没有半截上传）。
 import { computed } from 'vue'
+import NcIcon from './NcIcon.vue'
 
 const props = defineProps<{ fileName: string; sizeBytes: number }>()
 const emit = defineEmits<{
@@ -20,12 +21,11 @@ const fileName = computed(() => props.fileName || '这个视频')
       <div class="vtd-body">
         <div class="vtd-file">
           <span class="vtd-file__ico">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="2.5" y="6.5" width="13" height="11" rx="2"/><path d="m15.5 10.5 5-3v9l-5-3"/></svg>
+            <NcIcon name="video" :size="18" />
           </span>
           <span class="vtd-file__name">{{ fileName }}</span>
           <span class="vtd-file__size">{{ mb }} MB</span>
         </div>
-        <p class="vtd-tip">视频没有被上传。换一个小一点的，或在相册里剪到 60 秒内。</p>
         <button class="vtd-primary" @click="emit('replace')">换一个视频</button>
         <button class="vtd-ghost" @click="emit('trim')">剪短一点</button>
       </div>
@@ -65,7 +65,6 @@ const fileName = computed(() => props.fileName || '这个视频')
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .vtd-file__size { flex: 0 0 auto; font-size: calc(12px * var(--font-scale)); color: var(--text-tertiary); }
-.vtd-tip { margin: 10px 0 14px; font-size: calc(12px * var(--font-scale)); line-height: 1.6; color: var(--text-tertiary); }
 .vtd-primary {
   width: 100%; min-height: 44px; border: 0; border-radius: var(--radius-xs);
   background: var(--primary); color: var(--on-primary); font-size: calc(15px * var(--font-scale)); font-weight: 600;

@@ -20,6 +20,8 @@ import type { Contact } from '../core/types'
 const store = useAppStore()
 const router = useRouter()
 const route = useRoute()
+const totalUnread = computed(() => Object.values(store.unread || {}).reduce((n, v) => n + (Number(v) || 0), 0))
+function badgeText(n: number) { return n > 99 ? '99+' : String(n) }
 
 const logoSrc = (window as unknown as { __NC_LOGO__?: string }).__NC_LOGO__
   || import.meta.env.BASE_URL + 'nc-logo-vector.svg'
@@ -103,10 +105,10 @@ onMounted(() => { void store.refresh() })
       <span class="pc-win__title">NoChat · 通讯录</span>
       <span class="pc-win__btns">
         <button class="pc-win__btn" aria-label="最小化" @click="winAction('min')">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14" /></svg>
+          <NcIcon name="chevron-right" :size="14" class="pc-win__min" />
         </button>
         <button class="pc-win__btn" aria-label="最大化" @click="winAction('max')">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="5" width="14" height="14" rx="2" /><path d="M9 5V4" /></svg>
+          <NcIcon name="monitor" :size="13" />
         </button>
         <button class="pc-win__btn pc-win__btn--close" aria-label="关闭" @click="winAction('close')">
           <NcIcon name="x" :size="14" />
@@ -119,15 +121,16 @@ onMounted(() => { void store.refresh() })
         <img class="pc-rail__logo" :src="logoSrc" alt="NoChat" />
         <button class="pc-rail__item" title="消息" @click="router.push('/pc')">
           <NcIcon name="message-square" :size="19" />
+          <span v-if="totalUnread" class="nc-badge pc-rail__badge">{{ badgeText(totalUnread) }}</span>
         </button>
-        <button class="pc-rail__item pc-rail__item--on" title="通讯录" aria-current="page">
+        <button class="pc-rail__item pc-rail__item--on" title="通讯录">
           <NcIcon name="users" :size="19" />
         </button>
-        <button class="pc-rail__item" title="圈子" @click="router.push('/pc/circle')">
-          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="3" /></svg>
+        <button class="pc-rail__item" title="发现" @click="router.push('/pc/circle')">
+          <NcIcon name="circle" :size="19" />
         </button>
-        <button class="pc-rail__item" title="设置" @click="router.push('/pc/settings')">
-          <NcIcon name="settings" :size="19" />
+        <button class="pc-rail__item" title="我" @click="router.push('/me')">
+          <NcIcon name="user" :size="19" />
         </button>
       </nav>
 
@@ -137,7 +140,7 @@ onMounted(() => { void store.refresh() })
 
         <button class="pc-cell" @click="router.push('/requests')">
           <span class="pc-cell__label">新的朋友</span>
-          <span v-if="store.requests.length" class="nc-badge">{{ store.requests.length }}</span>
+          <span v-if="store.requests.length" class="nc-badge">{{ badgeText(store.requests.length) }}</span>
         </button>
         <!-- 群聊：本机群数量。没有独立的群列表路由，所以这一行只报数，不做假跳转。 -->
         <div class="pc-cell pc-cell--static">
@@ -165,7 +168,6 @@ onMounted(() => { void store.refresh() })
             class="pc-list__empty"
             icon="user-plus"
             title="通讯录还是空的"
-            description="加个好友后，这里就会出现。"
             action-label="加第一个好友"
             size="compact"
             @action="router.push('/add-friend/no')"
@@ -215,7 +217,6 @@ onMounted(() => { void store.refresh() })
           class="pc-detail__empty"
           icon="users"
           title="选择一个联系人"
-          description="左边点谁，右边就显示谁的资料。"
         />
       </main>
     </div>
@@ -251,11 +252,14 @@ onMounted(() => { void store.refresh() })
 }
 .pc-rail__logo { width: 30px; height: 30px; border-radius: 8px; margin-bottom: 4px; display: block; }
 .pc-rail__item {
+  position: relative;
   width: 42px; height: 38px; border: 0; border-radius: 12px; background: transparent;
   display: flex; align-items: center; justify-content: center;
   color: var(--text-secondary); cursor: pointer; transition: background .14s ease, color .14s ease;
 }
 .pc-rail__item:hover { background: var(--search-bg); color: var(--text); }
+.pc-rail__badge { position: absolute; top: 2px; right: 2px; min-width: 18px; height: 18px; padding: 0 5px; background: var(--danger); color: #fff; font-size: calc(11px * var(--font-scale)); }
+.pc-win__min { transform: rotate(90deg); }
 .pc-rail__item--on { color: var(--primary); background: var(--primary-soft); }
 .pc-rail__item--on:hover { color: var(--primary); background: var(--primary-soft); }
 

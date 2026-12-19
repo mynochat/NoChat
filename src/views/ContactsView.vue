@@ -15,6 +15,27 @@ const route = useRoute()
 const query = ref('')
 const toast = ref('')
 const remarkEdit = ref('')
+const removeOpen = ref(false)
+
+const ALPHABET = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ', '#']
+function groupLetter(c: Contact): string {
+  const first = (c.remark || c.profile?.displayName || c.pubkey || '').trim().charAt(0).toUpperCase()
+  return /[A-Z]/.test(first) ? first : '#'
+}
+const grouped = computed(() => {
+  const map = new Map<string, Contact[]>()
+  for (const c of filtered.value) {
+    const key = groupLetter(c)
+    const list = map.get(key) || []
+    list.push(c)
+    map.set(key, list)
+  }
+  return ALPHABET.map(letter => ({ letter, items: map.get(letter) || [] })).filter(g => g.items.length)
+})
+const indexLetters = computed(() => ALPHABET)
+function scrollToGroup(letter: string) {
+  document.getElementById(`contact-group-${letter}`)?.scrollIntoView({ block: 'start' })
+}
 
 function flash(msg: string) { toast.value = msg; setTimeout(() => (toast.value = ''), 3000) }
 
@@ -50,14 +71,22 @@ async function saveRemark() {
   } catch { flash(t('contacts.remarkFail')) }
 }
 
-async function remove() {
-  if (!selected.value) return
-  if (!confirm(t('contacts.removeConfirm'))) return
+function askRemove() {
+  if (selected.value) removeOpen.value = true
+}
+
+async function confirmRemove() {
+  const target = selected.value
+  if (!target) return
   try {
-    await store.removeFriend(selected.value.pubkey)
+    await store.removeFriend(target.pubkey)
+    removeOpen.value = false
     flash(t('contacts.removed'))
     router.push('/contacts')
-  } catch { flash(t('contacts.removeFail')) }
+  } catch {
+    removeOpen.value = false
+    flash(t('contacts.removeFail'))
+  }
 }
 
 const filtered = computed(() => {
@@ -74,7 +103,6 @@ onMounted(() => store.refresh())
 
 <template>
   <section class="nc-page" :class="props.pane === 'detail' ? 'nc-page--form nc-page--contact-detail' : 'nc-page--list'">
-    <!-- 详情：PC 右栏 / 手机整页 -->
     <template v-if="props.pane === 'detail'">
       <header class="nc-header">
         <button class="nc-icon-btn" :aria-label="t('aria.back')" @click="router.push('/contacts')">
@@ -137,19 +165,26 @@ onMounted(() => store.refresh())
           {{ t('mutual.introduce') }}
         </button>
 
-        <button class="nc-btn nc-btn--danger nc-btn--block nc-u-mt-4" @click="remove">{{ t('contacts.remove') }}</button>
+        <button class="nc-btn nc-btn--danger nc-btn--block nc-u-mt-4" @click="askRemove">{{ t('contacts.remove') }}</button>
       </div>
       <NcEmptyState v-else icon="inbox" :title="t('contacts.gone')" size="compact" />
     </template>
 
-    <!-- 列表 -->
     <template v-else>
       <header class="nc-header nc-header--top">
         <span class="nc-header__title">{{ t('home.tab.contacts') }}</span>
+        <div class="nc-header__actions">
+          <button class="nc-icon-btn" :aria-label="t('common.search')" @click="router.push('/search')">
+            <NcIcon name="search" :size="20" />
+          </button>
+          <button class="nc-icon-btn" :aria-label="t('contacts.addFirst')" @click="router.push('/add-friend/no')">
+            <NcIcon name="plus" :size="22" />
+          </button>
+        </div>
       </header>
 
       <div v-if="store.contactList.length" class="nc-search">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <NcIcon name="search" :size="16" />
         <input v-model="query" type="search" :placeholder="t('common.search')" />
       </div>
 
@@ -157,14 +192,14 @@ onMounted(() => store.refresh())
         <div class="nc-cellgrp nc-cellgrp--flush">
           <div class="nc-cell" @click="router.push('/requests')" role="button" tabindex="0">
             <span class="nc-avatar nc-avatar--cell nc-avatar--tint">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10" cy="8" r="3.2"/><path d="M4 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M19 8v6M16 11h6"/></svg>
+              <NcIcon name="user-plus" :size="22" />
             </span>
             <span class="nc-cell__label">{{ t('contacts.newFriends') }}</span>
             <span v-if="newFriendsBadge" class="nc-badge">{{ newFriendsBadge > 99 ? '99+' : newFriendsBadge }}</span>
           </div>
           <div class="nc-cell" @click="router.push('/contacts/groups')" role="button" tabindex="0">
             <span class="nc-avatar nc-avatar--cell nc-avatar--tint">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="9" r="3"/><circle cx="16" cy="10" r="2.4"/><path d="M3.5 19c0-3 2.5-5 5.5-5s5.5 2 5.5 5"/></svg>
+              <NcIcon name="users-round" :size="22" />
             </span>
             <span class="nc-cell__label">{{ t('contacts.groups') }}</span>
             <NcIcon name="chevron-right" :size="16" class="nc-cell__chev" />
@@ -175,8 +210,6 @@ onMounted(() => store.refresh())
           v-if="!store.contactList.length"
           icon="user-plus"
           :title="t('contacts.empty.title')"
-          :description="t('contacts.empty.desc')"
-          description-html
           :action-label="t('contacts.addFirst')"
           @action="router.push('/add-friend/no')"
         />
@@ -184,24 +217,41 @@ onMounted(() => store.refresh())
         <template v-else>
           <NcEmptyState v-if="!filtered.length" icon="search" :title="t('contacts.notFound')" size="compact" />
           <template v-else>
-            <!-- 画布口径：一条「我的好友」分组标题 + 好友行（头像 + 名字，行内不带箭头） -->
-            <div class="nc-section-h">{{ t('contacts.myFriends') }}</div>
-            <div class="nc-cellgrp nc-cellgrp--flush">
-              <div v-for="c in filtered" :key="c.pubkey" class="nc-cell" @click="openContact(c)" role="button" tabindex="0">
-                <span class="nc-avatar nc-avatar--cell">
-                  <img v-if="c.profile?.avatar" :src="c.profile.avatar" :alt="nameOf(c)" />
-                  <template v-else>{{ nameOf(c).slice(0, 1) }}</template>
-                </span>
-                <span class="nc-cell__label">{{ nameOf(c) }}</span>
+            <div class="nc-contact-list">
+              <div v-for="g in grouped" :key="g.letter" :id="`contact-group-${g.letter}`" class="nc-contact-group">
+                <div class="nc-section-h">{{ g.letter }}</div>
+                <div class="nc-cellgrp nc-cellgrp--flush">
+                  <div v-for="c in g.items" :key="c.pubkey" class="nc-cell" @click="openContact(c)" role="button" tabindex="0">
+                    <span class="nc-avatar nc-avatar--cell">
+                      <img v-if="c.profile?.avatar" :src="c.profile.avatar" :alt="nameOf(c)" />
+                      <template v-else>{{ nameOf(c).slice(0, 1) }}</template>
+                    </span>
+                    <span class="nc-cell__label">{{ nameOf(c) }}</span>
+                  </div>
+                </div>
               </div>
+            </div>
+            <div v-if="indexLetters.length" class="nc-index" aria-label="A-Z">
+              <button v-for="letter in indexLetters" :key="letter" type="button" :disabled="!grouped.some(g => g.letter === letter)" @click="scrollToGroup(letter)">{{ letter }}</button>
             </div>
           </template>
         </template>
       </div>
     </template>
 
+    <div v-if="removeOpen" class="nc-overlay" @click.self="removeOpen = false">
+      <div class="nc-sheet">
+        <div class="nc-sheet__title">{{ t('contacts.remove') }}</div>
+        <div class="nc-sheet__body">
+          <NcIcon name="trash" :size="24" />
+          <span>{{ t('contacts.removeConfirm') }}</span>
+        </div>
+        <button class="nc-btn nc-btn--danger-solid nc-btn--block nc-u-mt-4" @click="confirmRemove">{{ t('contacts.remove') }}</button>
+        <button class="nc-btn nc-btn--ghost nc-btn--block nc-u-mt-2" @click="removeOpen = false">{{ t('common.cancel') }}</button>
+      </div>
+    </div>
+
     <div v-if="toast" class="nc-toast">{{ toast }}</div>
-        <button type="button" class="nc-contacts-fab" @click="router.push('/add-friend/no')">添加朋友</button>
 </section>
 </template>
 
@@ -220,6 +270,16 @@ onMounted(() => store.refresh())
 .nc-mutual-block__avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .nc-mutual-block__empty { margin: var(--space-3) 0 0; font-size: var(--font-xs); color: var(--text-tertiary); }
 
-.nc-contacts-page { position: relative; }
-.nc-contacts-fab { position: absolute; right: 14px; bottom: calc(64px + var(--safe-bottom, 0px)); z-index: 4; padding: 9px 16px; border: 0; border-radius: 999px; background: var(--primary, #2f6fed); color: #fff; font-size: calc(14px * var(--font-scale)); font-weight: 600; font-family: inherit; box-shadow: 0 6px 18px rgba(47,111,237,.32); cursor: pointer; }
+.nc-header__actions { display: flex; align-items: center; gap: 2px; margin-left: auto; }
+.nc-icon-btn { min-width: 44px; min-height: 44px; color: var(--text); }
+.nc-contact-list { position: relative; padding-right: 26px; }
+.nc-contact-group { scroll-margin-top: 8px; }
+.nc-index { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 1px; z-index: 2; }
+.nc-index button { width: 22px; min-height: 18px; padding: 0; border: 0; background: transparent; color: var(--text-tertiary); font-size: calc(11px * var(--font-scale)); line-height: 18px; cursor: pointer; }
+.nc-index button:hover { color: var(--primary); }
+.nc-index button:disabled { opacity: .3; cursor: default; }
+.nc-overlay { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-end; justify-content: center; background: rgba(0, 0, 0, .38); }
+.nc-sheet { width: min(100%, 420px); padding: 18px 16px calc(18px + var(--safe-bottom, 0px)); border-radius: 14px 14px 0 0; background: var(--surface); }
+.nc-sheet__title { font-size: calc(17px * var(--font-scale)); font-weight: 600; text-align: center; color: var(--text); }
+.nc-sheet__body { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; font-size: calc(14px * var(--font-scale)); color: var(--text-secondary); }
 </style>

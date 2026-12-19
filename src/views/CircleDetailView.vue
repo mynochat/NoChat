@@ -224,10 +224,7 @@ onMounted(async () => {
             <div v-if="post.imgs.length" class="d-mimgs">
               <span v-for="(im, i) in post.imgs" :key="i" class="d-mimg">
                 <img v-if="im.src" :src="im.src" alt="" />
-                <svg v-else viewBox="0 0 60 60" aria-hidden="true">
-                  <rect width="60" height="60" fill="#8fc7ee" />
-                  <path d="M0 60L25 22L50 60Z" fill="#5b9e6b" />
-                </svg>
+                <NcIcon v-else name="image" :size="54" />
               </span>
             </div>
             <div class="d-mmeta">
@@ -247,7 +244,6 @@ onMounted(async () => {
             <span class="nc-cell__value d-cmt__text">{{ c.text }}</span>
           </div>
         </div>
-        <p v-else class="nc-hint d-hint">{{ t('circle.detail.noComments') }}</p>
 
         <div class="d-compose">
           <input v-model="draft" class="d-input" :placeholder="t('circle.detail.commentPlaceholder')" maxlength="300" aria-label="评论" @keyup.enter="submit" />
@@ -257,7 +253,6 @@ onMounted(async () => {
 
       <div v-else-if="missing" class="d-missing">
         <p class="d-missing__title">动态不存在</p>
-        <p class="nc-hint">这条动态可能已被删除，或不在本机。</p>
         <button class="nc-btn nc-btn--secondary nc-btn--block nc-u-mt-3" @click="router.push('/circle/feed')">返回圈子</button>
       </div>
     </div>

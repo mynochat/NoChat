@@ -4,6 +4,7 @@
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { readLocalVideos, type CircleVideo } from '../core/circle-video'
+import NcIcon from './NcIcon.vue'
 
 const router = useRouter()
 const mine = ref<CircleVideo[]>([])
@@ -30,7 +31,6 @@ function openMine(q: string): void {
     <div class="vec-top">
       <button class="vec-main" type="button" @click="goFeed">
         <span class="vec-title">视频号</span>
-        <span class="vec-sub">只看视频，上下滑着看</span>
       </button>
       <button class="vec-go" type="button" @click="goFeed">去看看</button>
     </div>
@@ -56,7 +56,7 @@ function openMine(q: string): void {
           ></video>
           <span v-else class="vec-thumb__dark"></span>
           <span v-if="!v.localUrl" class="vec-thumb__play" aria-hidden="true">
-            <svg viewBox="0 0 24 24"><path d="M9 6.5v11a.6.6 0 0 0 .92.5l8.4-5.5a.6.6 0 0 0 0-1l-8.4-5.5A.6.6 0 0 0 9 6.5z"/></svg>
+            <NcIcon name="play" :size="12" />
           </span>
         </button>
       </div>
@@ -83,7 +83,6 @@ function openMine(q: string): void {
   font: inherit; cursor: pointer;
 }
 .vec-title { font-size: calc(17px * var(--font-scale)); font-weight: 600; line-height: 1.3; color: var(--text); }
-.vec-sub { font-size: calc(12px * var(--font-scale)); line-height: 1.4; color: var(--text-tertiary); }
 
 .vec-go {
   flex: none; height: 30px; padding: 0 14px;
@@ -112,5 +111,5 @@ function openMine(q: string): void {
   display: inline-flex; align-items: center; justify-content: center;
   background: rgba(255, 255, 255, .2);
 }
-.vec-thumb__play svg { width: 10px; height: 10px; fill: #fff; margin-left: 1px; }
+.vec-thumb__play svg { width: 12px; height: 12px; margin-left: 1px; }
 </style>

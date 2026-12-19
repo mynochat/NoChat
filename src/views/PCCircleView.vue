@@ -19,6 +19,8 @@ import { loadCirclePosts, fetchCircleInteractions, type CirclePost as CoreCircle
 
 const router = useRouter()
 const store = useAppStore()
+const totalUnread = computed(() => Object.values(store.unread || {}).reduce((n, v) => n + (Number(v) || 0), 0))
+function badgeText(n: number) { return n > 99 ? '99+' : String(n) }
 
 const logoSrc = (window as unknown as { __NC_LOGO__?: string }).__NC_LOGO__
   || import.meta.env.BASE_URL + 'nc-logo-vector.svg'
@@ -177,10 +179,10 @@ onMounted(async () => {
       <span class="pc-win__title">NoChat · 圈子</span>
       <span class="pc-win__btns">
         <button class="pc-win__btn" aria-label="最小化" @click="winAction('min')">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14" /></svg>
+          <NcIcon name="chevron-right" :size="14" class="pc-win__min" />
         </button>
         <button class="pc-win__btn" aria-label="最大化" @click="winAction('max')">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="5" width="14" height="14" rx="2" /><path d="M9 5V4" /></svg>
+          <NcIcon name="monitor" :size="13" />
         </button>
         <button class="pc-win__btn pc-win__btn--close" aria-label="关闭" @click="winAction('close')">
           <NcIcon name="x" :size="14" />
@@ -193,15 +195,16 @@ onMounted(async () => {
         <img class="pc-rail__logo" :src="logoSrc" alt="NoChat" />
         <button class="pc-rail__item" title="消息" @click="router.push('/pc')">
           <NcIcon name="message-square" :size="19" />
+          <span v-if="totalUnread" class="nc-badge pc-rail__badge">{{ badgeText(totalUnread) }}</span>
         </button>
         <button class="pc-rail__item" title="通讯录" @click="router.push('/pc/contacts')">
           <NcIcon name="users" :size="19" />
         </button>
-        <button class="pc-rail__item pc-rail__item--on" title="圈子" aria-current="page">
-          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="3" /></svg>
+        <button class="pc-rail__item pc-rail__item--on" title="发现">
+          <NcIcon name="circle" :size="19" />
         </button>
-        <button class="pc-rail__item" title="设置" @click="router.push('/pc/settings')">
-          <NcIcon name="settings" :size="19" />
+        <button class="pc-rail__item" title="我" @click="router.push('/me')">
+          <NcIcon name="user" :size="19" />
         </button>
       </nav>
 
@@ -223,7 +226,7 @@ onMounted(async () => {
         <header class="pc-feed__top">
           <span class="pc-feed__title">{{ scope === 'mine' ? '我的动态' : '全部动态' }}</span>
           <button class="pc-feed__cam" aria-label="发圈子" @click="goPost">
-            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M3 8.6A2.6 2.6 0 0 1 5.6 6h1.8l1.3-1.7a1 1 0 0 1 .8-.4h5a1 1 0 0 1 .8.4L16.6 6h1.8A2.6 2.6 0 0 1 21 8.6v9.8A2.6 2.6 0 0 1 18.4 21H5.6A2.6 2.6 0 0 1 3 18.4z" /><circle cx="12" cy="13" r="3.6" /></svg>
+            <NcIcon name="plus" :size="19" />
           </button>
         </header>
 
@@ -233,8 +236,6 @@ onMounted(async () => {
             class="pc-feed__empty"
             icon="inbox"
             :title="scope === 'mine' ? '你还没发过动态' : '这里还没有动态'"
-            description="圈子只显示你通讯录里的人。<br />先把身边的人加进来，或者自己发一条。"
-            description-html
             action-label="发一条动态"
             @action="goPost"
           />
@@ -302,11 +303,14 @@ onMounted(async () => {
 }
 .pc-rail__logo { width: 30px; height: 30px; border-radius: 8px; margin-bottom: 4px; display: block; }
 .pc-rail__item {
+  position: relative;
   width: 42px; height: 38px; border: 0; border-radius: 12px; background: transparent;
   display: flex; align-items: center; justify-content: center;
   color: var(--text-secondary); cursor: pointer; transition: background .14s ease, color .14s ease;
 }
 .pc-rail__item:hover { background: var(--search-bg); color: var(--text); }
+.pc-rail__badge { position: absolute; top: 2px; right: 2px; min-width: 18px; height: 18px; padding: 0 5px; background: var(--danger); color: #fff; font-size: calc(11px * var(--font-scale)); }
+.pc-win__min { transform: rotate(90deg); }
 .pc-rail__item--on { color: var(--primary); background: var(--primary-soft); }
 .pc-rail__item--on:hover { color: var(--primary); background: var(--primary-soft); }
 

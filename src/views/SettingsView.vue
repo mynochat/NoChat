@@ -1,23 +1,13 @@
 <script setup lang="ts">
 import NcIcon from '../components/NcIcon.vue'
-// 设置（画布 #settings，01 篇 S91）
-//
-// 画布口径：两组白卡。
-//   第一组 = 消息通知（开关）/ 语言（右侧当前语言 ›）/ 字体大小（右侧当前档位 ›）
-//   第二组 = 关于 NoChat（右侧 v 版本号 ›）/ 清除聊天记录（›）
-// 文案铁律：写「NC号」不带空格；不出现「标为未读」「NoChat号」。
-//
-// 三处必须是真的、不是死按钮：
-//   1. 消息通知 —— 走浏览器 Notification 权限，没有权限就引导，不假装已开；
-//   2. 字体大小 —— 跳微信式滑块预览页 /settings/font（老板 2026-12-12，7 档实时预览），
-//      本页只显示当前档位；深色模式开关裁撤（主题三选留在外观页）；
-//   3. 清除聊天记录 —— 跳真正的删数据页 /settings/clear-data（A-3 唯一删数据入口），
-//      不在设置页就地删。
-import { ref, computed, onMounted } from 'vue'
+// 设置页：语言 / 字体大小 / 外观的唯一入口；账号、设备、通知、网络、翻译与关于统一收敛在此。
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '../stores/app'
 import { VERSION } from '../core/update'
 import { useI18n } from '../i18n/composables/useI18n'
+import { relay } from '../core/relay'
+import { deviceType } from '../core/device'
 import {
   SUPPORTED_LANGUAGES, CLOUD_CONSENT_KEY, cloudConsentPrompt,
   type Lang,
@@ -28,21 +18,34 @@ const router = useRouter()
 const store = useAppStore()
 const { t, locale } = useI18n()
 const { autoTranslate, targetLang, setAutoTranslate, setTargetLang } = useTranslatePrefs()
+const isPhone = deviceType() === 'phone'
 const showLangPicker = ref(false)
 
 const notifyOn = ref(typeof Notification !== 'undefined' && Notification.permission === 'granted')
 const notifyBusy = ref(false)
-
-async function toggleOfflinePush(e: Event) {
-  const want = (e.target as HTMLInputElement).checked
-  await store.setPushAuto(want)
-}
-
 const toast = ref('')
+
+const consentOpen = ref(false)
+const consentPrompt = ref('')
+
+const relayStatus = ref(relay.getStatus())
+const relayCounts = ref(relay.getStatusCounts())
+let relayTimer: ReturnType<typeof setInterval> | null = null
+
+const relayStatusText = computed(() => {
+  const { online, total } = relayCounts.value
+  const status = relayStatus.value
+  if (status === 'connected') return t('network.status.connected', { online, total })
+  if (status === 'partial') return t('network.status.partial', { online, total })
+  if (status === 'connecting') return t('network.status.connecting')
+  return t('network.status.offline')
+})
 
 const localeLabel = computed(() =>
   t(locale.value === 'en' ? 'settings.language.en' : 'settings.language.zhCN'),
 )
+const targetLangLabel = computed(() => targetLang.value)
+const fontScaleLabel = computed(() => t(`settings.font.level.${store.fontScale}`))
 
 function flash(msg: string) {
   toast.value = msg
@@ -53,11 +56,14 @@ function syncNotifyState() {
   notifyOn.value = typeof Notification !== 'undefined' && Notification.permission === 'granted'
 }
 
+async function toggleOfflinePush(e: Event) {
+  await store.setPushAuto((e.target as HTMLInputElement).checked)
+}
+
 async function toggleNotify(e: Event) {
   const input = e.target as HTMLInputElement
   const want = input.checked
   if (!want) {
-    // 浏览器不允许网页自己撤销权限：只能告诉用户去哪儿关，开关回弹到真实状态
     syncNotifyState()
     flash(t('settings.notify.disableHint'))
     return
@@ -84,26 +90,44 @@ async function toggleNotify(e: Event) {
   } finally { notifyBusy.value = false }
 }
 
-/** 消息翻译总开关：开启时若云端未同意，先做「数据出境」知情确认。 */
+/** 云端翻译同意改为页内确认，不用浏览器 confirm。 */
 function toggleTranslate(e: Event) {
-  const on = (e.target as HTMLInputElement).checked
-  if (on) {
-    const consented = localStorage.getItem(CLOUD_CONSENT_KEY) === '1'
-    if (!consented && !window.confirm(cloudConsentPrompt((k) => t(k)))) return
+  const input = e.target as HTMLInputElement
+  const on = input.checked
+  if (on && localStorage.getItem(CLOUD_CONSENT_KEY) !== '1') {
+    input.checked = false
+    consentPrompt.value = cloudConsentPrompt((k) => t(k))
+    consentOpen.value = true
+    return
   }
   setAutoTranslate(on)
   flash(on ? t('settings.translate.on') : t('settings.translate.off'))
 }
 
-function chooseLang(l: Lang) { setTargetLang(l); showLangPicker.value = false }
-const targetLangLabel = computed(() => targetLang.value)
+function confirmConsent() {
+  localStorage.setItem(CLOUD_CONSENT_KEY, '1')
+  consentOpen.value = false
+  setAutoTranslate(true)
+  flash(t('settings.translate.on'))
+}
 
-// 字体大小：详情在微信式滑块页 /settings/font（7 档实时预览）；这里只显示当前档位名。
-const fontScaleLabel = computed(() => t(`settings.font.level.${store.fontScale}`))
+function cancelConsent() {
+  consentOpen.value = false
+}
+
+function chooseLang(l: Lang) {
+  setTargetLang(l)
+  showLangPicker.value = false
+}
 
 onMounted(() => {
   syncNotifyState()
+  relayTimer = setInterval(() => {
+    relayStatus.value = relay.getStatus()
+    relayCounts.value = relay.getStatusCounts()
+  }, 2000)
 })
+onUnmounted(() => { if (relayTimer) clearInterval(relayTimer) })
 </script>
 
 <template>
@@ -118,23 +142,10 @@ onMounted(() => {
 
     <div class="nc-page__body nc-page__scroll s-body">
       <div class="nc-cellgrp">
-        <div class="nc-cell nc-cell--switch">
-          <NcIcon class="nc-cell__ico" name="bell" :size="20" />
-          <span class="nc-cell__label">{{ t('settings.notifications') }}</span>
-          <label class="nc-switch" @click.stop>
-            <input type="checkbox" :checked="notifyOn" :disabled="notifyBusy" @change="toggleNotify" />
-            <span class="nc-switch__track"></span>
-          </label>
-        </div>
         <div class="nc-cell" role="button" tabindex="0" @click="router.push('/settings/language')">
           <NcIcon class="nc-cell__ico" name="message-square" :size="20" />
           <span class="nc-cell__label">{{ t('settings.language') }}</span>
           <span class="nc-cell__value">{{ localeLabel }}</span>
-          <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
-        </div>
-        <div class="nc-cell" role="button" tabindex="0" @click="router.push('/settings/appearance')">
-          <NcIcon class="nc-cell__ico" name="settings" :size="20" />
-          <span class="nc-cell__label">{{ t('aria.appearance') }}</span>
           <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
         </div>
         <div class="nc-cell" role="button" tabindex="0" @click="router.push('/settings/font')">
@@ -143,24 +154,72 @@ onMounted(() => {
           <span class="nc-cell__value">{{ fontScaleLabel }}</span>
           <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
         </div>
+        <div class="nc-cell" role="button" tabindex="0" @click="router.push('/settings/appearance')">
+          <NcIcon class="nc-cell__ico" name="settings" :size="20" />
+          <span class="nc-cell__label">{{ t('aria.appearance') }}</span>
+          <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
+        </div>
       </div>
 
-      <div class="nc-section-label">离线提醒</div>
+      <div class="nc-section-label">账号与设备</div>
+      <div class="nc-cellgrp">
+        <div class="nc-cell" role="button" tabindex="0" @click="router.push('/account/security')">
+          <NcIcon class="nc-cell__ico" name="lock" :size="20" />
+          <span class="nc-cell__label">账号与安全</span>
+          <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
+        </div>
+        <div class="nc-cell" role="button" tabindex="0" @click="router.push('/privacy')">
+          <NcIcon class="nc-cell__ico" name="shield" :size="20" />
+          <span class="nc-cell__label">隐私</span>
+          <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
+        </div>
+        <div class="nc-cell" role="button" tabindex="0" @click="router.push('/devices')">
+          <NcIcon class="nc-cell__ico" name="phone-device" :size="20" />
+          <span class="nc-cell__label">我的设备</span>
+          <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
+        </div>
+        <div v-if="isPhone" class="nc-cell" role="button" tabindex="0" @click="router.push('/add-friend/scan')">
+          <NcIcon class="nc-cell__ico" name="scan-line" :size="20" />
+          <span class="nc-cell__label">{{ t('aria.scan') }}</span>
+          <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
+        </div>
+      </div>
+
+      <div class="nc-section-label">通知与网络</div>
       <div class="nc-cellgrp">
         <div class="nc-cell nc-cell--switch">
+          <NcIcon class="nc-cell__ico" name="bell" :size="20" />
+          <span class="nc-cell__label">{{ t('settings.notifications') }}</span>
+          <label class="nc-switch" @click.stop>
+            <input type="checkbox" :checked="notifyOn" :disabled="notifyBusy" @change="toggleNotify" />
+            <span class="nc-switch__track"></span>
+          </label>
+        </div>
+        <div class="nc-cell nc-cell--switch">
+          <NcIcon class="nc-cell__ico" name="bolt" :size="20" />
           <span class="nc-cell__label">开启离线提醒</span>
           <label class="nc-switch" @click.stop>
             <input type="checkbox" :checked="store.pushAuto" @change="toggleOfflinePush" />
             <span class="nc-switch__track"></span>
           </label>
         </div>
+        <div class="nc-cell" role="button" tabindex="0" @click="router.push('/settings/network')">
+          <NcIcon class="nc-cell__ico" name="signal" :size="20" />
+          <span class="nc-cell__label">{{ t('network.status.label') }}</span>
+          <span class="nc-cell__value">
+            <NcIcon v-if="relayStatus === 'connected'" name="check" :size="16" />
+            <NcIcon v-else-if="relayStatus === 'connecting' || relayStatus === 'partial'" name="loader-circle" :size="16" />
+            <NcIcon v-else name="alert-circle" :size="16" />
+            {{ relayStatusText }}
+          </span>
+          <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
+        </div>
       </div>
 
-      <!-- 消息翻译：老板裁决——全局开关从聊天页迁到此处，聊天页只留长按单条翻译 -->
       <div class="nc-section-label">翻译</div>
       <div class="nc-cellgrp">
         <div class="nc-cell nc-cell--switch">
-          <NcIcon class="nc-cell__ico" name="bell" :size="20" />
+          <NcIcon class="nc-cell__ico" name="message-square" :size="20" />
           <span class="nc-cell__label">{{ t('chat.trans.title') }}</span>
           <label class="nc-switch" @click.stop>
             <input type="checkbox" :checked="autoTranslate" @change="toggleTranslate" />
@@ -168,7 +227,7 @@ onMounted(() => {
           </label>
         </div>
         <div class="nc-cell" role="button" tabindex="0" @click="showLangPicker = !showLangPicker">
-          <NcIcon class="nc-cell__ico" name="message-square" :size="20" />
+          <NcIcon class="nc-cell__ico" name="file" :size="20" />
           <span class="nc-cell__label">{{ t('chat.trans.targetLang') }}</span>
           <span class="nc-cell__value">{{ targetLangLabel }}</span>
           <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
@@ -182,7 +241,7 @@ onMounted(() => {
       <div class="nc-section-label">关于</div>
       <div class="nc-cellgrp">
         <div class="nc-cell" role="button" tabindex="0" @click="router.push('/about')">
-          <NcIcon class="nc-cell__ico" name="file" :size="20" />
+          <NcIcon class="nc-cell__ico" name="info" :size="20" />
           <span class="nc-cell__label">{{ t('settings.about') }}</span>
           <span class="nc-cell__value">v{{ VERSION }}</span>
           <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
@@ -195,41 +254,23 @@ onMounted(() => {
       </div>
     </div>
 
+    <div v-if="consentOpen" class="nc-overlay" @click.self="consentOpen = false">
+      <div class="nc-sheet nc-u-center">
+        <div class="nc-sheet__title">{{ t('chat.trans.title') }}</div>
+        <p class="nc-sheet__text">{{ consentPrompt }}</p>
+        <div class="nc-sheet__actions">
+          <button class="nc-btn" @click="cancelConsent">{{ t('common.cancel') }}</button>
+          <button class="nc-btn nc-btn--primary" @click="confirmConsent">{{ t('common.confirm') }}</button>
+        </div>
+      </div>
+    </div>
+
     <div v-if="toast" class="nc-toast">{{ toast }}</div>
   </section>
 </template>
 
 <style scoped>
-/* 画布 .formpage：底 --form-bg、padding 16 */
 .s-body { padding: 16px; }
-.nc-cell__note {
-  padding: 6px 16px 10px;
-  font-size: calc(12px * var(--font-scale));
-  line-height: 1.5;
-  color: var(--text-secondary);
-}
-.nc-lang-picker {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 4px 16px 12px;
-}
-.nc-lang-picker__item {
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text-secondary);
-  border-radius: 12px;
-  padding: 5px 12px;
-  font-size: calc(13px * var(--font-scale));
-  cursor: pointer;
-}
-.nc-lang-picker__item--on {
-  border-color: var(--primary);
-  background: var(--primary-soft);
-  color: var(--primary);
-}
-
-/* UI 接线批次3：顶栏 / 列表 / 按钮统一走设计 Token */
 .nc-header { min-height: 48px; background: var(--surface); border-bottom: 1px solid var(--row-line); }
 .nc-header__title { font-size: calc(17px * var(--font-scale)); font-weight: 600; color: var(--text); }
 .nc-icon-btn { min-width: 44px; min-height: 44px; color: var(--text); }
@@ -238,16 +279,16 @@ onMounted(() => {
 .nc-cell { min-height: 52px; font-size: calc(15px * var(--font-scale)); }
 .nc-cell__ico { color: var(--text-secondary); }
 .nc-cell__chev { color: var(--text-tertiary); }
-.nc-cell__value { color: var(--text-secondary); font-size: calc(13px * var(--font-scale)); }
-.nc-choice { display: block; width: 100%; min-height: 46px; margin-top: 8px; padding: 0 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-subtle); color: var(--text); font-size: calc(16px * var(--font-scale)); font-weight: 600; text-align: center; cursor: pointer; font-family: inherit; }
-.nc-choice--on { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
-.nc-btn { min-height: 46px; border-radius: 8px; font-size: calc(16px * var(--font-scale)); font-weight: 600; }
-.nc-dev-lead { font-size: calc(20px * var(--font-scale)); font-weight: 600; color: var(--text); }
-.nc-hint { font-size: calc(13px * var(--font-scale)); line-height: 1.7; color: var(--text-secondary); }
-.nc-input, .nc-textarea { background: var(--bg-subtle); border: 1px solid var(--border); border-radius: 8px; min-height: 46px; }
-.nc-sheet { border-radius: 12px; border: 1px solid var(--border); }
-
-.s-body { padding: 16px; }
-.nc-lang-picker__item--on { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
-
+.nc-cell__value { display: inline-flex; align-items: center; gap: 4px; color: var(--text-secondary); font-size: calc(13px * var(--font-scale)); }
+.nc-lang-picker { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 16px 12px; }
+.nc-lang-picker__item { border: 1px solid var(--border); background: var(--surface); color: var(--text-secondary); border-radius: 12px; padding: 5px 12px; font-size: calc(13px * var(--font-scale)); cursor: pointer; }
+.nc-lang-picker__item--on { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); }
+.nc-overlay { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .4); }
+.nc-sheet { width: calc(100% - 48px); max-width: 340px; padding: 20px; border-radius: 12px; background: var(--surface); }
+.nc-sheet__title { font-size: calc(16px * var(--font-scale)); font-weight: 600; color: var(--text); }
+.nc-sheet__text { margin: 10px 0 18px; font-size: calc(13px * var(--font-scale)); line-height: 1.6; color: var(--text-secondary); white-space: pre-line; }
+.nc-sheet__actions { display: flex; gap: 10px; }
+.nc-sheet__actions .nc-btn { flex: 1; }
+.nc-btn { min-height: 44px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font-size: calc(15px * var(--font-scale)); font-family: inherit; cursor: pointer; }
+.nc-btn--primary { border-color: var(--primary); background: var(--primary); color: var(--on-primary); }
 </style>

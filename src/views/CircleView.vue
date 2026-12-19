@@ -393,14 +393,12 @@ onMounted(async () => {
           <NcIcon name="image" :size="14" /> 换封面
         </button>
         <input ref="coverInput" type="file" accept="image/*" class="nc-u-hidden" @change="onCoverPick" />
-        <svg v-show="!coverSrc" class="c-cover__art" viewBox="0 0 390 210" preserveAspectRatio="none" aria-hidden="true">
-          <rect width="390" height="210" fill="#EAF1FF" />
-          <circle cx="300" cy="56" r="42" fill="#FFF3D6" opacity=".32" />
-          <circle cx="300" cy="56" r="23" fill="#FFD98A" />
-          <path d="M0 152 C24 130 44 114 66 122 C90 131 100 102 122 90 C144 78 158 106 180 118 C202 130 216 110 240 102 C262 94 278 118 300 130 C322 142 340 126 362 114 L390 106 V210 H0 Z" fill="#BFD2F0" opacity=".92" />
-          <path d="M0 174 C26 152 50 140 74 150 C98 160 110 134 134 126 C158 118 172 144 196 154 C220 164 236 146 260 140 C284 134 300 156 324 166 C346 175 366 164 390 154 V210 H0 Z" fill="#7E9CC9" opacity=".96" />
-          <path d="M0 198 C40 182 70 174 100 186 C132 198 150 182 180 178 C212 174 232 192 264 198 C296 204 320 188 352 184 L390 188 V210 H0 Z" fill="#3E5D86" />
-        </svg>
+        <div v-show="!coverSrc" class="c-cover__art" aria-hidden="true">
+          <span class="c-cover__sun"></span>
+          <span class="c-cover__layer c-cover__layer--far"></span>
+          <span class="c-cover__layer c-cover__layer--mid"></span>
+          <span class="c-cover__layer c-cover__layer--near"></span>
+        </div>
         <span class="c-cover__me">
           <span class="c-cover__name">{{ myName }}</span>
           <img :src="meAvatar" alt="" />
@@ -434,25 +432,7 @@ onMounted(async () => {
         <article v-for="p in posts" :key="p.id" class="c-frow">
           <span class="c-favatar">
             <img v-if="avatarOf(p)" :src="avatarOf(p)" :alt="p.name" />
-            <svg v-else-if="p.art === 'li'" viewBox="0 0 48 48" aria-hidden="true">
-              <rect width="48" height="48" fill="#cfe0f5" />
-              <circle cx="24" cy="20" r="10" fill="#f3c9a2" />
-              <path d="M13 19 Q13 8 24 8 Q35 8 35 19 Q31 13 24 13 Q17 13 13 19 Z" fill="#33312f" />
-              <circle cx="20" cy="20" r="1" fill="#333" />
-              <circle cx="28" cy="20" r="1" fill="#333" />
-              <ellipse cx="24" cy="48" rx="15" ry="12" fill="#3f5f96" />
-            </svg>
-            <svg v-else-if="p.art === 'wang'" viewBox="0 0 48 48" aria-hidden="true">
-              <rect width="48" height="48" fill="#f7dfe4" />
-              <circle cx="24" cy="20" r="10" fill="#f7d2b0" />
-              <path d="M13 19 Q13 8 24 8 Q35 8 35 19 Q31 12 24 12 Q17 12 13 19 Z" fill="#5a3a2a" />
-              <rect x="12" y="16" width="5" height="16" rx="2.5" fill="#5a3a2a" />
-              <rect x="31" y="16" width="5" height="16" rx="2.5" fill="#5a3a2a" />
-              <circle cx="20" cy="20" r="1" fill="#333" />
-              <circle cx="28" cy="20" r="1" fill="#333" />
-              <ellipse cx="24" cy="48" rx="14" ry="11" fill="#d76a8a" />
-            </svg>
-            <template v-else>{{ p.name.slice(0, 1) }}</template>
+                        <template v-else>{{ p.name.slice(0, 1) }}</template>
           </span>
 
           <div class="c-fbody">
@@ -468,28 +448,7 @@ onMounted(async () => {
             <div v-if="p.imgs.length" class="c-fimgs">
               <span v-for="(im, i) in p.imgs" :key="i" class="c-fimg">
                 <img v-if="im.src" :src="im.src" alt="" />
-                <svg v-else-if="im.art === 'm1'" viewBox="0 0 60 60" aria-hidden="true">
-                  <rect width="60" height="60" fill="#8fc7ee" />
-                  <circle cx="45" cy="15" r="8" fill="#fff3b0" />
-                  <path d="M0 60L25 22L50 60Z" fill="#5b9e6b" />
-                  <path d="M20 60L42 28L60 60Z" fill="#3f7d52" />
-                </svg>
-                <svg v-else-if="im.art === 'm2'" viewBox="0 0 60 60" aria-hidden="true">
-                  <rect width="60" height="60" fill="#a9d8f0" />
-                  <path d="M0 45 Q15 30 30 45 T60 45 V60 H0Z" fill="#6f9fb5" />
-                  <path d="M10 20l4-8 4 8-4 4z" fill="#fff" />
-                </svg>
-                <svg v-else-if="im.art === 'm3'" viewBox="0 0 60 60" aria-hidden="true">
-                  <rect width="60" height="60" fill="#bfe3f5" />
-                  <path d="M0 60 Q30 10 60 60Z" fill="#4e8a5e" />
-                  <circle cx="30" cy="18" r="6" fill="#fff2a8" />
-                </svg>
-                <svg v-else-if="im.art === 'coffee'" viewBox="0 0 120 60" aria-hidden="true">
-                  <rect width="120" height="60" fill="#e8d5b7" />
-                  <ellipse cx="60" cy="34" rx="26" ry="18" fill="#fff" />
-                  <ellipse cx="60" cy="34" rx="20" ry="13" fill="#a86b3c" />
-                  <path d="M52 34q8-10 16 0" stroke="#fff" stroke-width="3" fill="none" />
-                </svg>
+                <NcIcon v-else name="image" :size="54" />
               </span>
             </div>
 
@@ -501,10 +460,10 @@ onMounted(async () => {
               <span class="c-ftime">{{ p.time }}</span>
               <span class="c-fact">
                 <button class="c-fact__btn" aria-label="查看动态与点赞" @click="openPost(p.id)">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 21s-8-4.8-8-10a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 11c0 5.2-8 10-8 10z"/></svg>
+                  <NcIcon name="heart" :size="18" />
                 </button>
                 <button class="c-fact__btn" aria-label="查看评论" @click="openPost(p.id)">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 11.5a8 8 0 0 1-9 8 8 8 0 0 1-3-.6L4 20l1.2-3.6A8 8 0 0 1 12 3.5a8 8 0 0 1 9 8z"/></svg>
+                  <NcIcon name="message-square" :size="18" />
                 </button>
               </span>
             </div>
@@ -519,7 +478,6 @@ onMounted(async () => {
         v-else
         icon="inbox"
         :title="t('circle.empty.title')"
-        :description="t('circle.empty.sub')"
         :action-label="t('circle.empty.postFirst')"
         @action="goPost"
       />
@@ -570,6 +528,13 @@ onMounted(async () => {
 .c-cover { height: 210px; position: relative; background: var(--brand-deep-bg); } /* #1063：不要 overflow:hidden，否则压在封面右下、下探 -24px 的头像会被裁掉 */
 .c-cover__art, .c-cover__img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .c-cover__img { object-fit: cover; }
+.c-cover__art { overflow: hidden; background: #EAF1FF; }
+.c-cover__sun { position: absolute; left: 76.9%; top: 26.7%; width: 84px; height: 84px; transform: translate(-50%, -50%); border-radius: 50%; background: #FFF3D6; opacity: .32; }
+.c-cover__sun::after { content: ''; position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; transform: translate(-50%, -50%); border-radius: 50%; background: #FFD98A; }
+.c-cover__layer { position: absolute; left: 0; right: 0; bottom: 0; }
+.c-cover__layer--far { height: 58%; background: #BFD2F0; opacity: .92; clip-path: polygon(0 74%, 17% 48%, 31% 58%, 42% 22%, 54% 44%, 62% 30%, 77% 52%, 93% 32%, 100% 28%, 100% 100%, 0 100%); }
+.c-cover__layer--mid { height: 42%; background: #7E9CC9; opacity: .96; clip-path: polygon(0 66%, 19% 43%, 31% 57%, 43% 26%, 54% 52%, 66% 36%, 79% 60%, 91% 45%, 100% 52%, 100% 100%, 0 100%); }
+.c-cover__layer--near { height: 22%; background: #3E5D86; clip-path: polygon(0 58%, 19% 34%, 31% 54%, 45% 22%, 58% 52%, 69% 36%, 82% 58%, 100% 42%, 100% 100%, 0 100%); }
 .c-cover__change { position: absolute; top: 10px; right: 12px; z-index: 2; display: inline-flex; align-items: center; gap: 4px; padding: 5px 9px; border: 0; border-radius: 999px; background: rgba(0, 0, 0, .34); color: #fff; font-size: calc(12px * var(--font-scale)); font-family: inherit; line-height: 1; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .c-cover__change:active { background: rgba(0, 0, 0, .5); }
 .c-cover__me { position: absolute; z-index: 3; right: 14px; bottom: -24px; display: flex; align-items: flex-end; gap: 8px; }

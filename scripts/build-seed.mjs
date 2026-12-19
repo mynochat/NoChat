@@ -55,7 +55,8 @@ if (existsSync(svgPath)) {
 // 安全内联：把 JS 里可能出现的 </script> 拆开，避免提前闭合标签
 const safeJs = js.replace(/<\/script>/gi, '<\\/script>')
 
-const headInject = `<style>${css}</style><script>window.__NC_SEED__=true;${logoAssign}${logoRuntime}<\/script>`
+const themePreset = `<script>(function(){try{var p=localStorage.getItem('nochat-theme');var dark=p==='dark'||(p!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=dark?'dark':'light';}catch(e){document.documentElement.dataset.theme='light';}})();<\/script>`
+const headInject = `${themePreset}<style>${css}</style><script>window.__NC_SEED__=true;${logoAssign}${logoRuntime}<\/script>`
 html = html.replace('</head>', `${headInject}</head>`)
 // 关键：JS 字符串里可能含 "</body>"（Vue 编译产物里有 I===</body> 的比较），
 // 必须替换最后一个 </body>，否则脚本被腰斩。

@@ -5,6 +5,7 @@
 // 收到 answer 且 ICE 连通后才显示「已接通」并开始计时。未接通不谎报。
 // 被叫端由 App.vue 的来电浮层接听后跳转进来，此时会话已建立，本页只挂 UI。
 // 媒体点对点直连，不经中继；信令密文封装，中继只见密文与路由标签。
+import NcIcon from '../components/NcIcon.vue'
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAppStore } from '../stores/app'
@@ -99,18 +100,9 @@ const statusText = computed(() => {
   }
 })
 
-/** 层 0：主叫等待时的诚实提示 + 超时后的预约建议。 */
-const connectingHint = computed(() => {
-  if (status.value !== 'connecting') return ''
-  if (connectSeconds.value <= 3) return '正在等待对方接听…'
-  if (connectSeconds.value <= 10) return '对方可能需要几秒收到来电通知'
-  return '对方可能不在手机旁，稍后会看到未接来电'
-})
-
 /** 主叫超时后显示：预约通话 + 重拨。 */
 const showRetry = computed(() => !isGroup.value && !isIncoming.value && (status.value === 'ended' || status.value === 'error'))
 
-const connectSeconds = ref(0)
 const callQuality = ref<CallQuality>('unknown')
 let offQuality: (() => void) | null = null
 
@@ -122,17 +114,6 @@ const qualityText = computed(() => {
     default: return ''
   }
 })
-let connectTimer: number | undefined
-function startConnectClock() {
-  connectSeconds.value = 0
-  if (connectTimer) clearInterval(connectTimer)
-  connectTimer = window.setInterval(() => { connectSeconds.value++ }, 1000)
-}
-function stopConnectClock() {
-  if (connectTimer) { clearInterval(connectTimer); connectTimer = undefined }
-  connectSeconds.value = 0
-}
-
 /** 重拨：发完 offer 回到等待（保留媒体，重建 pc）。 */
 function retry() {
   status.value = 'connecting'
@@ -159,8 +140,6 @@ function stopTimer() {
 
 function applyState(s: CallState) {
   status.value = s
-  if (s === 'connecting') startConnectClock()
-  else stopConnectClock()
   if (s === 'connected' && !startedAt) {
     startedAt = Date.now()
     seconds.value = 0
@@ -387,7 +366,6 @@ async function doStartOutgoing() {
 
 onUnmounted(() => {
   stopTimer()
-  stopConnectClock()
   if (isGroup.value) {
     offGroupState?.(); offGroupLocal?.(); offGroupRemote?.()
     offGroupParticipants?.(); offGroupNotice?.(); offGroupEnded?.()
@@ -407,7 +385,7 @@ onUnmounted(() => {
     <!-- 语音：白底顶栏「语音通话」左返回 -->
     <header v-if="!isVideo" class="call__nav">
       <button class="call__back" :aria-label="t('aria.back')" @click="backToChat">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg>
+        <NcIcon name="arrow-left" :size="22" />
       </button>
       <span class="call__ttl">{{ isGroup ? '群通话' : t('call.voice') }}</span>
       <span class="call__act" />
@@ -476,20 +454,22 @@ onUnmounted(() => {
     <!-- 操作条 -->
     <div class="call__acts">
       <button class="call__btn" :class="{ 'call__btn--on': !muted }" :aria-label="t('call.mute')" @click="toggleMute">
-        <svg v-if="!muted" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
-        <svg v-else width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="1" y1="1" x2="23" y2="23"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"/><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"/><line x1="12" y1="19" x2="12" y2="23"/></svg>
+        <NcIcon v-if="!muted" name="mic" :size="24" />
+        <NcIcon v-else name="mic-off" :size="24" />
       </button>
       <button class="call__btn" :class="{ 'call__btn--on': speakerOn }" :aria-label="t('call.speaker')" @click="toggleSpeaker">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+        <NcIcon v-if="speakerOn" name="volume-2" :size="24" />
+        <NcIcon v-else name="volume-x" :size="24" />
       </button>
       <button v-if="isVideo" class="call__btn" :class="{ 'call__btn--on': flipped }" :aria-label="t('call.flip')" @click="toggleFlip">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        <NcIcon name="video" :size="24" />
       </button>
       <button class="call__btn call__btn--switch" :aria-label="isVideo ? '切到语音' : '切到视频'" @click="switchMode">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="M22 8l-6 4 6 4V8z"/></svg>
+        <NcIcon v-if="isVideo" name="video-off" :size="24" />
+        <NcIcon v-else name="video" :size="24" />
       </button>
       <button class="call__btn call__btn--hang" :aria-label="t('call.hangup')" @click="hangup">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+        <NcIcon name="phone-off" :size="24" />
       </button>
     </div>
 
@@ -549,7 +529,6 @@ onUnmounted(() => {
 .call__stat { margin-top: 10px; font-size: calc(14px * var(--font-scale)); color: var(--muted); }
 .call__stat.is-connected { color: var(--primary); }
 .call__stat.is-error, .call__stat.is-ended { color: var(--danger); }
-.call__hint { margin-top: 6px; font-size: calc(12px * var(--font-scale)); color: var(--text-tertiary); }
 .call__quality { margin-left: 8px; padding: 1px 8px; border-radius: 4px; background: var(--primary-soft); color: var(--primary); font-size: calc(11px * var(--font-scale)); font-weight: 500; }
 .call__retry { display: flex; gap: 12px; margin-top: 20px; }
 .call__retry-btn { min-width: 112px; height: 40px; border: 1px solid var(--border-strong); border-radius: 20px; background: var(--surface); color: var(--text-secondary); font-size: calc(14px * var(--font-scale)); cursor: pointer; }

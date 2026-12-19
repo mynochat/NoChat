@@ -210,13 +210,13 @@ function goInstallGuide() { router.replace('/install?mode=desktop') }
           <aside class="pcw-brand__left">
             <span class="pcw-brand__eyebrow">一种更安静的聊天方式</span>
             <h1 class="pcw-brand__h1">想聊就聊<br />去中心化 永不封号</h1>
-            <div class="pcw-brand__angry">
+            <div class="pcw-brand__angry" style="display:none">
               <p>某些平台，动不动就封号、禁言。</p>
               <p>这不能说，那不能做。</p>
               <p>这不能发，那不能转。</p>
               <p>聊个天——凭什么要看别人的脸色？</p>
             </div>
-            <p class="pcw-brand__shout">我们受够了！NoChat！<br />我们的聊天自己做主！</p>
+            <p class="pcw-brand__shout" style="display:none">我们受够了！NoChat！<br />我们的聊天自己做主！</p>
             <ul class="pcw-brand__feats">
               <li><NcIcon name="lock" :size="18" /><span>密文传输，不设服务器</span></li>
               <li><NcIcon name="users" :size="18" /><span>好友聊天，不受监管</span></li>
@@ -234,8 +234,8 @@ function goInstallGuide() { router.replace('/install?mode=desktop') }
 
             <!-- 已安装成功态（NC-415/416） -->
             <div v-if="installed" class="pcw-guide__done pcw-brand__done">
-              <p>✓ 已安装到这台电脑，请从桌面或开始菜单打开 NoChat</p>
-              <p class="pcw-guide__done-sub">安装后每次从桌面图标打开，独立窗口运行；本页可以关闭。</p>
+              <p><NcIcon name="check" :size="18" /> 已安装到这台电脑，请从桌面或开始菜单打开 NoChat</p>
+              <p class="pcw-guide__done-sub" style="display:none">安装后每次从桌面图标打开，独立窗口运行；本页可以关闭。</p>
               <button class="install__link" @click="continueToLogin">已在独立窗口打开？直接接入已有身份 →</button>
             </div>
             <template v-else>
@@ -281,7 +281,7 @@ function goInstallGuide() { router.replace('/install?mode=desktop') }
       </div>    </template>
     <template v-else>
     <h2 class="install__h2">{{ envTitle }}</h2>
-    <p class="install__tag">{{ envSub }}</p>
+    <p class="install__tag" style="display:none">{{ envSub }}</p>
 
     <!-- 主按钮按环境给三套文案（NC-400/401/402）：没有可用安装接口时宁可不给按钮，也不假装能装 -->
     <button v-if="showMainCta" class="install__main" :disabled="busy" @click="onMainCta">
@@ -292,17 +292,17 @@ function goInstallGuide() { router.replace('/install?mode=desktop') }
       {{ t('install.done') }}
     </button>
 
-    <p v-if="envHint" class="install__hint">{{ envHint }}</p>
+    <p v-if="envHint" class="install__hint" style="display:none">{{ envHint }}</p>
     <p v-if="note" class="install__hint">{{ note }}</p>
     <div v-if="stepsVisible" class="install__steps">
       <p class="install__steps-title">{{ guide.title }}</p>
       <ol>
         <li v-for="(step, i) in guide.steps" :key="i">{{ step }}</li>
       </ol>
-      <p v-if="guide.note" class="install__hint">{{ guide.note }}</p>
+      <p v-if="guide.note" class="install__hint" style="display:none">{{ guide.note }}</p>
     </div>
 
-    <div class="install__note">
+    <div class="install__note" style="display:none">
       <NcIcon name="shield" :size="18" class="install__note-ico" />
       <div class="install__note-body">
         <span>{{ envNote1 }}</span>
@@ -339,6 +339,7 @@ function goInstallGuide() { router.replace('/install?mode=desktop') }
   width: calc(100% - 16px); min-height: 48px; margin-top: 56px;
   display: flex; align-items: center; justify-content: center; gap: 6px;
   background: var(--primary); color: var(--on-primary); border: none; border-radius: 12px;
+  -webkit-appearance: none; appearance: none;
   font-size: calc(16px * var(--font-scale)); font-weight: 600; font-family: inherit; cursor: pointer;
 }
 .install__main--done { background: #ededed; color: #111318; }
@@ -409,7 +410,7 @@ function goInstallGuide() { router.replace('/install?mode=desktop') }
 .pcw-brand__logo { width: 72px; height: 72px; border-radius: 16px; display:block; }
 .pcw-brand__name { margin-top: 10px; font-size: calc(22px * var(--font-scale)); font-weight: 800; color:#111318; }
 .pcw-brand__slogan { margin-top: 4px; font-size: calc(13px * var(--font-scale)); color:#7e858f; }
-.pcw-brand__cta { margin-top: 26px; width: 100%; max-width: 420px; height: 48px; border:0; border-radius:12px; background:#2f6fed; color:#fff; font:inherit; font-size: calc(16px * var(--font-scale)); font-weight:600; cursor:pointer; }
+.pcw-brand__cta { margin-top: 26px; width: 100%; max-width: 420px; height: 48px; border:0; border-radius:12px; background:#2f6fed; color:#fff; font:inherit; -webkit-appearance:none; appearance:none; font-size: calc(16px * var(--font-scale)); font-weight:600; cursor:pointer; }
 .pcw-brand__cta:disabled { opacity:.6; cursor:default; }
 .pcw-brand__download { margin-top: 10px; width: 100%; max-width: 420px; height: 42px; display:flex; align-items:center; justify-content:center; border:1px solid #2f6fed; border-radius:12px; color:#2f6fed; text-decoration:none; font-size: calc(14px * var(--font-scale)); font-weight:600; background:#fff; }
 .pcw-brand__download:hover { background:#f2f7ff; }

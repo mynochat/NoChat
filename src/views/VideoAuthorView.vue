@@ -116,7 +116,7 @@ function openVideo(q: string): void {
           <span class="va-thumb">
             <video v-if="v.remoteUrl" :src="frameSrc(v.remoteUrl)" muted playsinline preload="metadata"></video>
             <span class="va-play" aria-hidden="true">
-              <svg width="10" height="12" viewBox="0 0 10 12" fill="currentColor"><path d="M0 0l10 6-10 6z"/></svg>
+              <NcIcon name="play" :size="14" />
             </span>
             <span class="va-dur">{{ fmtDuration(v.durationSec) }}</span>
           </span>
@@ -238,7 +238,7 @@ function openVideo(q: string): void {
   background: rgba(11, 13, 16, 0.6);
   color: #fff;
 }
-.va-play svg { margin-left: 1px; }
+.va-play svg { width: 14px; height: 14px; margin-left: 1px; }
 .va-dur {
   position: absolute;
   right: 6px;

@@ -21,6 +21,14 @@ const showManage = ref(false)
 const showEntries = ref(false) // W3：群聊页四入口菜单（资料/公告/成员/管理）
 const showInvite = ref(false)
 const toast = ref('')
+const pendingConfirm = ref<{ kind: 'rotate' | 'leave' | 'kick'; pub?: string } | null>(null)
+const confirmText = computed(() => {
+  const action = pendingConfirm.value
+  if (!action) return ''
+  if (action.kind === 'rotate') return t('group.chat.rotateKeyConfirm')
+  if (action.kind === 'leave') return t('group.chat.leaveConfirm')
+  return t('group.chat.kickConfirm')
+})
 const recording = ref(false)
 const recordingSeconds = ref(0)
 const listEl = ref<HTMLElement | null>(null)
@@ -118,15 +126,25 @@ function startEditName() { nameDraft.value = groupName.value; editingName.value 
 async function saveName() { await store.renameGroup(gid.value, nameDraft.value); editingName.value = false; flash(t('group.chat.nameUpdated')) }
 function startEditAnn() { annDraft.value = announcement.value; editingAnn.value = true }
 async function saveAnn() { await store.setGroupAnnouncement(gid.value, annDraft.value); editingAnn.value = false; flash(t('group.chat.noticeUpdated')) }
-async function rotateKey() {
-  if (!confirm(t('group.chat.rotateKeyConfirm'))) return
-  const ok = await store.rotateGroupKey(gid.value)
-  flash(ok ? t('group.chat.keyRotated') : t('group.chat.keyRotateFail'))
-}
-async function leave() {
-  if (!confirm(t('group.chat.leaveConfirm'))) return
-  await store.leaveGroup(gid.value)
-  router.push('/messages')
+function rotateKey() { pendingConfirm.value = { kind: 'rotate' } }
+function leave() { pendingConfirm.value = { kind: 'leave' } }
+async function doConfirm() {
+  const action = pendingConfirm.value
+  pendingConfirm.value = null
+  if (!action) return
+  if (action.kind === 'rotate') {
+    const ok = await store.rotateGroupKey(gid.value)
+    flash(ok ? t('group.chat.keyRotated') : t('group.chat.keyRotateFail'))
+    return
+  }
+  if (action.kind === 'leave') {
+    await store.leaveGroup(gid.value)
+    router.push('/messages')
+    return
+  }
+  if (!action.pub) return
+  const ok = await store.kick(gid.value, action.pub)
+  flash(ok ? t('group.chat.kicked') : t('group.chat.kickFail'))
 }
 
 function blobToDataUrl(blob: Blob): Promise<string> {
@@ -207,11 +225,7 @@ const chatTimeLabel = computed(() => {
   return `${day} ${pad(d.getHours())}:${pad(d.getMinutes())}`
 })
 
-async function kick(pub: string) {
-  if (!confirm(t('group.chat.kickConfirm'))) return
-  const ok = await store.kick(gid.value, pub)
-  flash(ok ? t('group.chat.kicked') : t('group.chat.kickFail'))
-}
+function kick(pub: string) { pendingConfirm.value = { kind: 'kick', pub } }
 async function invite(pub: string) {
   try { await store.invite(gid.value, pub); showInvite.value = false; flash(t('group.chat.invited')) }
   catch { flash(t('group.chat.inviteFail')) }
@@ -227,7 +241,7 @@ onMounted(async () => {
   await loadRoles()
   await store.loadMessages(gid.value)
   scrollBottom()
-  // group-leave 兜底路由以 ?sub=leave 跳到本页，自动触发既有退群确认（走系统 confirm，与画布一致）
+  // group-leave 兜底路由以 ?sub=leave 跳到本页，自动触发页内退群确认
   if (route.query.sub === 'leave' && gid.value) void leave()
 })
 onUnmounted(() => { if (timer) window.clearInterval(timer); if (recorder?.state === 'recording') recorder.stop() })
@@ -260,6 +274,10 @@ onUnmounted(() => { if (timer) window.clearInterval(timer); if (recorder?.state 
       <div class="nc-u-clickable-title" @click="showManage = true">
         <div class="nc-header__title">{{ groupName }} <span class="nc-header__sub">{{ t('group.memberCount', { count: memberCount }) }}</span></div>
       </div>
+      <div class="nc-header__actions">
+        <button type="button" class="nc-icon-btn" :aria-label="t('call.video')" @click="router.push(`/call/${gid}?video=1`)"><NcIcon name="video" :size="22" /></button>
+        <button type="button" class="nc-icon-btn" :aria-label="t('call.voice')" @click="router.push(`/call/${gid}`)"><NcIcon name="phone" :size="22" /></button>
+      </div>
     </header>
 
     <div ref="listEl" class="nc-chat__messages">
@@ -267,7 +285,6 @@ onUnmounted(() => { if (timer) window.clearInterval(timer); if (recorder?.state 
       <NcEmptyState
         v-if="!store.messages.length"
         :title="t('group.chat.emptyTitle')"
-        :description="t('group.chat.emptyDesc')"
         :action-label="t('group.chat.inviteButton')"
         icon="message-square"
         @action="showInvite = true"
@@ -282,7 +299,7 @@ onUnmounted(() => { if (timer) window.clearInterval(timer); if (recorder?.state 
             <img v-if="m.media?.dataUrl" :src="m.media.dataUrl" :alt="t('group.chat.imageAlt')" /><span v-else>{{ t('group.chat.imagePlaceholder') }}</span>
           </div>
           <button v-else-if="m.type === 'voice'" class="nc-bubble nc-voice" @click="playVoice(m)">
-            <span class="nc-voice__play"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span>
+            <span class="nc-voice__play"><NcIcon name="play" :size="16" /></span>
             <span>{{ voiceLabel(m) }}</span>
           </button>
           <div v-else class="nc-bubble">{{ m.plaintext || t('group.chat.messagePlaceholder') }}</div>
@@ -294,14 +311,14 @@ onUnmounted(() => { if (timer) window.clearInterval(timer); if (recorder?.state 
       <div v-if="recording" class="nc-compose__recording">{{ t('group.chat.recording', { n: recordingSeconds }) }}</div>
       <div class="nc-compose__row">
         <button class="nc-icon-btn" aria-label="表情" @click="showEmoji = !showEmoji">
-          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c.9 1.1 2.1 1.7 3.5 1.7s2.6-.6 3.5-1.7"/><path d="M9 9.5h.01M15 9.5h.01"/></svg>
+          <NcIcon name="smile" :size="26" />
         </button>
         <label class="nc-icon-btn nc-u-cursor" aria-label="图片">
-          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 17 5-5 4 4 3-3 4 4"/></svg>
+          <NcIcon name="image" :size="26" />
           <input type="file" accept="image/*" class="nc-u-hidden" @change="onImage" />
         </label>
         <button class="nc-icon-btn" :class="{ 'nc-u-danger': recording }" aria-label="语音" @click="toggleRecord">
-          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+          <NcIcon name="mic" :size="26" />
         </button>
         <textarea v-model="draft" class="nc-compose__input" rows="1" :placeholder="t('group.chat.placeholder')" @keydown.enter.exact.prevent="sendText" />
         <button class="nc-btn nc-btn--primary nc-btn--sm" :disabled="!draft.trim()" @click="sendText">{{ t('chat.send') }}</button>
@@ -312,7 +329,7 @@ onUnmounted(() => { if (timer) window.clearInterval(timer); if (recorder?.state 
     </div>
 
     <!-- #1093：页眉不放图标；群聊功能入口改为页内右下角悬浮按钮 -->
-    <button type="button" class="g-entries-fab" aria-label="群聊功能" @click="showEntries = true">群聊功能</button>
+    <button type="button" class="g-entries-fab" aria-label="群聊功能" @click="showEntries = true"><NcIcon name="more-horizontal" :size="20" /></button>
 
     <!-- 群管理抽屉 -->
     <div v-if="showManage" class="nc-overlay" @click.self="showManage = false">
@@ -383,6 +400,16 @@ onUnmounted(() => { if (timer) window.clearInterval(timer); if (recorder?.state 
       </div>
     </div>
 
+    <div v-if="pendingConfirm" class="nc-modal-scrim" @click.self="pendingConfirm = null">
+      <div class="nc-modal">
+        <p class="nc-modal__text">{{ confirmText }}</p>
+        <div class="nc-modal__actions">
+          <button class="nc-btn nc-btn--ghost" @click="pendingConfirm = null">{{ t('common.cancel') }}</button>
+          <button class="nc-btn nc-btn--primary" @click="doConfirm">{{ t('common.confirm') }}</button>
+        </div>
+      </div>
+    </div>
+
     <div v-if="toast" class="nc-toast">{{ toast }}</div>
   </section>
 </template>
@@ -408,7 +435,7 @@ onUnmounted(() => { if (timer) window.clearInterval(timer); if (recorder?.state 
 
 .g-body { padding: 16px; }
 .nc-page--chat { position: relative; }
-.g-entries-fab { position: absolute; right: 12px; bottom: calc(118px + var(--safe-bottom, 0px)); z-index: 5; padding: 6px 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text-secondary); font-size: var(--font-xs); font-family: inherit; box-shadow: 0 4px 14px rgba(0, 0, 0, .12); cursor: pointer; }
+.g-entries-fab { position: absolute; right: 12px; bottom: calc(118px + var(--safe-bottom, 0px)); z-index: 5; display: inline-flex; align-items: center; justify-content: center; padding: 6px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text-secondary); font-size: var(--font-xs); font-family: inherit; box-shadow: 0 4px 14px rgba(0, 0, 0, .12); cursor: pointer; }
 .nc-bubble--image img { border-radius: 8px; }
 </style>
 

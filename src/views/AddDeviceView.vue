@@ -479,19 +479,11 @@ onUnmounted(() => { cancelWait?.(); stopTick(); stopScan() })
     </header>
 
     <div class="nc-page__body nc-page__scroll nc-u-p-4">
-      <!-- ========== 默认：老设备打开相机扫对方二维码 ========== -->
       <template v-if="role === 'scan'">
         <div class="nc-card">
           <div class="nc-dev-scan-frame">
             <video v-show="scanState === 'scanning'" ref="videoEl" class="nc-dev-scan-video" playsinline muted></video>
-            <svg v-if="scanState !== 'scanning'" class="nc-dev-scan-ghost" viewBox="0 0 100 100" aria-hidden="true">
-              <rect x="8" y="8" width="30" height="30" rx="3" fill="currentColor" />
-              <rect x="62" y="8" width="30" height="30" rx="3" fill="currentColor" />
-              <rect x="8" y="62" width="30" height="30" rx="3" fill="currentColor" />
-              <rect x="46" y="46" width="8" height="8" fill="currentColor" />
-              <rect x="62" y="62" width="8" height="8" fill="currentColor" />
-              <rect x="78" y="78" width="14" height="14" fill="currentColor" />
-            </svg>
+            <NcIcon v-if="scanState !== 'scanning'" name="qr-code" :size="54" class="nc-dev-scan-ghost" />
             <div v-if="scanState !== 'denied' && scanState !== 'unsupported' && scanState !== 'failed'" class="nc-dev-scan-line"></div>
           </div>
 
@@ -509,23 +501,18 @@ onUnmounted(() => { cancelWait?.(); stopTick(); stopScan() })
           <button class="nc-btn nc-btn--ghost nc-btn--block nc-u-mt-2" @click="showMyQr">显示登录码</button>
         </div>
       </template>
-
-      <!-- ========== 发起页：新设备出登录码（批1 设计稿 NC-331/332 等待扫描 / NC-339/340 已过期） ========== -->
       <template v-else-if="role === 'new' || role === 'init'">
         <div class="nc-card nc-u-center nc-login-code">
           <template v-if="expired">
             <h2 class="nc-dev-lead">二维码已过期</h2>
-            <p class="nc-hint nc-u-hint-flush">出于安全，过期码不可再用，请刷新后重新扫码。</p>
             <button class="nc-btn nc-btn--primary nc-btn--block nc-u-mt-4" @click="restart">刷新二维码</button>
             <button class="nc-btn nc-btn--secondary nc-btn--block nc-u-mt-2" @click="goInput">输入身份码登录</button>
           </template>
           <template v-else>
             <h2 class="nc-dev-lead">扫码登录</h2>
-            <p class="nc-hint nc-u-hint-flush">请用手机上的 NoChat 扫一扫下方二维码</p>
-
             <div class="nc-qr nc-u-mt-3">
               <img v-if="qr" :src="qr" alt="登录二维码，请用手机 NoChat 扫一扫" />
-              <div v-else class="nc-login-code__loading">···</div>
+              <div v-else class="nc-login-code__loading"><NcIcon name="loader-circle" :size="32" /></div>
             </div>
             <div class="nc-login-code__time" role="timer" aria-live="off">{{ countdown }}</div>
             <p class="nc-hint nc-u-hint-flush">二维码 3 分钟内有效 · 仅限单次使用</p>
@@ -539,9 +526,6 @@ onUnmounted(() => { cancelWait?.(); stopTick(); stopScan() })
           </template>
         </div>
       </template>
-
-      <!-- ========== 新设备：收到载荷后，核对两端 12 词身份码是否一致（NC-151/152） ========== -->
-      <!-- ========== 电脑侧：手机确认后自动完成登录（#947 极简版） ========== -->
       <template v-else-if="role === 'verify'">
         <div class="nc-card nc-u-center nc-dev-confirm">
           <h2 class="nc-dev-lead">登录确认</h2>
@@ -550,8 +534,6 @@ onUnmounted(() => { cancelWait?.(); stopTick(); stopScan() })
           <button class="nc-btn nc-btn--ghost nc-btn--block nc-u-mt-2" @click="rejectMatch">不是本人操作，取消</button>
         </div>
       </template>
-
-      <!-- ========== 手机确认（#947 极简版）：只问是否登录，其他全部省略 ========== -->
       <template v-else-if="role === 'approve'">
         <div class="nc-card nc-u-center nc-dev-confirm">
           <div class="nc-dev-confirm__icon"><NcIcon name="shield" :size="28" /></div>
@@ -564,8 +546,6 @@ onUnmounted(() => { cancelWait?.(); stopTick(); stopScan() })
           <button class="nc-btn nc-btn--ghost nc-btn--block nc-u-mt-2" @click="router.replace('/messages')">取消</button>
         </div>
       </template>
-
-      <!-- ========== 完成 / 出错 ========== -->
       <template v-else-if="role === 'done'">
         <div class="nc-invite">
           <div class="nc-invite__ok">
@@ -618,8 +598,6 @@ onUnmounted(() => { cancelWait?.(); stopTick(); stopScan() })
 .nc-dev-confirm .nc-sas { margin-top: 20px; }
 .nc-dev-more { margin: 18px 2px 0; padding-top: 12px; border-top: 1px solid var(--border, #ececf0); text-align: left; }
 .nc-dev-more > summary { padding: 4px 0; font-size: calc(12px * var(--font-scale)); color: var(--text-tertiary); cursor: pointer; list-style: none; text-align: center; }
-.nc-dev-more > summary::after { content: ' ▾'; }
-.nc-dev-more[open] > summary::after { content: ' ▴'; }
 .nc-dev-more .nc-dev-phrase { margin-top: 10px; }
 .nc-login-code__links { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; font-size: calc(12px * var(--font-scale)); }
 .nc-login-code__dot { color: var(--text-tertiary); }

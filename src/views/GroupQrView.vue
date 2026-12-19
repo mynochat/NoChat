@@ -66,14 +66,9 @@ onMounted(async () => {
         <div class="g-qr">
           <img v-if="qr" :src="qr" :alt="t('group.qr.alt', { name: groupName })" />
           <div v-else class="g-qr__ph" aria-hidden="true">
-            <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-              <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/>
-              <rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM19 14h2M14 19h3M19 17v4"/>
-            </svg>
+            <NcIcon name="qr-code" :size="64" />
           </div>
         </div>
-        <p class="g-card__lead">{{ t('group.qr.joinHint') }}</p>
-        <p class="g-card__note">{{ t('group.qr.validity') }}</p>
         <p v-if="error" class="g-card__note g-error">{{ error }}</p>
       </div>
 
@@ -103,7 +98,6 @@ onMounted(async () => {
 .g-qr img { display: block; width: 170px; height: 170px; }
 .g-qr__ph { width: 170px; height: 170px; display: flex; align-items: center; justify-content: center; color: var(--qr-fg); }
 
-.g-card__lead { margin: 0; font-size: calc(14px * var(--font-scale)); color: var(--text-secondary); text-align: center; }
 .g-error { color: var(--danger); }
 .g-card__note { margin: 0; font-size: var(--font-xs); color: var(--text-tertiary); text-align: center; }
 

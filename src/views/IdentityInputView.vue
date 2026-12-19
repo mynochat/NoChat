@@ -103,10 +103,10 @@ onUnmounted(() => { phrase.value = '' })
       </button>
 
       <h2 class="nc-subpage__h2">{{ t('identity.import.manual') }}</h2>
-      <div class="nc-subpage__lead">{{ t('identity.input.lead') }}</div>
+      <div class="nc-subpage__lead" style="display:none">{{ t('identity.input.lead') }}</div>
 
       <button class="nc-paste-btn" @click="paste">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="3" width="8" height="4" rx="1.5"/><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/></svg>
+        <NcIcon name="clipboard" :size="18" />
         {{ t('identity.import.paste') }}
       </button>
 
@@ -130,7 +130,7 @@ onUnmounted(() => { phrase.value = '' })
       </button>
 
       <!-- 诚实边界：接上以后通讯录会跟过来，聊天记录不会 -->
-      <div class="nc-honest nc-u-mt-5">
+      <div class="nc-honest nc-u-mt-5" style="display:none">
         <p class="nc-honest__lead">{{ t('common.honest.lead') }}</p>
         <p>{{ honestParts[0] }}<strong>{{ honestParts[1] }}</strong>{{ honestParts[2] }}</p>
         <p>{{ t('common.honest.loseWarning') }}</p>

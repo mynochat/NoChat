@@ -38,6 +38,7 @@ async function redial(m: MissedCall) {
 }
 const allMessages = ref<Message[]>([])
 const searchQuery = ref('')
+const searchInput = ref<HTMLInputElement | null>(null)
 const toast = ref('')
 
 function flash(msg: string, ms = 3000) {
@@ -196,6 +197,14 @@ onUnmounted(() => {
   <section class="nc-page nc-page--list nc-msg-page">
     <header class="nc-header nc-header--top">
       <span class="nc-header__title">NoChat</span>
+      <div class="nc-header__actions">
+        <button type="button" class="nc-icon-btn" :aria-label="t('common.search')" @click="searchInput?.focus()">
+          <NcIcon name="search" :size="22" />
+        </button>
+        <button type="button" class="nc-icon-btn" :aria-label="t('aria.newChat')" @click="showMenu = true">
+          <NcIcon name="plus" :size="22" />
+        </button>
+      </div>
     </header>
 
     <!-- 连不上转话站：如实告诉用户现在收不到新消息，并给一条能走的路（方案 §5 / §6.3） -->
@@ -209,7 +218,7 @@ onUnmounted(() => {
     <div class="nc-page__body">
       <label class="nc-search nc-u-mb-3">
         <NcIcon name="search" :size="18"  />
-        <input v-model="searchQuery" type="search" :placeholder="t('msg.search.placeholder')" :aria-label="t('common.search')" />
+        <input ref="searchInput" v-model="searchQuery" type="search" :placeholder="t('msg.search.placeholder')" :aria-label="t('common.search')" />
       </label>
 
       <ul v-if="!q" class="nc-list nc-u-mb-3">
@@ -254,17 +263,16 @@ onUnmounted(() => {
           v-if="q && !matchedContacts.length && !matchedGroups.length && !matchedMessages.length"
           icon="search"
           :title="t('msg.noResult')"
-          :description="t('msg.tryAnother')"
         />
         <template v-if="matchedContacts.length">
           <div class="nc-section-title">{{ t('msg.privateChat') }}</div>
           <!-- 层 0：未接来电（一键回拨） -->
       <div v-if="missedCalls.length" class="nc-missed-calls">
         <div v-for="m in missedCalls" :key="m.sid" class="nc-missed-call" role="button" tabindex="0" @click="redial(m)">
-          <NcIcon class="nc-missed-call__ico" :name="m.video ? 'video' : 'phone'" :size="16" />
+          <NcIcon class="nc-missed-call__ico" :name="m.video ? 'video-missed' : 'phone-missed'" :size="20" />
           <span class="nc-missed-call__body">
             <span class="nc-missed-call__title">{{ missedName(m) }} · {{ m.direction === 'in' ? '未接来电' : '对方未接听' }}</span>
-            <span class="nc-missed-call__time">{{ missedTime(m.ts) }} · 点击回拨</span>
+            <span class="nc-missed-call__time">{{ missedTime(m.ts) }}</span>
           </span>
         </div>
       </div>
@@ -273,7 +281,7 @@ onUnmounted(() => {
             <li v-for="c in matchedContacts" :key="c.pubkey" class="nc-list-item" @click="goChat(c.pubkey)" role="button" tabindex="0">
               <span class="nc-avatar">
                 <img v-if="avatarOf(c)" :src="avatarOf(c)" :alt="nameOf(c)" />
-                <template v-else>{{ nameOf(c).slice(0, 1) }}</template>
+                <template v-else><NcIcon name="user" :size="22" /></template>
               </span>
               <div class="nc-list-item__body">
                 <div class="nc-list-item__l1">
@@ -293,7 +301,7 @@ onUnmounted(() => {
           <div class="nc-section-title">{{ t('contacts.groups') }}</div>
           <ul class="nc-list">
             <li v-for="g in matchedGroups" :key="g.id" class="nc-list-item" @click="goGroup(g.id)" role="button" tabindex="0">
-              <span class="nc-avatar">{{ t('msg.groupShort') }}</span>
+              <span class="nc-avatar"><NcIcon name="users-round" :size="22" /></span>
               <div class="nc-list-item__body">
                 <div class="nc-list-item__l1">
                   <span class="nc-list-item__name">{{ g.name || t('contacts.groups') }}（{{ t('msg.group.memberCount', { n: g.members.length }) }}）</span>
@@ -330,15 +338,15 @@ onUnmounted(() => {
         <div class="nc-sheet__title">{{ t('msg.startConv') }}</div>
         <div class="nc-menu">
           <button @click="showMenu = false; pickContact = true">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M21 11.5a8.5 8.5 0 0 1-12.3 7.6L3 21l1.9-5.7A8.5 8.5 0 1 1 21 11.5Z"/></svg>
+            <NcIcon name="message-square" :size="22" />
             {{ t('msg.findFriend') }}
           </button>
           <button @click="createGroup">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M17 8v6M14 11h6"/></svg>
+            <NcIcon name="users-round" :size="22" />
             {{ t('msg.createGroupCta') }}
           </button>
           <button @click="showMenu = false; router.push('/add-friend/no')">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10" cy="8" r="3.2"/><path d="M4 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M19 8v6M16 11h6"/></svg>
+            <NcIcon name="user-plus" :size="22" />
             {{ t('msg.addFriendCta') }}
           </button>
         </div>
@@ -360,7 +368,6 @@ onUnmounted(() => {
     </div>
 
     <div v-if="toast" class="nc-toast">{{ toast }}</div>
-    <button type="button" class="nc-fab" :aria-label="t('aria.newChat')" @click="showMenu = true">＋</button>
 </section>
 </template>
 
@@ -374,11 +381,12 @@ onUnmounted(() => {
 .nc-missed-calls { margin: 8px 12px 0; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
 .nc-missed-call { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--surface); border-bottom: 1px solid var(--row-line); cursor: pointer; }
 .nc-missed-call:last-child { border-bottom: 0; }
-.nc-missed-call__ico { font-size: calc(20px * var(--font-scale)); }
+.nc-missed-call__ico { color: var(--danger, #e5484d); }
 .nc-missed-call__body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .nc-missed-call__title { font-size: calc(14px * var(--font-scale)); color: var(--text); }
 .nc-missed-call__time { font-size: calc(12px * var(--font-scale)); color: var(--text-tertiary); }
 .nc-msg-page { position: relative; }
-.nc-fab { position: absolute; right: 14px; bottom: calc(64px + var(--safe-bottom, 0px)); z-index: 4; width: 46px; height: 46px; border: 0; border-radius: 50%; background: var(--primary, #2f6fed); color: #fff; font-size: calc(26px * var(--font-scale)); line-height: 1; font-family: inherit; box-shadow: 0 6px 18px rgba(47,111,237,.32); cursor: pointer; }
+.nc-header__actions { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 2px; }
+.nc-header__actions .nc-icon-btn { position: static; width: 44px; height: 44px; min-width: 44px; padding: 0; }
 </style>
 

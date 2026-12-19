@@ -81,23 +81,21 @@ onMounted(async () => {
         <NcEmptyState
           v-if="!devices.length"
           :title="t('device.empty.title')"
-          :description="t('device.empty.desc')"
           icon="inbox"
           size="compact"
         />
 
         <div v-for="d in devices" :key="d.id" class="nc-device" :class="{ 'nc-device--off': isRemoved(d) }">
           <span class="nc-device__icon">
-            <svg v-if="d.type === 'phone'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg>
-            <svg v-else-if="d.type === 'tablet'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="2" width="16" height="20" rx="3"/><path d="M11 18h2"/></svg>
-            <svg v-else width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
+            <NcIcon v-if="d.type === 'phone'" name="phone-device" :size="20" />
+            <NcIcon v-else-if="d.type === 'tablet'" name="tablet" :size="20" />
+            <NcIcon v-else name="monitor" :size="20" />
           </span>
           <div class="nc-device__body">
             <div class="nc-device__name">
               {{ d.name || t('device.fallbackName') }}
               <span v-if="isMe(d)" class="nc-device__tag">{{ t('device.thisDevice') }}</span>
             </div>
-            <!-- §6.3 逐字：「已移出 · 这台设备不会再同步」 -->
             <div v-if="isRemoved(d)" class="nc-device__time">{{ t('device.removedHint') }}</div>
             <div v-else class="nc-device__time">{{ d.ts ? t('device.lastSeen', { time: deviceTime(d.ts) }) : t('device.neverOnline') }}</div>
           </div>
@@ -105,29 +103,13 @@ onMounted(async () => {
         </div>
       </div>
 
-      <!-- 老板 2026-12-12：没有「添加设备」这个功能，只有扫一扫。
-           这里只留说明——去 PC/平板打开 NoChat 出登录码，再用本机扫一扫扫它。 -->
       <div class="nc-honest nc-u-mt-4">
         <p class="nc-honest__lead">{{ t('device.scanToAdd.title') }}</p>
-        <p>{{ t('device.scanToAdd.desc') }}</p>
-      </div>
-
-      <!-- §6.3 逐字：/devices 页底部固定说明 -->
-      <div class="nc-honest nc-u-mt-5">
-        <p class="nc-honest__lead">{{ t('device.honest.sync') }}</p>
-        <p>{{ t('device.honest.noServer') }}</p>
       </div>
     </div>
-
-    <!-- 移出确认弹层（§6.3 逐字） -->
     <div v-if="confirmTarget" class="nc-overlay" @click.self="confirmTarget = null">
       <div class="nc-sheet">
         <div class="nc-sheet__title">{{ t('device.remove.confirmTitle') }}</div>
-        <div class="nc-honest">
-          <p>{{ t('device.remove.confirmBody1') }}</p>
-          <p>{{ t('device.remove.confirmBody2') }}</p>
-          <p>{{ t('device.remove.resetHint') }}</p>
-        </div>
         <button class="nc-btn nc-btn--danger-solid nc-btn--block nc-u-mt-4" :disabled="busy" @click="doRemove">
           {{ busy ? t('device.remove.removing') : t('device.remove') }}
         </button>

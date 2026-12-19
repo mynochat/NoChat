@@ -172,7 +172,7 @@ async function doConfirm() {
         <NcIcon name="chevron-right" :size="14" />
       </button>
       <section class="nc-meet-setup__block">
-        <h2 class="nc-meet-setup__h">{{ t('meet.setup.location') }}</h2>
+        <h2 class="nc-meet-setup__h"><NcIcon name="location" :size="16" />{{ t('meet.setup.location') }}</h2>
         <div class="nc-meet-setup__selects">
           <select v-model="country" class="nc-input" aria-label="国家" @change="pickCountry">
             <option value="">国家</option>
@@ -191,7 +191,6 @@ async function doConfirm() {
             <option v-for="d in districtOptions" :key="d" :value="d">{{ d }}</option>
           </select>
         </div>
-        <p class="nc-hint">{{ t('meet.setup.locationHint') }}</p>
       </section>
 
       <section class="nc-meet-setup__block">
@@ -199,11 +198,10 @@ async function doConfirm() {
         <div class="nc-meet-setup__avatar-row">
           <label class="nc-meet-setup__avatar">
             <img v-if="avatar" :src="avatar" :alt="t('meet.setup.profile')" />
-            <svg v-else width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20c0-4 3.4-7 7.5-7s7.5 3 7.5 7"/></svg>
+            <NcIcon v-else name="user" :size="30" />
             <input ref="avatarInput" type="file" accept="image/*" @change="onAvatar" />
           </label>
           <div class="nc-meet-setup__avatar-tip">
-            <p>{{ t('meet.setup.avatarHint') }}</p>
             <button type="button" class="nc-meet-setup__pick" @click="avatarInput?.click()">{{ t('meet.setup.pickAvatar') }}</button>
           </div>
         </div>
@@ -214,7 +212,7 @@ async function doConfirm() {
         <div class="nc-meet-setup__tags">
           <span v-for="tag in tags" :key="tag" class="nc-meet-setup__tag">
             {{ tag }}
-            <button type="button" :aria-label="t('common.delete')" @click="removeTag(tag)">×</button>
+            <button type="button" :aria-label="t('common.delete')" @click="removeTag(tag)"><NcIcon name="x" :size="14" /></button>
           </span>
         </div>
         <input
@@ -275,13 +273,12 @@ async function doConfirm() {
 .nc-meet-setup__expired-sub { display: block; margin-top: 4px; color: var(--text-tertiary); font-size: var(--font-xs); }
 .nc-meet-setup__body { padding: 0 var(--space-4) var(--space-8); }
 .nc-meet-setup__block { margin-top: var(--space-5); }
-.nc-meet-setup__h { margin: 0 0 var(--space-3); color: var(--text-secondary); font-size: var(--font-sm); font-weight: 500; }
+.nc-meet-setup__h { display: flex; align-items: center; gap: 6px; margin: 0 0 var(--space-3); color: var(--text-secondary); font-size: var(--font-sm); font-weight: 500; }
 .nc-meet-setup__selects { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--space-2); }
 .nc-meet-setup__avatar-row { display: flex; align-items: center; gap: var(--space-4); margin-bottom: var(--space-3); }
 .nc-meet-setup__avatar { position: relative; width: 72px; height: 72px; border: 1px solid var(--border); border-radius: 16px; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; background: var(--surface-tint); color: var(--text-tertiary); cursor: pointer; }
 .nc-meet-setup__avatar img { width: 100%; height: 100%; object-fit: cover; }
 .nc-meet-setup__avatar input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
-.nc-meet-setup__avatar-tip p { margin: 0 0 6px; color: var(--text-tertiary); font-size: var(--font-xs); }
 .nc-meet-setup__pick { border: 0; background: transparent; color: var(--primary); font-size: var(--font-xs); cursor: pointer; padding: 0; }
 .nc-meet-setup__bio { min-height: 72px; margin-top: var(--space-2); resize: none; }
 .nc-meet-setup__tags { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-3) 0; }

@@ -214,7 +214,7 @@ async function restore() {
     <div class="nc-page__body nc-page__scroll nc-subpage">
       <div v-if="blocked" class="nc-recover-blocked" role="alert">
         <p class="nc-recover-blocked__title">请在手机上操作</p>
-        <p class="nc-recover-hint">找回身份只支持手机端；电脑和平板为消费端，不承担找回操作。请用手机打开 NoChat 输入 12 词身份码，或在电脑/平板上使用「输入身份码接入」。</p>
+        <p class="nc-recover-hint" style="display:none">找回身份只支持手机端；电脑和平板为消费端，不承担找回操作。请用手机打开 NoChat 输入 12 词身份码，或在电脑/平板上使用「输入身份码接入」。</p>
         <button class="nc-btn nc-btn--primary nc-btn--block" @click="router.back()">返回</button>
       </div>
       <template v-else>
@@ -248,10 +248,10 @@ async function restore() {
       </div>
 
       <template v-else-if="!canEnter">
-        <div class="nc-subpage__lead">{{ t('identity.input.lead') }}</div>
+        <div class="nc-subpage__lead" style="display:none">{{ t('identity.input.lead') }}</div>
 
         <button class="nc-paste-btn" @click="paste">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="3" width="8" height="4" rx="1.5"/><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/></svg>
+          <NcIcon name="clipboard" :size="18" />
           {{ t('identity.import.paste') }}
         </button>
 
@@ -284,7 +284,7 @@ async function restore() {
       </button>
 
       <!-- §6.3 逐字：身份码页底部 -->
-      <div class="nc-honest nc-u-mt-5">
+      <div class="nc-honest nc-u-mt-5" style="display:none">
         <p class="nc-honest__lead">{{ t('common.honest.lead') }}</p>
         <p>{{ honestParts[0] }}<strong>{{ honestParts[1] }}</strong>{{ honestParts[2] }}</p>
         <p>{{ t('common.honest.loseWarning') }}</p>

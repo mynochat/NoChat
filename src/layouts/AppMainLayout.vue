@@ -11,20 +11,20 @@ import AppSideNav from './AppSideNav.vue'
 import AppListPane from './AppListPane.vue'
 import AppDetailPane from './AppDetailPane.vue'
 import { resolvePane, useLayout } from '../composables/useLayout'
+import { useAppStore } from '../stores/app'
 
 const route = useRoute()
 const router = useRouter()
 const { isPc, isTablet } = useLayout()
-
-// 聊天/群聊详情页不显示底部 TabBar（微信式：对话内只有输入区，不再叠一层导航）
-const hideTabbar = computed(() => /^\/chat\//.test(route.path) || /^\/group\/(?!new$)[^/]+$/.test(route.path))
+const store = useAppStore()
+const totalUnread = computed(() => Object.values(store.unread || {}).reduce((n, v) => n + (Number(v) || 0), 0))
+function badgeText(n: number) { return n > 99 ? '99+' : String(n) }
 const pane = computed(() => resolvePane(route.path, !!route.query.c))
 const title = computed(() => String((route.meta as Record<string, unknown>).title || ''))
 const quickTabs = [
   { path: '/messages', label: '消息', key: 'messages', icon: 'message-square' },
   { path: '/contacts', label: '通讯录', key: 'contacts', icon: 'users' },
   { path: '/circle', label: '发现', key: 'circles', icon: 'circle' },
-  { path: '/meet', label: '遇见', key: 'meet', icon: 'compass' },
   { path: '/me', label: '我', key: 'me', icon: 'user' },
 ] as const
 
@@ -35,11 +35,13 @@ const tabs = [
   { path: '/me', label: '我', key: 'me' },
 ] as const
 
+// 只有四个根栏目显示底部 TabBar；会话与二/三级页一律隐藏（route.meta.tab 可显式声明根栏目）
+const hideTabbar = computed(() => !route.meta.tab && !tabs.some(t => t.path === route.path))
+
 function tabActive(key: string): boolean {
   return pane.value.section === key
 }
 function quickActive(key: string) {
-  if (key === 'me' && route.path.startsWith('/settings')) return false
   return pane.value.section === key
 }
 function goTab(path: string) {
@@ -60,12 +62,8 @@ function goTab(path: string) {
       <nav class="nc-tab-quick" aria-label="平板主导航">
         <button v-for="item in quickTabs" :key="item.path" type="button" class="nc-tab-quick__btn"
           :class="{ 'is-on': quickActive(item.key) }" :aria-label="item.label" :title="item.label" @click="goTab(item.path)">
-          <svg v-if="item.icon === 'circle'" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3"/></svg>
-          <svg v-else-if="item.icon === 'compass'" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="m15.4 8.6-2 4.8-4.8 2 2-4.8 4.8-2Z"/></svg>
-          <NcIcon v-else :name="item.icon" :size="18" />
-        </button>
-        <button type="button" class="nc-tab-quick__btn" :class="{ 'is-on': route.path.startsWith('/settings') }" aria-label="设置" title="设置" @click="goTab('/settings')">
-          <NcIcon name="settings" :size="18" />
+          <NcIcon :name="item.icon" :size="18" />
+          <span v-if="item.key === 'messages' && totalUnread" class="nc-badge nc-tab-quick__badge">{{ badgeText(totalUnread) }}</span>
         </button>
       </nav>
       <button type="button" class="nc-tab-topbtn" aria-label="搜索" title="搜索" @click="goTab('/search')">
@@ -86,8 +84,9 @@ function goTab(path: string) {
         :class="{ 'nc-tab--active': tabActive(tab.key) }" :aria-label="tab.label" @click="goTab(tab.path)">
         <NcIcon v-if="tab.key === 'messages'" name="message-square" :size="22" class="nc-tab__icon" />
         <NcIcon v-else-if="tab.key === 'contacts'" name="users" :size="22" class="nc-tab__icon" />
-        <svg v-else-if="tab.key === 'circles'" class="nc-tab__icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.4"/></svg>
+        <NcIcon v-else-if="tab.key === 'circles'" name="circle" :size="22" class="nc-tab__icon" />
         <NcIcon v-else name="user" :size="22" class="nc-tab__icon" />
+        <span v-if="tab.key === 'messages' && totalUnread" class="nc-badge nc-tab__badge">{{ badgeText(totalUnread) }}</span>
         <span>{{ tab.label }}</span>
       </button>
     </nav>
@@ -102,7 +101,9 @@ function goTab(path: string) {
 }
 .nc-tab-topbtn:hover { border-color: var(--brand-line); color: var(--primary); }
 .nc-tab-quick { display: flex; align-items: center; gap: 2px; margin-right: 6px; }
-.nc-tab-quick__btn { width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: transparent; color: var(--text-secondary); cursor: pointer; }
+.nc-tab-quick__btn { position: relative; width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: transparent; color: var(--text-secondary); cursor: pointer; }
+.nc-tab-quick__badge.nc-badge { position: absolute; top: 0; right: 0; min-width: 16px; height: 16px; padding: 0 4px; background: var(--danger); color: #fff; font-size: calc(9px * var(--font-scale)); }
+.nc-tab__badge.nc-badge { position: absolute; top: 5px; left: calc(50% + 6px); min-width: 16px; height: 16px; padding: 0 4px; background: var(--danger); color: #fff; font-size: calc(9px * var(--font-scale)); }
 .nc-tab-quick__btn:hover { background: var(--search-bg); color: var(--text); }
 .nc-tab-quick__btn.is-on { background: var(--primary-soft); color: var(--primary); }
 </style>

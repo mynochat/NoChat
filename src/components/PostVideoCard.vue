@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // 视频卡：没有 poster 就是深色纯色块（不带渐变），中央播放钮 + 右下时长 + 单行标题。
 import { computed } from 'vue'
+import NcIcon from './NcIcon.vue'
 
 const props = withDefaults(defineProps<{
   caption?: string
@@ -29,7 +30,7 @@ const mmss = computed(() => {
       <img v-if="poster" class="pvc-cover__img" :src="poster" alt="" />
       <span v-else class="pvc-cover__dark"></span>
       <span class="pvc-play" aria-hidden="true">
-        <svg viewBox="0 0 24 24"><path d="M8.5 5.8v12.4a.7.7 0 0 0 1.07.6l9.6-6.2a.7.7 0 0 0 0-1.2l-9.6-6.2a.7.7 0 0 0-1.07.6z"/></svg>
+        <NcIcon name="play" :size="30" />
       </span>
       <span class="pvc-dur">{{ mmss }}</span>
     </button>
@@ -38,15 +39,15 @@ const mmss = computed(() => {
 
     <div class="pvc-acts">
       <button class="pvc-act" @click="emit('like')">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 21s-8-4.8-8-10a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 11c0 5.2-8 10-8 10z"/></svg>
+        <NcIcon name="heart" :size="18" />
         <span>点赞</span>
       </button>
       <button class="pvc-act" @click="emit('comment')">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M21 11.5a8 8 0 0 1-9 8 8 8 0 0 1-3-.6L4 20l1.2-3.6A8 8 0 0 1 12 3.5a8 8 0 0 1 9 8z"/></svg>
+        <NcIcon name="message-square" :size="18" />
         <span>评论</span>
       </button>
       <button class="pvc-act" @click="emit('share')">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/></svg>
+        <NcIcon name="share" :size="18" />
         <span>转发</span>
       </button>
     </div>
@@ -67,7 +68,7 @@ const mmss = computed(() => {
   display: inline-flex; align-items: center; justify-content: center;
   background: rgba(255, 255, 255, .92);
 }
-.pvc-play svg { width: 26px; height: 26px; fill: #111318; margin-left: 3px; }
+.pvc-play svg { width: 30px; height: 30px; margin-left: 2px; }
 .pvc-dur {
   position: absolute; right: 8px; bottom: 8px;
   padding: 2px 6px; border-radius: var(--radius-pill);

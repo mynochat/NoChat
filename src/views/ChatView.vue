@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import NcEmptyState from '../components/NcEmptyState.vue'
-import NcInfoTip from '../components/NcInfoTip.vue'
 import NcIcon from '../components/NcIcon.vue'
 import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -38,6 +37,7 @@ const selectedIds = ref<Set<string>>(new Set())
 const forwardOpen = ref(false)
 const forwardTarget = ref('')
 const replyDraft = ref<Message | null>(null)
+const deleteTarget = ref<string[] | null>(null)
 
 const menuMessage = computed(() => transMenu.value ? store.messages.find(m => m.id === transMenu.value!.id) : undefined)
 const selectedCount = computed(() => selectedIds.value.size)
@@ -160,10 +160,23 @@ async function confirmForward() {
   exitSelectMode()
 }
 
-async function deleteSelected() {
-  const ids = Array.from(selectedIds.value)
+function requestDelete(ids: string[]) {
   if (!ids.length) return
-  if (typeof window !== 'undefined' && !window.confirm('仅删除本机记录，对方仍可见。确定删除？')) return
+  closeTransMenu()
+  deleteTarget.value = ids
+}
+
+function deleteSelected() {
+  requestDelete(Array.from(selectedIds.value))
+}
+
+function deleteSingle(msgId: string) {
+  requestDelete([msgId])
+}
+
+async function confirmDelete() {
+  const ids = deleteTarget.value || []
+  deleteTarget.value = null
   let ok = 0
   for (const msgId of ids) {
     const m = store.messages.find(x => x.id === msgId)
@@ -173,19 +186,8 @@ async function deleteSelected() {
     if (idx >= 0) store.messages.splice(idx, 1)
     ok++
   }
-  flash(`已删除 ${ok} 条（仅本机）`)
+  if (ok) flash(`已删除 ${ok} 条（仅本机）`)
   exitSelectMode()
-}
-
-async function deleteSingle(id: string) {
-  closeTransMenu()
-  const m = store.messages.find(x => x.id === id)
-  if (!m) return
-  if (typeof window !== 'undefined' && !window.confirm('仅删除本机记录，对方仍可见。确定删除？')) return
-  await deleteMessageLocal(m)
-  const idx = store.messages.findIndex(x => x.id === id)
-  if (idx >= 0) store.messages.splice(idx, 1)
-  flash('已删除 1 条（仅本机）')
 }
 
 function onMessageRecalledEvent(e: Event) {
@@ -562,15 +564,21 @@ onUnmounted(() => {
 
 <template>
   <section class="nc-page nc-page--chat">
-    <header class="nc-header">
-      <button class="nc-icon-btn" :aria-label="t('aria.back')" @click="router.back()">
-        <NcIcon name="arrow-left" :size="24"  />
+    <header class="nc-header nc-header--center">
+      <button class="nc-icon-btn nc-back" :aria-label="t('aria.back')" @click="router.back()">
+        <NcIcon name="arrow-left" :size="22" />
+        <span>消息</span>
       </button>
       <span class="nc-header__title">{{ title }}</span>
+      <div class="nc-header__actions">
+        <button type="button" class="nc-icon-btn" :aria-label="t('aria.more')" @click="router.push('/chat/' + id + '/detail')">
+          <NcIcon name="more-horizontal" :size="24" />
+        </button>
+      </div>
     </header>
 
     <button v-if="isSelf && store.directAvailable" class="nc-direct-entry nc-direct-fab" @click="openDirect">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7Z"/></svg>
+      <NcIcon name="bolt" :size="16" />
       {{ t('chat.direct.title') }}
     </button>
 
@@ -605,7 +613,7 @@ onUnmounted(() => {
           <template v-else>{{ m.from === store.myPub ? (myProfileData?.displayName || t('me.title')).slice(0, 1) : title.slice(0, 1) }}</template>
         </span>
         <span v-if="selectMode" class="nc-select-check" :class="{ 'is-on': selectedIds.has(m.id) }" @click.stop="toggleSelect(m.id)" aria-hidden="true">
-          <svg v-if="selectedIds.has(m.id)" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg>
+          <NcIcon v-if="selectedIds.has(m.id)" name="check" :size="14" />
         </span>
         <div class="nc-msg__body">
           <span v-if="selectMode" class="nc-msg__select-hit" @click.stop="toggleSelect(m.id)"></span>
@@ -652,19 +660,19 @@ onUnmounted(() => {
             <a v-else-if="m.type === 'file' && m.media?.dataUrl" class="nc-bubble nc-file"
               :href="m.media.dataUrl" :download="m.media.fileName || t('chat.file.defaultName')">
               <span class="nc-file__icon">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/></svg>
+                <NcIcon name="file" :size="20" />
               </span>
               <span class="nc-file__body">
                 <span class="nc-file__name">{{ m.media.fileName || t('chat.file.defaultName') }}</span>
                 <span class="nc-file__size">{{ fileSize(m.media.dataUrl) }} · {{ t('chat.file.tapSave') }}</span>
               </span>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v3h16v-3"/></svg>
+              <NcIcon name="download" :size="18" />
             </a>
             <div v-else-if="m.type === 'file'" class="nc-bubble">{{ m.media?.fileName || t('chat.file.placeholder') }}</div>
             <!-- voice -->
             <button v-else-if="m.type === 'voice'" class="nc-bubble nc-voice" @click.stop="playVoice(m)">
               <span class="nc-voice__play">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                <NcIcon name="play" :size="16" />
               </span>
               <span>{{ voiceLabel(m) }}</span>
             </button>
@@ -679,31 +687,31 @@ onUnmounted(() => {
       <div v-if="replyDraft" class="nc-reply-bar">
         <span class="nc-reply-bar__line"></span>
         <span class="nc-reply-bar__text">引用 {{ senderLabel(replyDraft) }}：{{ messageSummary(replyDraft) }}</span>
-        <button type="button" class="nc-reply-bar__close" aria-label="取消引用" @click="replyDraft = null">×</button>
+        <button type="button" class="nc-reply-bar__close" aria-label="取消引用" @click="replyDraft = null"><NcIcon name="x" :size="18" /></button>
       </div>
       <div v-if="recording" class="nc-compose__recording">{{ t('chat.recording.hint', { n: recordingSeconds }) }}</div>
       <div class="nc-compose__row">
         <button class="nc-icon-btn" :class="{ 'nc-u-danger': recording }" :aria-label="t('aria.voice')" @click="toggleRecord">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+          <NcIcon name="mic" :size="24" />
         </button>
         <textarea v-model="draft" class="nc-compose__input" rows="1" :placeholder="t('chat.input.placeholder')"
           @keydown.enter.exact.prevent="sendText" />
         <button class="nc-icon-btn" :aria-label="t('aria.emoji')" @click="showEmoji = !showEmoji; showTools = false">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c.9 1.1 2.1 1.7 3.5 1.7s2.6-.6 3.5-1.7"/><path d="M9 9.5h.01M15 9.5h.01"/></svg>
+          <NcIcon name="smile" :size="24" />
         </button>
         <button class="nc-icon-btn" aria-label="更多功能" :aria-expanded="showTools ? 'true' : 'false'" @click="showTools = !showTools; showEmoji = false">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
+          <NcIcon name="plus-circle" :size="24" />
         </button>
         <button v-if="draft.trim()" class="nc-btn nc-btn--primary nc-btn--sm" @click="sendText">{{ t('chat.send') }}</button>
       </div>
       <div v-if="showTools" class="nc-compose__tools">
         <label class="nc-compose__tool nc-u-cursor">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 17 5-5 4 4 3-3 4 4"/></svg>
+          <NcIcon name="image" :size="24" />
           <span>{{ t('aria.image') }}</span>
           <input type="file" accept="image/*" class="nc-u-hidden" @change="onImage" />
         </label>
         <label class="nc-compose__tool nc-u-cursor">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21.4 11.6 12.3 20.7a5 5 0 0 1-7.1-7.1l9.2-9.2a3.3 3.3 0 1 1 4.7 4.7l-9.2 9.2a1.7 1.7 0 0 1-2.4-2.4l8.5-8.5"/></svg>
+          <NcIcon name="paperclip" :size="24" />
           <span>{{ t('aria.file') }}</span>
           <input ref="fileInput" type="file" multiple class="nc-u-hidden" @change="onFiles" />
         </label>
@@ -719,10 +727,7 @@ onUnmounted(() => {
     <!-- 直连传文件：同一 WiFi 下设备间直连，不经服务器 -->
     <div v-if="directOpen" class="nc-overlay" @click.self="directOpen = false">
       <div class="nc-sheet">
-        <div class="nc-sheet__title nc-sheet__title--row">
-          {{ t('chat.direct.title') }}
-          <NcInfoTip :title="t('tip.chat.direct.title')" :body="t('tip.chat.direct.body')" />
-        </div>
+        <div class="nc-sheet__title">{{ t('chat.direct.title') }}</div>
 
         <NcEmptyState v-if="!store.deviceList.length" :title="t('chat.direct.noDevice')" size="compact" />
         <template v-else>
@@ -730,12 +735,12 @@ onUnmounted(() => {
             <button v-for="d in store.deviceList" :key="d.id" class="nc-direct-device"
               :class="{ 'nc-direct-device--on': directSelected === d.id }" @click="directSelected = d.id">
               <span class="nc-device__icon">
-                <svg v-if="d.type === 'phone'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg>
-                <svg v-else-if="d.type === 'tablet'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="2" width="16" height="20" rx="3"/><path d="M11 18h2"/></svg>
-                <svg v-else width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
+                <NcIcon v-if="d.type === 'phone'" name="phone-device" :size="20" />
+                <NcIcon v-else-if="d.type === 'tablet'" name="tablet" :size="20" />
+                <NcIcon v-else name="monitor" :size="20" />
               </span>
               <span class="nc-direct-device__name">{{ deviceName(d) }}</span>
-              <svg v-if="directSelected === d.id" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m5 13 4 4L19 7"/></svg>
+              <NcIcon v-if="directSelected === d.id" name="check" :size="18" />
             </button>
           </div>
           <button class="nc-btn nc-btn--primary nc-btn--block nc-u-mt-3" :disabled="!directSelected || directSending" @click="directInput?.click()">
@@ -767,6 +772,17 @@ onUnmounted(() => {
       </div>
     </div>
 
+    <!-- 删除确认（不展示说明文案） -->
+    <div v-if="deleteTarget" class="nc-overlay" @click.self="deleteTarget = null">
+      <div class="nc-sheet nc-delete-sheet">
+        <div class="nc-sheet__title">{{ t('common.delete') }}</div>
+        <div class="nc-forward-actions">
+          <button type="button" class="nc-btn nc-btn--ghost" @click="deleteTarget = null">{{ t('common.cancel') }}</button>
+          <button type="button" class="nc-btn nc-btn--primary" @click="confirmDelete">{{ t('common.delete') }}</button>
+        </div>
+      </div>
+    </div>
+
     <!-- 长按/右键消息菜单（微信式） -->
     <div v-if="transMenu" class="nc-trans-menu-overlay" @click="closeTransMenu" @contextmenu.prevent="closeTransMenu">
       <div class="nc-trans-menu" :style="{ left: transMenu.x + 'px', top: transMenu.y + 'px' }" @click.stop>
@@ -777,7 +793,6 @@ onUnmounted(() => {
           <button @click="openForward(transMenu.id)">转发</button>
           <button @click="startMulti(transMenu.id)">多选</button>
           <button v-if="menuMessage.from === store.myPub && !recallExpired(menuMessage)" @click="doRecall(menuMessage!)">撤回</button>
-          <div v-else-if="recallExpired(menuMessage)" class="nc-trans-menu__hint">超过 2 分钟，无法撤回</div>
         </template>
         <button class="nc-u-danger" @click="deleteSingle(transMenu.id)">删除</button>
         <button @click="closeTransMenu()">取消</button>
@@ -793,8 +808,11 @@ onUnmounted(() => {
 
 /* #1105：气泡样式统一走 theme.css 的 AgentChat 同款（不再局部覆盖成灰底方泡） */
 .nc-page--chat .nc-chat__time { font-size: calc(12px * var(--font-scale)); color: var(--text-tertiary); }
-/* #1093：页眉不放图标；直连传文件入口改为会话页右下角悬浮按钮 */
+/* 返回显示上一级标题；右上操作统一收进 .nc-header__actions */
 .nc-page--chat { position: relative; }
+.nc-page--chat .nc-header .nc-back { width: auto; min-width: 0; height: 44px; padding: 0 2px; gap: 2px; border-radius: 8px; }
+.nc-page--chat .nc-header__actions { display: flex; align-items: center; flex: none; margin-left: auto; }
+.nc-page--chat .nc-header__actions .nc-icon-btn { width: 44px; height: 44px; }
 .nc-page--chat .nc-direct-fab { position: absolute; right: 14px; bottom: calc(118px + var(--safe-bottom, 0px)); z-index: 5; padding: 7px 12px; font-size: var(--font-sm); background: var(--surface); box-shadow: 0 4px 14px rgba(0, 0, 0, .12); }
 
 
@@ -845,7 +863,6 @@ onUnmounted(() => {
 }
 .nc-fwd-from { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nc-bubble--forwarded { border-left: 3px solid var(--border-strong, var(--border)); }
-.nc-trans-menu__hint { padding: 6px 12px; color: var(--text-tertiary); font-size: var(--font-xs); white-space: nowrap; }
 .nc-reply-bar {
   display: flex; align-items: center; gap: 6px; padding: 6px var(--space-3);
   border-bottom: 1px solid var(--border); background: var(--surface-tint); font-size: var(--font-xs);
@@ -879,7 +896,6 @@ onUnmounted(() => {
 .nc-compose__input::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .nc-compose__tools { display: flex; align-items: center; gap: 18px; padding: 12px 4px 8px; border-top: 1px solid var(--row-line); }
 .nc-compose__tool { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; min-width: 48px; color: var(--text-secondary); font-size: calc(11px * var(--font-scale)); cursor: pointer; }
-.nc-sheet__title--row { display: flex; align-items: center; gap: 6px; }
 </style>
 
 

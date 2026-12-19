@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// PC 导轨 64：图标导航（消息 / 通讯录 / 圈子 / 遇见 / 我），底部设置。
+// PC 导轨 64：图标导航（消息 / 通讯录 / 发现 / 我），设置只从「我」进入。
 // 只做导航与未读汇总，不在这里加载任何业务数据。
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -17,25 +17,21 @@ const myAvatar = ref('')
 
 const pane = computed(() => resolvePane(route.path, !!route.query.c))
 const totalUnread = computed(() => Object.values(store.unread || {}).reduce((n, v) => n + (Number(v) || 0), 0))
+function badgeText(n: number) { return n > 99 ? '99+' : String(n) }
 
-type RailIcon = 'message-square' | 'users' | 'user'
 interface RailItem {
   path: string
   label: string
-  key: 'messages' | 'contacts' | 'circles' | 'meet' | 'me'
-  icon: 'message-square' | 'users' | 'circle' | 'compass' | 'user'
-  ncIcon: RailIcon
+  key: 'messages' | 'contacts' | 'circles' | 'me'
+  icon: 'message-square' | 'users' | 'circle' | 'user'
 }
 const items: readonly RailItem[] = [
-  { path: '/messages', label: '消息', key: 'messages', icon: 'message-square', ncIcon: 'message-square' },
-  { path: '/contacts', label: '通讯录', key: 'contacts', icon: 'users', ncIcon: 'users' },
-  { path: '/circle', label: '发现', key: 'circles', icon: 'circle', ncIcon: 'message-square' },
-  { path: '/meet', label: '遇见', key: 'meet', icon: 'compass', ncIcon: 'user' },
-  { path: '/me', label: '我', key: 'me', icon: 'user', ncIcon: 'user' },
+  { path: '/messages', label: '消息', key: 'messages', icon: 'message-square' },
+  { path: '/contacts', label: '通讯录', key: 'contacts', icon: 'users' },
+  { path: '/circle', label: '发现', key: 'circles', icon: 'circle' },
+  { path: '/me', label: '我', key: 'me', icon: 'user' },
 ]
 function isActive(key: string): boolean {
-  // 设置页只亮底部齿轮，避免「我」和设置同时高亮
-  if (key === 'me' && route.path.startsWith('/settings')) return false
   return pane.value.section === key
 }
 function go(path: string) {
@@ -62,17 +58,10 @@ watch(() => route.path, p => { if (p === '/me' || p.startsWith('/profile')) void
       :class="{ 'nc-rail-btn--on': isActive(item.key) }"
       :aria-label="item.label" :title="item.label" :aria-current="isActive(item.key) ? 'page' : undefined"
       @click="go(item.path)">
-      <svg v-if="item.icon === 'circle'" class="nc-rail-btn__ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8.4"/><circle cx="12" cy="12" r="3"/></svg>
-      <svg v-else-if="item.icon === 'compass'" class="nc-rail-btn__ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.6"/><path d="m15.4 8.6-2 4.8-4.8 2 2-4.8 4.8-2Z"/></svg>
-      <NcIcon v-else :name="item.ncIcon" :size="20" class="nc-rail-btn__ic" />
-      <span v-if="item.key === 'messages' && totalUnread" class="nc-rail-btn__badge">{{ totalUnread > 99 ? '99+' : totalUnread }}</span>
+      <NcIcon :name="item.icon" :size="20" class="nc-rail-btn__ic" />
+      <span v-if="item.key === 'messages' && totalUnread" class="nc-rail-btn__badge">{{ badgeText(totalUnread) }}</span>
     </button>
   </div>
-
-  <button type="button" class="nc-rail-btn nc-rail-btn--foot" aria-label="设置" title="设置"
-    :class="{ 'nc-rail-btn--on': route.path.startsWith('/settings') }" @click="go('/settings')">
-    <NcIcon name="settings" :size="20" class="nc-rail-btn__ic" />
-  </button>
 </template>
 
 <style scoped>
@@ -96,10 +85,9 @@ watch(() => route.path, p => { if (p === '/me' || p.startsWith('/profile')) void
 .nc-rail-btn--on:hover { background: var(--primary-soft); color: var(--primary); }
 .nc-rail-btn__ic { display: block; }
 .nc-rail-btn__badge {
-  position: absolute; top: 2px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px;
+  position: absolute; top: 2px; right: 2px; min-width: 18px; height: 18px; padding: 0 5px;
   display: flex; align-items: center; justify-content: center;
-  border-radius: 8px; background: var(--primary); color: var(--on-primary);
-  font-size: calc(10px * var(--font-scale)); font-weight: 600; line-height: 1;
+  border-radius: 12px; background: var(--danger); color: #fff;
+  font-size: calc(11px * var(--font-scale)); font-weight: 400; line-height: 1;
 }
-.nc-rail-btn--foot { margin-top: auto; }
 </style>

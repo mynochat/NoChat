@@ -13,7 +13,8 @@ export async function isAutoPushEnabled(): Promise<boolean> {
   return (await getKV<boolean>(AUTO_PUSH_KEY)) !== false
 }
 export async function isAutoP2PEnabled(): Promise<boolean> {
-  return (await getKV<boolean>(AUTO_P2P_RELAY_KEY)) !== false
+  // 互助转话站是聊天自由服务的基础义务：强制开启，用户不可关闭。
+  return true
 }
 export async function setAutoPushEnabled(on: boolean): Promise<void> {
   await setKV(AUTO_PUSH_KEY, !!on)
@@ -21,8 +22,9 @@ export async function setAutoPushEnabled(on: boolean): Promise<void> {
 export async function setAutoNotifyEnabled(on: boolean): Promise<void> {
   await setKV(AUTO_NOTIFY_KEY, !!on)
 }
-export async function setAutoP2PEnabled(on: boolean): Promise<void> {
-  await setKV(AUTO_P2P_RELAY_KEY, !!on)
+export async function setAutoP2PEnabled(_on: boolean): Promise<void> {
+  // 保留兼容入口；写入不再改变强制开启状态。
+  return
 }
 export async function markAutoDefaultsApplied(): Promise<void> {
   await setKV('nochat-auto-defaults-v083', true)

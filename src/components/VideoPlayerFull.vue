@@ -2,6 +2,7 @@
 // 全屏竖屏播放器：轻点暂停、双击点赞、底部进度/时间/静音，全屏 fixed。
 // CIRCLE-28：可选 stream 源优先走 MSE；不支持/追加失败/缺片时自动回退原有全量 src。
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import NcIcon from './NcIcon.vue'
 import MseVideoPlayer from './MseVideoPlayer.vue'
 import {
   canMseStream, type CircleVideoStreamProgress, type CircleVideoStreamSource
@@ -217,10 +218,10 @@ function onMseFallback(reason: string): void {
     <span v-if="bufferLabel" class="vpf-buffer">{{ bufferLabel }}</span>
 
     <span v-if="!playing" class="vpf-center" aria-hidden="true">
-      <svg viewBox="0 0 24 24"><path d="M8.5 5.6v12.8a.7.7 0 0 0 1.07.6l9.8-6.4a.7.7 0 0 0 0-1.2L9.57 5a.7.7 0 0 0-1.07.6z"/></svg>
+      <NcIcon name="play" :size="30" />
     </span>
     <span v-else-if="flashPause" class="vpf-center vpf-center--ghost" aria-hidden="true">
-      <svg viewBox="0 0 24 24"><rect x="6.5" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/></svg>
+      <NcIcon name="pause" :size="30" />
     </span>
 
     <span
@@ -230,17 +231,16 @@ function onMseFallback(reason: string): void {
       :style="heartStyle"
       aria-hidden="true"
     >
-      <svg viewBox="0 0 24 24"><path d="M12 21s-8-4.8-8-10a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 11c0 5.2-8 10-8 10z"/></svg>
+      <NcIcon name="heart" :size="84" />
     </span>
 
     <button class="vpf-x" aria-label="关闭" @click.stop="emit('close')">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      <NcIcon name="x" :size="22" />
     </button>
 
     <div class="vpf-bottom" @click.stop>
       <p v-if="caption" class="vpf-caption">{{ caption }}</p>
-      <p class="vpf-hint">轻点画面暂停 · 双击点赞</p>
-      <input
+            <input
         class="vpf-range"
         type="range"
         min="0"
@@ -253,8 +253,8 @@ function onMseFallback(reason: string): void {
       <div class="vpf-row">
         <span class="vpf-time">{{ fmt(current) }} / {{ fmt(duration || current) }}</span>
         <button class="vpf-mute" :aria-label="muted ? '取消静音' : '静音'" @click="toggleMute">
-          <svg v-if="!muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8 8 0 0 1 0 12"/></svg>
-          <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="m17 9 5 6M22 9l-5 6"/></svg>
+          <NcIcon v-if="!muted" name="volume-2" :size="20" />
+          <NcIcon v-else name="volume-x" :size="20" />
           <span>{{ muted ? '已静音' : '静音' }}</span>
         </button>
       </div>
@@ -284,7 +284,7 @@ function onMseFallback(reason: string): void {
   display: inline-flex; align-items: center; justify-content: center;
   background: rgba(0, 0, 0, .45); pointer-events: none;
 }
-.vpf-center svg { width: 30px; height: 30px; fill: #fff; margin-left: 2px; }
+.vpf-center svg { width: 30px; height: 30px; margin-left: 2px; }
 .vpf-center--ghost { opacity: .75; }
 .vpf-center--ghost svg { margin-left: 0; }
 
@@ -317,7 +317,6 @@ function onMseFallback(reason: string): void {
   margin: 0 0 6px; font-size: calc(14px * var(--font-scale)); line-height: 1.5; color: #fff;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.vpf-hint { margin: 0 0 6px; font-size: calc(12px * var(--font-scale)); color: rgba(255, 255, 255, .55); }
 .vpf-range {
   width: 100%; height: 24px; margin: 0;
   accent-color: var(--primary); background: transparent; cursor: pointer;

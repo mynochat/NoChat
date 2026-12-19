@@ -21,6 +21,7 @@ const loading = ref(true)
 const chatExists = ref(false)
 const helloState = ref<'none' | 'sent' | 'replied'>('none')
 const toast = ref('')
+const confirmHide = ref(false)
 const offline = computed(() => relay.getStatus() === 'offline')
 
 function flash(msg: string) {
@@ -64,10 +65,15 @@ function back() {
   if (window.history.length > 1) router.back()
   else router.replace('/meet')
 }
-async function hidePerson() {
+function hidePerson() {
   if (!profile.value) return
-  if (!window.confirm(t('meet.profile.hideConfirm'))) return
-  await store.meetForget(profile.value.tempPub)
+  confirmHide.value = true
+}
+async function doHide() {
+  const p = profile.value
+  confirmHide.value = false
+  if (!p) return
+  await store.meetForget(p.tempPub)
   flash(t('meet.profile.hidden'))
   setTimeout(() => router.replace('/meet'), 350)
 }
@@ -113,7 +119,7 @@ async function hidePerson() {
         <div class="nc-meet-profile__hero">
           <span class="nc-avatar nc-meet-profile__avatar">
             <img v-if="profile.avatar" :src="profile.avatar" :alt="profile.alias" @error="($event.target as HTMLImageElement).style.display = 'none'" />
-            <svg v-else width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20c0-4 3.4-7 7.5-7s7.5 3 7.5 7"/></svg>
+            <NcIcon v-else name="user" :size="42" />
           </span>
           <h1 class="nc-meet-profile__name">{{ profile.alias }}</h1>
           <p class="nc-meet-profile__meta">{{ infoLine }}</p>
@@ -127,7 +133,6 @@ async function hidePerson() {
             {{ t('meet.profile.common', { tags: commonTags.join('、') }) }}
           </div>
 
-          <p class="nc-meet-profile__privacy">{{ t('meet.profile.privacy') }}</p>
         </div>
       </template>
     </div>
@@ -138,8 +143,17 @@ async function hidePerson() {
         :disabled="cta.disabled"
         @click="chatExists || helloState === 'replied' ? goChat() : goHello()"
       >{{ cta.label }}</button>
-      <p class="nc-meet-profile__hint">{{ t('meet.profile.helloHint') }}</p>
       <button type="button" class="nc-meet-profile__hide" @click="hidePerson">{{ t('meet.profile.hide') }}</button>
+    </div>
+
+    <div v-if="confirmHide" class="nc-modal-scrim" @click.self="confirmHide = false">
+      <div class="nc-modal">
+        <p class="nc-modal__text">{{ t('meet.profile.hideConfirm') }}</p>
+        <div class="nc-modal__actions">
+          <button class="nc-btn nc-btn--ghost" @click="confirmHide = false">{{ t('common.cancel') }}</button>
+          <button class="nc-btn nc-btn--primary" @click="doHide">{{ t('common.confirm') }}</button>
+        </div>
+      </div>
     </div>
 
     <div v-if="toast" class="nc-toast">{{ toast }}</div>
@@ -158,9 +172,7 @@ async function hidePerson() {
 .nc-meet-profile__tags { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); margin-top: var(--space-4); }
 .nc-meet-profile__tag { padding: 3px 10px; border-radius: 999px; background: var(--primary-soft); color: var(--primary); font-size: var(--font-xs); }
 .nc-meet-profile__common { margin-top: var(--space-3); padding: 6px 12px; border-radius: var(--radius-sm); background: var(--primary-wash); color: var(--primary); font-size: var(--font-xs); }
-.nc-meet-profile__privacy { max-width: 300px; margin: var(--space-5) 0 0; color: var(--text-tertiary); font-size: calc(11px * var(--font-scale)); line-height: 1.6; }
 .nc-meet-profile__footer { position: sticky; bottom: 0; padding: var(--space-3) var(--space-4) var(--space-4); background: var(--surface); border-top: 1px solid var(--row-line); }
-.nc-meet-profile__hint { margin: var(--space-2) 0 0; text-align: center; color: var(--text-tertiary); font-size: calc(11px * var(--font-scale)); }
 .nc-meet-profile__gone { display: flex; flex-direction: column; align-items: center; gap: var(--space-4); padding: var(--space-8) 0; }
 .nc-meet-profile__gone-title { margin: 0; color: var(--text-secondary); font-size: var(--font-md); }
 .nc-meet-profile__expiry { width: 100%; margin: 0; padding: 8px 12px; border-top: 1px solid var(--row-line); border-bottom: 1px solid var(--row-line); border-radius: 0; background: var(--surface-tint); color: var(--text-secondary); font-size: calc(12px * var(--font-scale)); line-height: 1.5; text-align: center; }

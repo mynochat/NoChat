@@ -159,7 +159,6 @@ onUnmounted(() => {
     </header>
 
     <div class="nc-page__body nc-page__scroll nc-u-p-4">
-      <!-- 画布 .nc-input.filled：放大镜 + 搜索词，高 46、radius 9 -->
       <div class="nc-searchfield">
         <NcIcon name="search" :size="16"  />
         <input
@@ -172,7 +171,7 @@ onUnmounted(() => {
         />
       </div>
 
-      <NcEmptyState v-if="!hasQuery" icon="search" :title="t('search.lead')" :description="t('search.localOnly')" />
+      <NcEmptyState v-if="!hasQuery" icon="search" :title="t('search.lead')" />
 
       <NcEmptyState v-else-if="nothing" icon="search" :title="t('search.noResult')" size="compact" />
 
@@ -201,7 +200,7 @@ onUnmounted(() => {
                 <template v-for="(s, i) in segments(g.name || t('contacts.groups'))" :key="i"><b v-if="s.hit" class="nc-search__hit">{{ s.text }}</b><template v-else>{{ s.text }}</template></template>
                 <span class="nc-search__count">({{ g.members.length }})</span>
               </span>
-              <svg class="nc-cell__chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 6 6 6-6 6" /></svg>
+              <NcIcon name="chevron-right" :size="18" class="nc-cell__chev" />
             </div>
           </div>
         </template>

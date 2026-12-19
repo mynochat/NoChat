@@ -28,6 +28,7 @@ const REMARK_KEY = 'nochat-pending-remarks'
 const toast = ref('')
 const remarkEdit = ref('')
 const detailMutuals = ref<Contact[]>([])
+const removeOpen = ref(false)
 
 function flash(msg: string) {
   toast.value = msg
@@ -112,14 +113,22 @@ async function saveRemark() {
   } catch { flash(t('contacts.remarkFail')) }
 }
 
-async function remove() {
-  if (!contact.value) return
-  if (!confirm(t('contacts.removeConfirm'))) return
+function askRemove() {
+  if (contact.value) removeOpen.value = true
+}
+
+async function confirmRemove() {
+  const target = contact.value
+  if (!target) return
   try {
-    await store.removeFriend(contact.value.pubkey)
+    await store.removeFriend(target.pubkey)
+    removeOpen.value = false
     flash(t('contacts.removed'))
     router.push('/contacts')
-  } catch { flash(t('contacts.removeFail')) }
+  } catch {
+    removeOpen.value = false
+    flash(t('contacts.removeFail'))
+  }
 }
 
 onMounted(() => store.refresh())
@@ -135,17 +144,15 @@ onMounted(() => store.refresh())
       <span class="nc-header__spacer"></span>
     </header>
 
-    <!-- 刚刚通过：画布 #friend-applied 的 .result-big -->
     <div v-if="state === 'applied'" class="nc-page__body nc-page__scroll nc-u-p-4">
       <div class="nc-result">
-        <NcIcon name="check" :size="2" class="nc-result__ico nc-result__ico--ok" />
+        <NcIcon name="check" :size="54" class="nc-result__ico nc-result__ico--ok" />
         <div class="nc-result__title">{{ t('friendProfile.applied') }}</div>
         <div class="nc-result__sub">对方现在在你的{{ t('home.tab.contacts') }}里了。<br />可以直接{{ t('contacts.message') }}。</div>
       </div>
       <button class="nc-btn nc-btn--primary nc-btn--block nc-btn--lg" @click="router.push('/contacts')">{{ t('friendProfile.goContacts') }}</button>
     </div>
 
-    <!-- 好友资料：画布 .profile-hero + .cellgrp + .btn-solid -->
     <div v-else-if="state === 'friend'" class="nc-page__body nc-page__scroll nc-u-p-4">
       <div class="nc-profile-hero">
         <span class="nc-avatar nc-avatar--lg">
@@ -176,11 +183,9 @@ onMounted(() => store.refresh())
         </div>
         <div class="nc-cell nc-u-cursor" @click="router.push('/circle/feed')" role="button" tabindex="0">
           <span class="nc-cell__label">{{ t('home.tab.circle') }}</span>
-          <svg class="nc-cell__chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 6 6 6-6 6" /></svg>
+          <NcIcon name="chevron-right" :size="18" class="nc-cell__chev" />
         </div>
       </div>
-      <p class="nc-hint nc-u-mb-3">{{ t('friendProfile.remarkHint') }}</p>
-
       <div class="nc-mutual-block">
         <div class="nc-mutual-block__head">
           <span>{{ t('mutual.section') }}</span>
@@ -209,11 +214,9 @@ onMounted(() => store.refresh())
 
       <button class="nc-btn nc-btn--secondary nc-btn--block nc-u-mt-4" @click="introduce">{{ t('mutual.introduce') }}</button>
 
-      <!-- #1093：页眉不放图标；原三点菜单的「删除好友」改为页内按钮 -->
-      <button class="nc-fp__remove" type="button" @click="remove">{{ t('contacts.remove') }}</button>
+      <button class="nc-fp__remove" type="button" @click="askRemove">{{ t('contacts.remove') }}</button>
     </div>
 
-    <!-- 等待对方验证：画布 #friend-pending-self -->
     <div v-else-if="state === 'pending'" class="nc-page__body nc-page__scroll nc-u-p-4">
       <div class="nc-profile-hero">
         <span class="nc-avatar nc-avatar--lg">{{ name.slice(0, 1) }}</span>
@@ -232,14 +235,23 @@ onMounted(() => store.refresh())
         </div>
       </div>
 
-      <!-- 已发过就不能再点一次，置灰且不可点 -->
       <button class="nc-btn nc-btn--secondary nc-btn--block nc-btn--lg nc-fp__sent" disabled>{{ t('friend.result.sentCta') }}</button>
-      <p class="nc-hint nc-u-mt-3">{{ t('friendProfile.requestSentDesc') }}</p>
     </div>
 
-    <!-- 陌生人：没加过、也没发过申请 -->
     <div v-else class="nc-page__body nc-page__scroll nc-u-p-4">
-      <NcEmptyState icon="user-plus" :title="t('friendProfile.notInContacts')" :description="t('friendProfile.strangerHint')" :action-label="t('friendProfile.addByNC')" @action="router.push('/add-friend/no')" />
+      <NcEmptyState icon="user-plus" :title="t('friendProfile.notInContacts')" :action-label="t('friendProfile.addByNC')" @action="router.push('/add-friend/no')" />
+    </div>
+
+    <div v-if="removeOpen" class="nc-overlay" @click.self="removeOpen = false">
+      <div class="nc-sheet">
+        <div class="nc-sheet__title">{{ t('contacts.remove') }}</div>
+        <div class="nc-sheet__body">
+          <NcIcon name="trash" :size="24" />
+          <span>{{ t('contacts.removeConfirm') }}</span>
+        </div>
+        <button class="nc-btn nc-btn--danger-solid nc-btn--block nc-u-mt-4" @click="confirmRemove">{{ t('contacts.remove') }}</button>
+        <button class="nc-btn nc-btn--ghost nc-btn--block nc-u-mt-2" @click="removeOpen = false">{{ t('common.cancel') }}</button>
+      </div>
     </div>
 
     <div v-if="toast" class="nc-toast">{{ toast }}</div>
@@ -260,6 +272,10 @@ onMounted(() => store.refresh())
 /* 已发申请：画布 color:--text-3、cursor:default，不可再点 */
 .nc-fp__sent:disabled { color: var(--text-tertiary); cursor: default; }
 
+.nc-overlay { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-end; justify-content: center; background: rgba(0, 0, 0, .38); }
+.nc-sheet { width: min(100%, 420px); padding: 18px 16px calc(18px + var(--safe-bottom, 0px)); border-radius: 14px 14px 0 0; background: var(--surface); }
+.nc-sheet__title { font-size: calc(17px * var(--font-scale)); font-weight: 600; text-align: center; color: var(--text); }
+.nc-sheet__body { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; font-size: calc(14px * var(--font-scale)); color: var(--text-secondary); }
 .nc-fp__remove {
   display: block; width: 100%; margin-top: var(--space-4); padding: 12px;
   border: 1px solid var(--border); border-radius: var(--radius-md);

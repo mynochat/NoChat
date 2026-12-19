@@ -2,6 +2,7 @@
 // 圈子短视频发布面板（P0 五件套之一）：贴底三入口——拍摄 / 相册 / 链接。
 // 不做剪辑、不生成封面；拍摄时长按计时器记录（MediaRecorder 的 webm 常无时长元数据）。
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import NcIcon from './NcIcon.vue'
 
 const props = withDefaults(defineProps<{ initialMode?: 'menu' | 'link' | 'gallery' }>(), {
   initialMode: 'menu'
@@ -225,45 +226,44 @@ function confirmRecorded(): void {
         <header class="vps-head">
           <h2 class="vps-title">发布视频</h2>
           <button class="vps-x" aria-label="关闭" @click="cancel">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+            <NcIcon name="x" :size="20" />
           </button>
         </header>
 
         <button class="vps-entry" @click="openCamera">
           <span class="vps-entry__ico">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="2.5" y="6.5" width="13" height="11" rx="2"/><path d="m15.5 10.5 5-3v9l-5-3"/></svg>
+            <NcIcon name="video" :size="22" />
           </span>
-          <span class="vps-entry__txt">拍摄视频<small>最长 60 秒</small></span>
-          <span class="vps-chev" aria-hidden="true">›</span>
+          <span class="vps-entry__txt">拍摄视频</span>
+          <NcIcon class="vps-chev" name="chevron-right" :size="16" />
         </button>
 
         <button class="vps-entry" @click="pickFromGallery">
           <span class="vps-entry__ico">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 17 5-5 4 4 3-3 4 4"/></svg>
+            <NcIcon name="image" :size="22" />
           </span>
           <span class="vps-entry__txt">从相册选择</span>
-          <span class="vps-chev" aria-hidden="true">›</span>
+          <NcIcon class="vps-chev" name="chevron-right" :size="16" />
         </button>
 
         <button class="vps-entry" @click="openLinkMode">
           <span class="vps-entry__ico">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M10 13a5 5 0 0 0 7 0l2-2a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-2 2a5 5 0 0 0 7 7l1-1"/></svg>
+            <NcIcon name="link" :size="22" />
           </span>
           <span class="vps-entry__txt">粘贴视频链接</span>
-          <span class="vps-chev" aria-hidden="true">›</span>
+          <NcIcon class="vps-chev" name="chevron-right" :size="16" />
         </button>
 
-        <p class="vps-note">单个视频不超过 60 秒，15 MB 以内</p>
         <button class="vps-cancel" @click="cancel">取消</button>
       </template>
 
       <!-- 链接 -->
       <template v-else-if="mode === 'link'">
         <header class="vps-head">
-          <button class="vps-back" @click="backToMenu">‹ 返回</button>
+          <button class="vps-back" @click="backToMenu"><NcIcon name="arrow-left" :size="18" /> 返回</button>
           <h2 class="vps-title">粘贴视频链接</h2>
           <button class="vps-x" aria-label="关闭" @click="cancel">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+            <NcIcon name="x" :size="20" />
           </button>
         </header>
         <input
@@ -275,15 +275,13 @@ function confirmRecorded(): void {
           @keyup.enter="submitLink"
         />
         <p v-if="linkError" class="vps-err">{{ linkError }}</p>
-        <p class="vps-hint">长视频可以放在外部存储，清单只传加密信息。</p>
         <button class="vps-primary" @click="submitLink">发布链接</button>
-        <p class="vps-note">单个视频不超过 60 秒，15 MB 以内</p>
       </template>
 
       <!-- 拍摄 -->
       <template v-else>
         <header class="vps-head">
-          <button class="vps-back" @click="backToMenu">‹ 返回</button>
+          <button class="vps-back" @click="backToMenu"><NcIcon name="arrow-left" :size="18" /> 返回</button>
           <h2 class="vps-title">拍摄视频</h2>
           <span class="vps-timer">{{ fmt(elapsed) }} / 01:00</span>
         </header>
@@ -298,7 +296,7 @@ function confirmRecorded(): void {
           ></video>
           <video v-else :src="recordedUrl" class="vps-cam__video" controls playsinline></video>
           <div v-if="cameraError" class="vps-cam__err">{{ cameraError }}</div>
-          <span v-else-if="cameraState === 'recording'" class="vps-rec">● 录制中</span>
+          <span v-else-if="cameraState === 'recording'" class="vps-rec"><NcIcon name="video" :size="14" /> 录制中</span>
         </div>
 
         <div class="vps-camacts">
@@ -316,7 +314,6 @@ function confirmRecorded(): void {
             <button class="vps-primary" @click="confirmRecorded">使用这段视频</button>
           </template>
         </div>
-        <p class="vps-note">单个视频不超过 60 秒，15 MB 以内</p>
       </template>
 
       <input ref="fileInput" class="vps-file" type="file" accept="video/*" @change="onFileChange" />
@@ -352,6 +349,7 @@ function confirmRecorded(): void {
 .vps-back {
   position: absolute; left: 0; top: 4px;
   min-width: 44px; height: 44px; padding: 0 6px; border: 0; background: transparent;
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
   color: var(--link); font-size: calc(14px * var(--font-scale));
 }
 .vps-timer {
@@ -374,7 +372,7 @@ function confirmRecorded(): void {
 .vps-entry__ico svg { width: 22px; height: 22px; }
 .vps-entry__txt { flex: 1; min-width: 0; font-size: calc(15px * var(--font-scale)); display: flex; align-items: baseline; gap: 8px; }
 .vps-entry__txt small { font-size: calc(12px * var(--font-scale)); color: var(--text-tertiary); }
-.vps-chev { color: var(--text-tertiary); font-size: calc(18px * var(--font-scale)); line-height: 1; }
+.vps-chev { color: var(--text-tertiary); display: inline-flex; }
 
 .vps-note { margin: 12px 4px 0; font-size: calc(12px * var(--font-scale)); color: var(--text-tertiary); }
 .vps-hint { margin: 8px 0 0; font-size: calc(12px * var(--font-scale)); color: var(--text-tertiary); line-height: 1.6; }
@@ -419,6 +417,7 @@ function confirmRecorded(): void {
 }
 .vps-rec {
   position: absolute; left: 10px; top: 10px;
+  display: inline-flex; align-items: center; gap: 4px;
   padding: 4px 8px; border-radius: var(--radius-pill);
   background: rgba(0, 0, 0, .55); color: #fff; font-size: calc(12px * var(--font-scale));
 }

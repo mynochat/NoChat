@@ -3,6 +3,7 @@
 // 红线：不写 KV、不创建身份/联系人/关注；只经 fetchAuthorVideos 只读 relay 并验签。
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
+import NcIcon from '../components/NcIcon.vue'
 import { fetchAuthorVideos, type CircleVideo } from '../core/circle-video'
 
 const route = useRoute()
@@ -48,13 +49,10 @@ watch([pub, q], () => { void load() }, { immediate: true })
 
 <template>
   <main class="vg-page">
-    <div class="vg-bar">游客浏览 · 只能看公开视频</div>
-
     <div class="vg-main">
       <div v-if="loading" class="vg-state">加载中…</div>
       <div v-else-if="!video" class="vg-state vg-state--miss">
         <p class="vg-miss__title">这条视频已不可看</p>
-        <p class="vg-miss__sub">可能已被作者删除，或已经过期。</p>
       </div>
       <template v-else>
         <div class="vg-media" @click="togglePlay">
@@ -68,7 +66,7 @@ watch([pub, q], () => { void load() }, { immediate: true })
             @ended="onPause"
           ></video>
           <button v-if="!playing" type="button" class="vg-play" aria-label="播放" @click.stop="togglePlay">
-            <svg width="18" height="20" viewBox="0 0 10 12" fill="currentColor"><path d="M0 0l10 6-10 6z"/></svg>
+            <NcIcon name="play" :size="24" />
           </button>
         </div>
 
@@ -85,7 +83,6 @@ watch([pub, q], () => { void load() }, { immediate: true })
 
       <div class="vg-cta">
         <RouterLink to="/" class="vg-cta__btn">打开 NoChat 看更多</RouterLink>
-        <p class="vg-cta__hint">不用注册，本地就有身份</p>
       </div>
     </div>
   </main>

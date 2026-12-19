@@ -126,19 +126,16 @@ onMounted(build)
       <div class="q-card">
         <img v-if="qr" :src="qr" :alt="t('me.myQr')" />
         <div v-else class="q-card__ph" aria-hidden="true">
-          <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-            <rect x="3" y="3" width="7" height="7" /><rect x="14" y="3" width="7" height="7" />
-            <rect x="3" y="14" width="7" height="7" /><path d="M14 14h3v3h-3zM19 14h2M14 19h3M19 17v4" />
-          </svg>
+          <NcIcon name="qr-code" :size="64" />
         </div>
       </div>
 
-      <p class="q-tip">{{ t('qr.tip') }}</p>
+      <p class="q-tip" style="display:none">{{ t('qr.tip') }}</p>
 
       <!-- P0-1：NC口令——纯文本，微信里可发可贴 -->
       <div v-if="spreadCode" class="q-spread">
         <div class="q-spread__code" @click="copyCode">{{ spreadCode.slice(0, 36) }}…</div>
-        <p class="q-spread__hint">{{ t('qr.codeHint') }}</p>
+        <p class="q-spread__hint" style="display:none">{{ t('qr.codeHint') }}</p>
         <button class="nc-btn q-act q-act--line" @click="copyCode">{{ t('qr.copyCode') }}</button>
       </div>
 

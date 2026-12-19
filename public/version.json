@@ -1,7 +1,7 @@
 {
-  "version": "0.8.6",
+  "version": "0.8.7",
   "protocol": 1,
-  "notes": "0.8.6：微信式 UI 与全 SVG 图标基线，设置入口去重，消息未接来电图标统一。",
+  "notes": "0.8.7：三端微信式 UI 逐屏改造完成；生产模板内联 SVG 清零；导航收敛为 4 项；身份码安全提示统一；离线种子主题预置。",
   "downloads": [
     "https://mynochat.github.io/NoChat/"
   ],

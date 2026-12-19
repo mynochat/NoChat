@@ -68,7 +68,7 @@ describe('遇见名片详情页（E-G 七态）', () => {
     expect(text).toContain('周末爬山')
     expect(text).toContain('爬山')
     expect(text).toContain('You both like')
-    expect(text).toContain('temporary Meet card')
+    expect(text).toContain('Never see this person')
     expect(text).toContain('Say hello')
     // 字段白名单：不出现 NC、共同好友、在线状态、精确坐标。
     expect(text).not.toContain('NC')

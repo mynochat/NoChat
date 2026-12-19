@@ -190,7 +190,7 @@ async function publish() {
           <NcIcon name="image" :size="26"  />
         </button>
         <button class="p-tool" aria-label="加表情" @click="addEmoji">
-          <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="10" r="1" fill="currentColor" stroke="none"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/></svg>
+          <NcIcon name="smile" :size="26" />
         </button>
         <span v-if="imgs.length" class="p-count">{{ imgs.length }}/{{ MAX_IMAGES }}</span>
         <input ref="fileInput" type="file" accept="image/*" multiple class="nc-u-hidden" @change="onPick" />

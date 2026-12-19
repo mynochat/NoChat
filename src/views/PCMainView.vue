@@ -27,6 +27,8 @@ const logoSrc = (window as unknown as { __NC_LOGO__?: string }).__NC_LOGO__
 
 const store = useAppStore()
 const router = useRouter()
+const totalUnread = computed(() => Object.values(store.unread || {}).reduce((n, v) => n + (Number(v) || 0), 0))
+function badgeText(n: number) { return n > 99 ? '99+' : String(n) }
 
 const EMOJIS = ['😀','😂','🥹','😍','🤔','😎','😭','😡','👍','👏','🙏','💪','❤️','✨','🎉','🔥','🌹','☕','🍺','🐶','🐱','🌈','🚀']
 
@@ -242,10 +244,10 @@ onMounted(async () => {
       <span class="pc-win__title">NoChat · 主界面</span>
       <span class="pc-win__btns">
         <button class="pc-win__btn" aria-label="最小化" @click="winAction('min')">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14" /></svg>
+          <NcIcon name="chevron-right" :size="14" class="pc-win__min" />
         </button>
         <button class="pc-win__btn" aria-label="最大化" @click="winAction('max')">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="5" width="14" height="14" rx="2" /><path d="M9 5V4" /></svg>
+          <NcIcon name="monitor" :size="13" />
         </button>
         <button class="pc-win__btn pc-win__btn--close" aria-label="关闭" @click="winAction('close')">
           <NcIcon name="x" :size="14" />
@@ -259,15 +261,16 @@ onMounted(async () => {
         <img class="pc-rail__logo" :src="logoSrc" alt="NoChat" />
         <button class="pc-rail__item pc-rail__item--on" title="消息" aria-current="page">
           <NcIcon name="message-square" :size="19" />
+          <span v-if="totalUnread" class="nc-badge pc-rail__badge">{{ badgeText(totalUnread) }}</span>
         </button>
         <button class="pc-rail__item" title="通讯录" @click="router.push('/pc/contacts')">
           <NcIcon name="users" :size="19" />
         </button>
-        <button class="pc-rail__item" title="圈子" @click="router.push('/pc/circle')">
-          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="3" /></svg>
+        <button class="pc-rail__item" title="发现" @click="router.push('/pc/circle')">
+          <NcIcon name="circle" :size="19" />
         </button>
-        <button class="pc-rail__item" title="设置" @click="router.push('/pc/settings')">
-          <NcIcon name="settings" :size="19" />
+        <button class="pc-rail__item" title="我" @click="router.push('/me')">
+          <NcIcon name="user" :size="19" />
         </button>
       </nav>
 
@@ -313,7 +316,7 @@ onMounted(async () => {
               </span>
               <span class="pc-row__aside">
                 <span class="pc-row__time">{{ timeOf(c.pubkey) }}</span>
-                <span v-if="unreadOf(c.pubkey)" class="nc-badge">{{ unreadOf(c.pubkey) }}</span>
+                <span v-if="unreadOf(c.pubkey)" class="nc-badge">{{ badgeText(unreadOf(c.pubkey)) }}</span>
               </span>
             </button>
             <button v-for="g in groups" :key="g.id" class="pc-row" :class="{ 'pc-row--on': convId === g.id }" @click="select(g.id)">
@@ -324,7 +327,7 @@ onMounted(async () => {
               </span>
               <span class="pc-row__aside">
                 <span class="pc-row__time">{{ timeOf(g.id) }}</span>
-                <span v-if="unreadOf(g.id)" class="nc-badge">{{ unreadOf(g.id) }}</span>
+                <span v-if="unreadOf(g.id)" class="nc-badge">{{ badgeText(unreadOf(g.id)) }}</span>
               </span>
             </button>
           </template>
@@ -355,7 +358,7 @@ onMounted(async () => {
             <NcIcon name="video" :size="20" />
           </button>
           <button class="pc-icon" aria-label="更多" @click="openProfile">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="5" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="12" cy="19" r="1.6" /></svg>
+            <NcIcon name="more-horizontal" :size="20" />
           </button>
         </header>
 
@@ -367,7 +370,6 @@ onMounted(async () => {
             class="pc-chat__empty"
             icon="message-square"
             title="还没有消息"
-            description="一句你好，就是聊天的开始。"
           />
 
           <div v-for="m in store.messages" :key="m.id" class="nc-msg" :class="{ 'nc-msg--self': m.from === store.myPub }">
@@ -396,7 +398,7 @@ onMounted(async () => {
               </a>
               <button v-else-if="m.type === 'voice'" class="nc-bubble nc-voice" @click="playVoice(m)">
                 <span class="nc-voice__play">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
+                  <NcIcon name="play" :size="16" />
                 </span>
                 <span>{{ voiceLabel(m) }}</span>
               </button>
@@ -408,7 +410,7 @@ onMounted(async () => {
         <div class="pc-chat__tools">
           <div class="pc-chat__row">
             <button class="pc-icon pc-icon--lg" aria-label="表情" @click="showEmoji = !showEmoji">
-              <svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9" /><circle cx="9" cy="10" r="1" fill="currentColor" stroke="none" /><circle cx="15" cy="10" r="1" fill="currentColor" stroke="none" /><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0" /></svg>
+              <NcIcon name="smile" :size="25" />
             </button>
             <button class="pc-icon pc-icon--lg" aria-label="文件" @click="router.push('/chat/' + convId)">
               <NcIcon name="paperclip" :size="25" />
@@ -499,11 +501,14 @@ onMounted(async () => {
 }
 .pc-rail__logo { width: 30px; height: 30px; border-radius: 8px; margin-bottom: 4px; display: block; }
 .pc-rail__item {
+  position: relative;
   width: 42px; height: 38px; border: 0; border-radius: 12px; background: transparent;
   display: flex; align-items: center; justify-content: center;
   color: var(--text-secondary); cursor: pointer; transition: background .14s ease, color .14s ease;
 }
 .pc-rail__item:hover { background: var(--search-bg); color: var(--text); }
+.pc-rail__badge { position: absolute; top: 2px; right: 2px; min-width: 18px; height: 18px; padding: 0 5px; background: var(--danger); color: #fff; font-size: calc(11px * var(--font-scale)); }
+.pc-win__min { transform: rotate(90deg); }
 .pc-rail__item--on { color: var(--primary); background: var(--primary-soft); }
 .pc-rail__item--on:hover { color: var(--primary); background: var(--primary-soft); }
 

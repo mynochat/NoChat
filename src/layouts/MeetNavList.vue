@@ -22,9 +22,8 @@ function go(path: string) {
       <span class="nc-pane__title">遇见</span>
     </header>
     <div class="nc-pane__body">
-      <p class="nc-pane__note">只和附近的人打招呼，位置只显示到区县。名片 24 小时、临时对话 7 天自动到期。</p>
       <button type="button" class="nc-pane-row" :class="{ 'nc-pane-row--on': route.path === '/meet' }" @click="go('/meet')">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.6"/><path d="m15.4 8.6-2 4.8-4.8 2 2-4.8 4.8-2Z"/></svg>
+        <NcIcon name="compass" :size="18" />
         <span class="nc-pane-row__label">广场</span>
         <NcIcon name="chevron-right" :size="16" class="nc-pane__chev" />
       </button>
@@ -51,10 +50,6 @@ function go(path: string) {
 }
 .nc-pane__title { font-size: calc(18px * var(--font-scale)); font-weight: 600; color: var(--text); }
 .nc-pane__body { flex: 1; min-height: 0; overflow-y: auto; }
-.nc-pane__note {
-  margin: 0; padding: 10px 14px; font-size: calc(11px * var(--font-scale)); line-height: 1.6;
-  color: var(--text-tertiary); border-bottom: 1px solid var(--row-line);
-}
 .nc-pane-row {
   width: 100%; min-height: 48px; display: flex; align-items: center; gap: 10px;
   padding: 0 14px; border: 0; border-bottom: 1px solid var(--row-line);

@@ -12,6 +12,7 @@
 //   删除并退出 → 同样只清本机消息然后退回消息列表（画布原文就写「本机聊天记录将被删除，对方不会被通知」，
 //   所以这里不动通讯录——删好友是另一个动作，不在这屏偷偷做）。
 import { computed, onMounted, ref } from 'vue'
+import NcIcon from '../components/NcIcon.vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAppStore } from '../stores/app'
 import { delMessagesByConv } from '../core/db'
@@ -33,6 +34,7 @@ const peerName = computed(() => {
   return peer.value ? (peer.value.remark || peer.value.profile?.displayName || t('common.unnamedFriend')) : t('common.unnamedFriend')
 })
 const peerAvatar = computed(() => peer.value?.profile?.avatar || '')
+const avatarIcon = computed(() => isGroup.value ? 'users-round' : 'user')
 
 const msgCount = ref(0)
 const sheet = ref<'' | 'clear' | 'delete'>('')
@@ -108,7 +110,7 @@ onMounted(async () => {
   <section class="nc-page nc-page--form">
     <header class="nc-header nc-header--center">
       <button class="nc-icon-btn" :aria-label="t('aria.back')" @click="back">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m15 5-7 7 7 7"/></svg>
+        <NcIcon name="arrow-left" :size="24" />
       </button>
       <span class="nc-header__title">{{ t('chat.detail.title') }}</span>
       <span class="nc-header__spacer" />
@@ -120,15 +122,10 @@ onMounted(async () => {
         <button class="nc-cell d-peer" @click="openPeer">
           <span class="nc-avatar nc-avatar--cell d-peer__av">
             <img v-if="peerAvatar" :src="peerAvatar" alt="" />
-            <svg v-else viewBox="0 0 48 48" aria-hidden="true">
-              <rect width="48" height="48" fill="#d8e6f5" />
-              <circle cx="24" cy="19" r="10" fill="#f3c9a2" />
-              <path d="M13 18Q13 7 24 7Q35 7 35 18Q31 12 24 12Q17 12 13 18Z" fill="#33312f" />
-              <ellipse cx="24" cy="48" rx="15" ry="13" fill="#4f6f96" />
-            </svg>
+            <NcIcon v-else :name="avatarIcon" :size="40" />
           </span>
           <span class="nc-cell__label">{{ peerName }}</span>
-          <span class="nc-cell__chev">›</span>
+          <span class="nc-cell__chev"><NcIcon name="chevron-right" :size="18" /></span>
         </button>
       </div>
 
@@ -136,17 +133,17 @@ onMounted(async () => {
       <div class="nc-cellgrp">
         <button class="nc-cell d-call" @click="startCall(false)">
           <span class="d-call__icon" aria-hidden="true">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+            <NcIcon name="phone" :size="22" />
           </span>
           <span class="nc-cell__label">{{ t('chatDetail.voiceCall') }}</span>
-          <span class="nc-cell__chev">›</span>
+          <span class="nc-cell__chev"><NcIcon name="chevron-right" :size="18" /></span>
         </button>
         <button class="nc-cell d-call" @click="startCall(true)">
           <span class="d-call__icon" aria-hidden="true">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="M22 8l-6 4 6 4V8z"/></svg>
+            <NcIcon name="video" :size="22" />
           </span>
           <span class="nc-cell__label">{{ t('chatDetail.videoCall') }}</span>
-          <span class="nc-cell__chev">›</span>
+          <span class="nc-cell__chev"><NcIcon name="chevron-right" :size="18" /></span>
         </button>
       </div>
 
@@ -154,7 +151,7 @@ onMounted(async () => {
       <div class="nc-cellgrp">
         <button class="nc-cell" @click="openSearch">
           <span class="nc-cell__label">{{ t('chatDetail.findHistory') }}</span>
-          <span class="nc-cell__chev">›</span>
+          <span class="nc-cell__chev"><NcIcon name="chevron-right" :size="18" /></span>
         </button>
       </div>
 
@@ -162,7 +159,7 @@ onMounted(async () => {
       <div class="nc-cellgrp">
         <button class="nc-cell" @click="sheet = 'clear'">
           <span class="nc-cell__label">{{ t('chatDetail.clear') }}</span>
-          <span class="nc-cell__chev">›</span>
+          <span class="nc-cell__chev"><NcIcon name="chevron-right" :size="18" /></span>
         </button>
       </div>
 
@@ -177,7 +174,6 @@ onMounted(async () => {
       <div class="d-confirm">
         <div class="d-confirm__body">
           <b>{{ t('chat.clear.title') }}</b>
-          {{ t('chatDetail.clearConfirm') }}
         </div>
         <div class="d-confirm__btns">
           <button class="d-confirm__btn" @click="sheet = ''">{{ t('common.cancel') }}</button>
@@ -195,7 +191,6 @@ onMounted(async () => {
         </div>
         <div class="d-confirm__body">
           <b>{{ t('chatDetail.deleteTitle') }}</b>
-          {{ t('chatDetail.deleteConfirm') }}
         </div>
         <div class="d-confirm__btns">
           <button class="d-confirm__btn" @click="sheet = ''">{{ t('common.cancel') }}</button>

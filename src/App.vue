@@ -10,6 +10,7 @@ import { correctEntryAfterInit } from './router'
 import { DEFAULT_ORIGIN, LEGACY_ORIGIN } from './core/config'
 import { useI18n } from './i18n/composables/useI18n'
 import type { IncomingCall } from './core/call'
+import NcIcon from './components/NcIcon.vue'
 
 // 首屏只挂载启动壳；三端布局壳在进入后异步加载，避免阻塞首帧。
 const AppMainLayout = defineAsyncComponent(() => import('./layouts/AppMainLayout.vue'))
@@ -445,12 +446,12 @@ function onRoleButtonKey(e: KeyboardEvent) {
 
   <div v-if="mirrorNotice" class="nc-mirror-note" role="status">
     <span class="nc-mirror-note__text">{{ t('fork.mirrorNote') }}</span>
-    <button type="button" class="nc-mirror-note__x" :aria-label="t('aria.close')" @click="dismissMirrorNotice">×</button>
+    <button type="button" class="nc-mirror-note__x" :aria-label="t('aria.close')" @click="dismissMirrorNotice"><NcIcon name="x" :size="16" /></button>
   </div>
 
   <div v-if="store.banner" class="nc-social-banner" role="status" @click="openBanner">
     <span class="nc-social-banner__text">{{ store.banner.text }}</span>
-    <button type="button" class="nc-social-banner__x" :aria-label="t('aria.close')" @click.stop="store.clearBanner()">×</button>
+    <button type="button" class="nc-social-banner__x" :aria-label="t('aria.close')" @click.stop="store.clearBanner()"><NcIcon name="x" :size="16" /></button>
   </div>
 
   <div v-if="globalToast" class="nc-toast">{{ globalToast }}</div>
@@ -460,8 +461,8 @@ function onRoleButtonKey(e: KeyboardEvent) {
     <div v-if="incoming" class="nc-incoming" role="dialog" aria-label="来电">
       <div class="nc-incoming__card">
         <div class="nc-incoming__ic" aria-hidden="true">
-          <svg v-if="incoming.video" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="M22 8l-6 4 6 4V8z"/></svg>
-          <svg v-else width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+          <NcIcon v-if="incoming.video" name="video" :size="30" />
+          <NcIcon v-else name="phone" :size="30" />
         </div>
         <div class="nc-incoming__title">{{ incomingName }}</div>
         <div class="nc-incoming__sub">{{ incoming.video ? '视频通话' : '语音通话' }} · 端到端加密</div>

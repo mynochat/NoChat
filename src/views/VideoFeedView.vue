@@ -359,10 +359,10 @@ onBeforeUnmount(() => {
           ></video>
           <div v-else class="vf-missing">视频源不可用</div>
           <div v-if="isPaused && i === current" class="vf-pause" aria-hidden="true">
-            <svg width="46" height="46" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+            <NcIcon name="play" :size="46" />
           </div>
           <div v-if="burst && burst.q === v.q" :key="burst.key" class="vf-burst" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg>
+            <NcIcon name="heart" :size="120" />
           </div>
         </div>
 
@@ -388,7 +388,7 @@ onBeforeUnmount(() => {
           </button>
 
           <button type="button" class="vf-stat" :class="{ 'is-liked': likeStats[v.q]?.liked }" :aria-label="likeStats[v.q]?.liked ? '取消点赞' : '点赞'" @click="toggleLike(v)">
-            <svg class="vf-heart" width="30" height="30" viewBox="0 0 24 24" :fill="likeStats[v.q]?.liked ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg>
+            <NcIcon class="vf-heart" name="heart" :size="30" />
             <span>{{ fmt(likeStats[v.q]?.count || 0) }}</span>
           </button>
 
@@ -398,7 +398,7 @@ onBeforeUnmount(() => {
           </button>
 
           <button type="button" class="vf-stat" aria-label="分享" @click="openShare(v)">
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/></svg>
+            <NcIcon name="share" :size="28" />
             <span>分享</span>
           </button>
         </div>
@@ -415,8 +415,8 @@ onBeforeUnmount(() => {
         <span class="vf-top__title">{{ t('video.feed.title') }}</span>
         <div class="vf-top__acts">
           <button type="button" class="vf-icon" :aria-label="muted ? '开启声音' : '静音'" @click="toggleMute">
-            <svg v-if="muted" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="m16 9 5 6M21 9l-5 6"/></svg>
-            <svg v-else width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12"/></svg>
+            <NcIcon v-if="muted" name="volume-x" :size="22" />
+            <NcIcon v-else name="volume-2" :size="22" />
           </button>
           <button type="button" class="vf-icon" :aria-label="t('video.feed.publish')" @click="publish"><NcIcon name="plus" :size="22" /></button>
         </div>
@@ -435,7 +435,7 @@ onBeforeUnmount(() => {
 
     <div v-if="loading" class="vf-state">{{ t('common.loading') }}</div>
     <div v-else-if="!shown.length" class="vf-state">
-      <p>{{ tab === 'follow' && follows.length === 0 ? '关注列表还是空的，去「全部」看看吧' : t('video.feed.empty') }}</p>
+      <p>{{ t('video.feed.empty') }}</p>
       <button type="button" class="vf-state__btn" @click="publish">{{ t('video.feed.publish') }}</button>
     </div>
 
@@ -538,6 +538,7 @@ onBeforeUnmount(() => {
 }
 .vf-stat span { font-weight: 500; }
 .vf-stat.is-liked { color: #ff2d55; }
+.vf-stat.is-liked .vf-heart { fill: currentColor; }
 .vf-heart { display: block; }
 
 .vf-progress {

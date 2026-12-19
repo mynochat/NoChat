@@ -16,6 +16,8 @@ import type { Message, Contact, Group } from '../core/types'
 
 const store = useAppStore()
 const router = useRouter()
+const logoSrc = (window as unknown as { __NC_LOGO__?: string }).__NC_LOGO__
+  || (import.meta.env.BASE_URL + 'nc-logo-vector.svg')
 
 const activeId = ref('')
 const lastById = ref<Record<string, Message>>({})
@@ -214,7 +216,7 @@ onUnmounted(() => { toast.value = '' })
   <div class="tc">
     <!-- 顶栏：画布 #tablet-landscape 44px / --tabbar-bg；竖屏同款（平板竖屏 = 手机消息页） -->
     <header class="tc__top">
-      <span class="tc__logo" aria-hidden="true">NC</span>
+      <img class="tc__logo" :src="logoSrc" alt="" />
       <span class="tc__brand">NoChat</span>
       <div class="tc__search" role="search">
         <NcIcon name="search" :size="15" />
@@ -228,7 +230,7 @@ onUnmounted(() => { toast.value = '' })
           <NcIcon name="search" :size="18" />
         </button>
         <button class="tc__topact" aria-label="更多" @click="router.push('/me')">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
+          <NcIcon name="more-horizontal" :size="18" />
         </button>
       </span>
     </header>
@@ -270,7 +272,6 @@ onUnmounted(() => { toast.value = '' })
           class="tc__listempty"
           icon="message-square"
           title="还没有会话"
-          description="加个好友，或先往「多端传输助手」里放点东西。"
           size="compact"
         />
       </aside>
@@ -285,7 +286,7 @@ onUnmounted(() => { toast.value = '' })
             <small v-else-if="active">端到端加密 · 只有你能看到</small>
           </span>
           <button class="tc__chatact" aria-label="会话详情" @click="openConvFull">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg>
+            <NcIcon name="more-vertical" :size="18" />
           </button>
         </header>
 
@@ -296,8 +297,6 @@ onUnmounted(() => { toast.value = '' })
             class="tc__chatempty"
             icon="message-square"
             title="还没有消息"
-            description="一句你好，就是聊天的开始。<br/>你们说的话只留在这两台设备上。"
-            description-html
           />
           <div
             v-for="m in store.messages"
@@ -336,7 +335,7 @@ onUnmounted(() => { toast.value = '' })
             @keyup.enter="sendText"
           />
           <button class="tc__tool" aria-label="表情" @click="flash('表情面板在会话详情页里')">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="10" r="1" fill="currentColor" stroke="none"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/></svg>
+            <NcIcon name="smile" :size="20" />
           </button>
           <button class="tc__send" :disabled="!draft.trim() || !activeId" @click="sendText">发送</button>
         </div>
@@ -356,7 +355,7 @@ onUnmounted(() => { toast.value = '' })
         </div>
 
         <div class="tc__btnline">
-          <button class="tc__linebtn" @click="openConvFull"><NcIcon name="send" :size="16" />发消息</button>
+          <button class="tc__linebtn" @click="openConvFull"><NcIcon name="message-square" :size="16" />发消息</button>
           <button class="tc__linebtn" @click="flash('语音通话在会话详情页里发起')"><NcIcon name="phone" :size="16" />语音</button>
         </div>
         <button class="tc__linebtn tc__linebtn--full" @click="flash('视频通话在会话详情页里发起')"><NcIcon name="video" :size="16" />视频通话</button>
@@ -411,10 +410,7 @@ onUnmounted(() => { toast.value = '' })
   border-bottom: 1px solid var(--border);
 }
 .tc__logo {
-  width: 24px; height: 24px; flex: none; border-radius: 8px;
-  display: grid; place-items: center;
-  background: var(--primary); color: var(--on-primary);
-  font-size: calc(10px * var(--font-scale)); font-weight: 800; letter-spacing: -.5px;
+  width: 24px; height: 24px; flex: none; border-radius: 8px; display: block; object-fit: cover;
 }
 .tc__brand { font-size: calc(15px * var(--font-scale)); font-weight: 700; color: var(--brand-deep); }
 /* 搜索框：max 290 / 高 30 / --search-bg / radius 7 / 13 --text-3 */

@@ -169,8 +169,6 @@ function back() {
       <span class="nc-header__title">{{ title }}</span>
       <span class="nc-header__spacer"></span>
     </header>
-
-    <!-- ① 输入NC号：表单输入框 + 查找按钮 -->
     <div v-if="step === 'input'" class="nc-page__body nc-page__scroll nc-u-p-4">
       <input
         v-model="nc"
@@ -191,16 +189,10 @@ function back() {
       <div v-if="errKind" class="nc-adderr" role="alert">
         <div class="nc-adderr__title">{{ errKind === 'format' ? t('friend.nc.formatTitle') : errKind === 'notFound' ? t('friend.nc.notFoundTitle') : t('friend.nc.netFailTitle') }}</div>
         <p class="nc-adderr__desc">{{ error }}</p>
-        <p v-if="errKind === 'format'" class="nc-adderr__hint">{{ t('friend.nc.formatHint') }}</p>
-        <p v-else-if="errKind === 'notFound'" class="nc-adderr__hint">{{ t('friend.nc.notFoundHint') }}</p>
-        <p v-else class="nc-adderr__hint">{{ t('friend.nc.netFailHint') }}</p>
         <button v-if="errKind === 'network'" class="nc-btn nc-btn--secondary nc-btn--block nc-u-mt-3" :disabled="busy" @click="retrySearch">{{ t('common.retry') }}</button>
         <button v-else class="nc-btn nc-btn--secondary nc-btn--block nc-u-mt-3" @click="resetInput">{{ t('friend.nc.reinput') }}</button>
       </div>
-      <p v-else class="nc-hint nc-u-mt-3">{{ t('friend.nc.explain') }}</p>
     </div>
-
-    <!-- ② 查找结果：画布 #friend-search 的 .cellgrp > .cell（头像 + 名字 + NC号 + 「添加」） -->
     <div v-else-if="step === 'found'" class="nc-page__body nc-page__scroll nc-u-p-4">
       <div class="nc-cellgrp">
         <div class="nc-cell nc-addno__row">
@@ -215,10 +207,7 @@ function back() {
           <button class="nc-btn nc-btn--secondary nc-btn--sm nc-addno__add" @click="step = 'compose'">{{ t('friend.add.cta') }}</button>
         </div>
       </div>
-      <p class="nc-hint">{{ t('friend.nc.addHint') }}</p>
     </div>
-
-    <!-- ③ 发送申请：画布 #friend-add 的 .profile-hero + .cellgrp + .btn-solid -->
     <div v-else-if="step === 'compose'" class="nc-page__body nc-page__scroll nc-u-p-4">
       <div class="nc-profile-hero">
         <span class="nc-avatar nc-avatar--lg">
@@ -230,8 +219,6 @@ function back() {
           <div class="nc-profile-hero__id">{{ t('friendProfile.ncLabel') }}{{ peerNC }}</div>
         </div>
       </div>
-
-      <!-- 画布 .cellgrp：两行「备注名（可选）」「留言」，右对齐占位文字 -->
       <div class="nc-cellgrp">
         <div class="nc-cell">
           <span class="nc-cell__label">{{ t('friend.add.remark') }}</span>
@@ -242,24 +229,16 @@ function back() {
           <input v-model="greeting" class="nc-cell__input" :placeholder="t('friend.nc.greetingPlaceholder')" maxlength="50" @keyup.enter="send" />
         </div>
       </div>
-      <p class="nc-hint nc-u-mb-3">{{ t('friend.nc.remarkHint', { device: t('grant.thisDevice') }) }}</p>
-
       <p v-if="error" class="nc-hint nc-warn nc-u-mb-3">{{ error }}</p>
       <button class="nc-btn nc-btn--primary nc-btn--block nc-btn--lg" :disabled="busy" @click="send">
         {{ busy ? t('friend.wait.busy') : t('friend.add.send') }}
       </button>
-      <p class="nc-hint">{{ t('friend.wait.boundary') }}</p>
     </div>
-
-    <!-- ④ 申请已发出：画布 #friend-pending 的 .result-big -->
     <div v-else class="nc-page__body nc-page__scroll nc-u-p-4">
       <div class="nc-result">
-        <svg class="nc-result__ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="12" cy="12" r="9" />
-          <path d="M12 7v5l3 2" />
-        </svg>
+        <NcIcon name="loader-circle" :size="54" class="nc-result__ico" />
         <div class="nc-result__title">{{ t('friend.wait.title') }}</div>
-        <div class="nc-result__sub">{{ t('friend.wait.desc') }}<br />{{ t('friend.wait.soft') }}</div>
+        <div class="nc-result__sub">{{ t('friend.wait.desc') }}</div>
       </div>
       <button class="nc-btn nc-btn--secondary nc-btn--block nc-btn--lg" @click="router.push('/messages')">{{ t('friend.wait.back') }}</button>
     </div>

@@ -173,7 +173,6 @@ async function doConfirm() {
       </button>
     </header>
 
-    <div class="nc-meet-chat__tip">{{ t('meet.chat.tip') }}</div>
     <div v-if="offline" class="nc-meet-chat__net">{{ t('meet.chat.network') }}</div>
     <div v-if="profile?.revoked" class="nc-meet-chat__status">{{ t('meet.chat.cardRevoked') }}</div>
     <div v-else-if="expiredProfile" class="nc-meet-chat__status nc-meet-chat__expiry">{{ t('meet.chat.cardExpired') }}</div>
@@ -221,10 +220,10 @@ async function doConfirm() {
         </div>
         <div class="nc-meet-chat__row">
           <button type="button" class="nc-icon-btn" :aria-label="t('aria.emoji')" @click="showEmoji = !showEmoji">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c.9 1.1 2.1 1.7 3.5 1.7s2.6-.6 3.5-1.7"/><path d="M9 9.5h.01M15 9.5h.01"/></svg>
+            <NcIcon name="smile" :size="24" />
           </button>
           <label class="nc-icon-btn nc-u-cursor" :aria-label="t('aria.image')">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 17 5-5 4 4 3-3 4 4"/></svg>
+            <NcIcon name="image" :size="24" />
             <input ref="imageInput" type="file" accept="image/*" class="nc-u-hidden" @change="onImage" />
           </label>
           <input v-model="draft" class="nc-input" maxlength="500" :placeholder="t('meet.chat.placeholder')" @keyup.enter="send" />
@@ -266,7 +265,6 @@ async function doConfirm() {
 .nc-meet-chat__avatar { width: 28px; height: 28px; flex: none; border-radius: 8px; overflow: hidden; background: var(--surface-tint); color: var(--text-secondary); font-size: calc(12px * var(--font-scale)); }
 .nc-meet-chat__avatar img { width: 100%; height: 100%; object-fit: cover; }
 .nc-meet-chat__name { font-size: var(--font-sm); font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.nc-meet-chat__tip { flex: none; padding: 6px var(--space-4); background: #fff4e5; color: #8a5a00; font-size: var(--font-xs); text-align: center; }
 .nc-meet-chat__net { flex: none; padding: 5px var(--space-4); background: var(--danger-soft); color: var(--danger-ink); font-size: var(--font-xs); text-align: center; }
 .nc-meet-chat__status { flex: none; padding: 5px var(--space-4); background: var(--surface-tint); color: var(--text-tertiary); font-size: var(--font-xs); text-align: center; }
 .nc-meet-chat__expiry { width: 100%; margin: 0; padding: 7px var(--space-4); border-top: 1px solid var(--row-line); border-bottom: 1px solid var(--row-line); border-radius: 0; background: var(--surface-tint); color: var(--text-secondary); font-size: calc(12px * var(--font-scale)); line-height: 1.5; text-align: center; }

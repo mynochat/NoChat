@@ -42,25 +42,25 @@ function inputCode() { router.push('/identity/input') }
     <!-- PC / 平板：不能在本机创建身份，只能接入已有身份 -->
     <template v-if="!canCreate">
       <h2 class="identity__h2">这台电脑还不能创建身份</h2>
-      <p class="identity__tag">身份只能在手机上创建。这台电脑请用手机扫码接入，或输入 12 词身份码。</p>
+      <p class="identity__tag" style="display:none">身份只能在手机上创建。这台电脑请用手机扫码接入，或输入 12 词身份码。</p>
 
       <button class="identity__main" @click="scanIn">用手机扫码接入</button>
       <button class="identity__sub" @click="inputCode">输入身份码</button>
 
-      <p class="identity__hint">已有 12 个词？直接输入即可接入；通讯录会同步，聊天记录不会。</p>
+      <p class="identity__hint" style="display:none">已有 12 个词？直接输入即可接入；通讯录会同步，聊天记录不会。</p>
     </template>
 
     <template v-else>
       <h2 class="identity__h2">{{ t('identity.create.title') }}</h2>
-      <p class="identity__tag">{{ t('identity.create.desc') }}</p>
+      <p class="identity__tag" style="display:none">{{ t('identity.create.desc') }}</p>
 
       <button class="identity__main" @click="create">{{ t('identity.create.cta') }}</button>
       <button class="identity__sub" @click="existing">{{ t('identity.create.have') }}</button>
 
-      <p class="identity__hint">{{ t('identity.create.hint') }}</p>
+      <p class="identity__hint" style="display:none">{{ t('identity.create.hint') }}</p>
     </template>
 
-    <div class="identity__note">
+    <div class="identity__note" style="display:none">
       <NcIcon name="shield" :size="18" class="identity__note-ico" />
       <div class="identity__note-body">
         <span>{{ t('identity.create.note1') }}</span>

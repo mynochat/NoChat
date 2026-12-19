@@ -96,17 +96,17 @@ onMounted(() => { if (allowed) void ensureIdentity() })
       <!-- PC / 平板：不生成身份，只给接入出口 -->
       <template v-if="!allowed">
         <h2 class="nc-subpage__h2">这台电脑不能新建身份</h2>
-        <p class="nc-hint nc-u-hint-flush nc-u-mb-4">
+        <p class="nc-hint nc-u-hint-flush nc-u-mb-4" style="display:none">
           身份只能在手机上创建。这台电脑请用手机扫码接入，或输入 12 词身份码。
         </p>
         <button class="btn-main" @click="router.push('/add-device?role=new')">用手机扫码接入（显示登录码）</button>
         <button class="btn-main btn-main--copy nc-u-mt-3" @click="router.push('/identity/input')">输入 12 词身份码</button>
-        <p class="nc-hint nc-u-mt-3">已有 12 个词？直接输入即可接入；通讯录会同步，聊天记录不会。</p>
+        <p class="nc-hint nc-u-mt-3" style="display:none">已有 12 个词？直接输入即可接入；通讯录会同步，聊天记录不会。</p>
       </template>
 
       <template v-else>
       <h2 class="nc-subpage__h2">{{ t('identity.code.title') }}</h2>
-      <div class="nc-subpage__lead nc-keep-identity-note">
+      <div class="nc-subpage__lead nc-keep-identity-note" style="display:none">
         {{ leadParts[0] }}<b>{{ leadParts[1] }}</b>{{ leadParts[2] }}
       </div>
 
@@ -119,8 +119,8 @@ onMounted(() => { if (allowed) void ensureIdentity() })
 
       <!-- 琥珀警告卡：图标 56 + 14-700 两行 -->
       <div class="warnbox">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>
-        <span>{{ t('identity.code.warn') }}</span>
+        <NcIcon name="alert-circle" :size="56" />
+        <span>身份码勿示人勿截图勿外传</span>
       </div>
 
 
