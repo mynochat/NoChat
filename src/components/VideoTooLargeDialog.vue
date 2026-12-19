@@ -47,7 +47,7 @@ const fileName = computed(() => props.fileName || '这个视频')
 .vtd-red {
   padding: 14px 16px;
   background: var(--danger-soft); border-bottom: 1px solid var(--danger-border);
-  color: var(--danger-ink); font-size: 15px; font-weight: 600; line-height: 1.5;
+  color: var(--danger-ink); font-size: calc(15px * var(--font-scale)); font-weight: 600; line-height: 1.5;
 }
 .vtd-body { padding: 14px 16px 16px; }
 .vtd-file {
@@ -61,18 +61,18 @@ const fileName = computed(() => props.fileName || '这个视频')
 }
 .vtd-file__ico svg { width: 18px; height: 18px; }
 .vtd-file__name {
-  flex: 1; min-width: 0; font-size: 14px; color: var(--text);
+  flex: 1; min-width: 0; font-size: calc(14px * var(--font-scale)); color: var(--text);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.vtd-file__size { flex: 0 0 auto; font-size: 12px; color: var(--text-tertiary); }
-.vtd-tip { margin: 10px 0 14px; font-size: 12px; line-height: 1.6; color: var(--text-tertiary); }
+.vtd-file__size { flex: 0 0 auto; font-size: calc(12px * var(--font-scale)); color: var(--text-tertiary); }
+.vtd-tip { margin: 10px 0 14px; font-size: calc(12px * var(--font-scale)); line-height: 1.6; color: var(--text-tertiary); }
 .vtd-primary {
   width: 100%; min-height: 44px; border: 0; border-radius: var(--radius-xs);
-  background: var(--primary); color: var(--on-primary); font-size: 15px; font-weight: 600;
+  background: var(--primary); color: var(--on-primary); font-size: calc(15px * var(--font-scale)); font-weight: 600;
 }
 .vtd-ghost {
   width: 100%; min-height: 44px; margin-top: 8px;
   border: 1px solid var(--border); border-radius: var(--radius-xs);
-  background: var(--surface); color: var(--text-secondary); font-size: 15px;
+  background: var(--surface); color: var(--text-secondary); font-size: calc(15px * var(--font-scale));
 }
 </style>

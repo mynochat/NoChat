@@ -10,16 +10,12 @@ import NcIcon from '../components/NcIcon.vue'
 // （01 篇 §5.2「禁止写死两份」）。
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { checkUpdate, VERSION, type UpdateInfo } from '../core/update'
-import UpgradeFlow from '../components/UpgradeFlow.vue'
+import { VERSION } from '../core/update'
 import { useI18n } from '../i18n/composables/useI18n'
 
 const router = useRouter()
 const { t, locale } = useI18n()
 
-const checking = ref(false)
-const info = ref<UpdateInfo | null>(null)
-const checkMsg = ref('')
 const toast = ref('')
 
 const REPO_URL = 'https://github.com/mynochat/NoChat'
@@ -38,26 +34,8 @@ async function copyRepo() {
   }
 }
 
-async function doCheck() {
-  if (checking.value) return
-  checking.value = true
-  checkMsg.value = ''
-  info.value = null
-  try {
-    const r = await checkUpdate()
-    if (!r) { checkMsg.value = t('about.check.fail'); return }
-    info.value = r
-    checkMsg.value = r.hasUpdate ? t('about.check.available', { version: r.latest }) : t('about.check.latest')
-  } catch {
-    checkMsg.value = t('about.check.fail')
-  } finally {
-    checking.value = false
-  }
-}
-
 // 2026-12-14 老板手机实测：以前这里 window.open 外部浏览器，那边是另一份存储、没有身份，
 // 点「新版本」后直接落到「创建身份」，看着像身份丢了。
-// 现在升级四态（发现新版本 / 更新中 / 更新完成 / 更新失败）统一由 UpgradeFlow 组件负责，
 // 流程与 MeView 的升级卡片共用同一份实现，一律在本 App 内完成。
 </script>
 
@@ -94,12 +72,6 @@ async function doCheck() {
       </div>
 
       <div class="nc-cellgrp">
-        <div class="nc-cell" role="button" tabindex="0" @click="doCheck">
-          <NcIcon class="nc-cell__ico" name="bell" :size="20" />
-          <span class="nc-cell__label">{{ t('about.check.action') }}</span>
-          <span class="nc-cell__value">{{ checking ? t('about.check.checking') : '' }}</span>
-          <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
-        </div>
         <div class="nc-cell" role="button" tabindex="0" @click="copyRepo">
           <NcIcon class="nc-cell__ico" name="copy" :size="20" />
           <span class="nc-cell__label">{{ t('about.repo') }}</span>
@@ -107,12 +79,6 @@ async function doCheck() {
           <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
         </div>
       </div>
-
-      <!-- 结果放单独一行：.nc-cell__value 是单行省略号，塞不下「已是最新版」这类话 -->
-      <p v-if="checkMsg" class="nc-hint a-note">{{ checkMsg }}</p>
-
-      <!-- 应用内升级四态（发现新版本 / 更新中 / 更新完成 / 更新失败），与 MeView 共用同一套流程 -->
-      <UpgradeFlow class="a-upgrade" :info="info" />
     </div>
 
     <div v-if="toast" class="nc-toast">{{ toast }}</div>
@@ -127,24 +93,23 @@ async function doCheck() {
 
 .a-dl { margin-top: var(--space-3); }
 
-/* 升级四态卡片：与上方检查结果留一点间距 */
 .a-upgrade { margin-top: var(--space-3); }
 
 /* UI 接线批次3：顶栏 / 列表 / 按钮统一走设计 Token */
 .nc-header { min-height: 48px; background: var(--surface); border-bottom: 1px solid var(--row-line); }
-.nc-header__title { font-size: 17px; font-weight: 600; color: var(--text); }
+.nc-header__title { font-size: calc(17px * var(--font-scale)); font-weight: 600; color: var(--text); }
 .nc-icon-btn { min-width: 44px; min-height: 44px; color: var(--text); }
-.nc-section-label { margin: 16px 0 8px; font-size: 12px; color: var(--text-secondary); }
+.nc-section-label { margin: 16px 0 8px; font-size: calc(12px * var(--font-scale)); color: var(--text-secondary); }
 .nc-cellgrp { border-radius: 12px; overflow: hidden; }
-.nc-cell { min-height: 52px; font-size: 15px; }
+.nc-cell { min-height: 52px; font-size: calc(15px * var(--font-scale)); }
 .nc-cell__ico { color: var(--text-secondary); }
 .nc-cell__chev { color: var(--text-tertiary); }
-.nc-cell__value { color: var(--text-secondary); font-size: 13px; }
-.nc-choice { display: block; width: 100%; min-height: 46px; margin-top: 8px; padding: 0 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-subtle); color: var(--text); font-size: 16px; font-weight: 600; text-align: center; cursor: pointer; font-family: inherit; }
+.nc-cell__value { color: var(--text-secondary); font-size: calc(13px * var(--font-scale)); }
+.nc-choice { display: block; width: 100%; min-height: 46px; margin-top: 8px; padding: 0 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-subtle); color: var(--text); font-size: calc(16px * var(--font-scale)); font-weight: 600; text-align: center; cursor: pointer; font-family: inherit; }
 .nc-choice--on { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
-.nc-btn { min-height: 46px; border-radius: 8px; font-size: 16px; font-weight: 600; }
-.nc-dev-lead { font-size: 20px; font-weight: 600; color: var(--text); }
-.nc-hint { font-size: 13px; line-height: 1.7; color: var(--text-secondary); }
+.nc-btn { min-height: 46px; border-radius: 8px; font-size: calc(16px * var(--font-scale)); font-weight: 600; }
+.nc-dev-lead { font-size: calc(20px * var(--font-scale)); font-weight: 600; color: var(--text); }
+.nc-hint { font-size: calc(13px * var(--font-scale)); line-height: 1.7; color: var(--text-secondary); }
 .nc-input, .nc-textarea { background: var(--bg-subtle); border: 1px solid var(--border); border-radius: 8px; min-height: 46px; }
 .nc-sheet { border-radius: 12px; border: 1px solid var(--border); }
 

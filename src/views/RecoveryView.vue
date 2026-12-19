@@ -299,7 +299,7 @@ async function restore() {
 <style scoped>
 .nc-recover-status {
   display: flex; align-items: flex-start; gap: 8px; margin: 12px 0 14px;
-  padding: 10px 12px; border-radius: 12px; font-size: 14px; line-height: 1.5;
+  padding: 10px 12px; border-radius: 12px; font-size: calc(14px * var(--font-scale)); line-height: 1.5;
   color: var(--text-secondary); background: var(--surface-2, rgba(127, 127, 127, .08));
 }
 .nc-recover-status__dot {
@@ -308,7 +308,7 @@ async function restore() {
 }
 .nc-recover-status__dot--busy { animation: nc-recover-pulse 1.2s ease-in-out infinite; }
 .nc-recover-status__text { display: flex; flex-direction: column; gap: 4px; }
-.nc-recover-status__badge { align-self: flex-start; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--primary); background: color-mix(in srgb, var(--primary) 12%, transparent); }
+.nc-recover-status__badge { align-self: flex-start; padding: 1px 8px; border-radius: 999px; font-size: calc(12px * var(--font-scale)); font-weight: 600; color: var(--primary); background: color-mix(in srgb, var(--primary) 12%, transparent); }
 .nc-recover-status--fail .nc-recover-status__badge { color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); }
 @keyframes nc-recover-pulse { 50% { opacity: .35; } }
 
@@ -320,7 +320,7 @@ async function restore() {
 .nc-recover-progress__fill {
   display: block; height: 100%; background: var(--primary); transition: width .3s ease;
 }
-.nc-recover-progress__meta { margin-top: 6px; font-size: 12px; color: var(--text-secondary); }
+.nc-recover-progress__meta { margin-top: 6px; font-size: calc(12px * var(--font-scale)); color: var(--text-secondary); }
 
 .nc-recover-scan { padding: 18px 0 6px; text-align: center; }
 .nc-recover-scan__spinner {
@@ -329,10 +329,10 @@ async function restore() {
   animation: nc-recover-spin .9s linear infinite;
 }
 @keyframes nc-recover-spin { to { transform: rotate(360deg); } }
-.nc-recover-scan p { font-size: 14px; line-height: 1.6; color: var(--text-secondary); }
+.nc-recover-scan p { font-size: calc(14px * var(--font-scale)); line-height: 1.6; color: var(--text-secondary); }
 
 .nc-recover-actions {
-  margin: 8px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.7;
+  margin: 8px 0 0; padding-left: 18px; font-size: calc(13px * var(--font-scale)); line-height: 1.7;
   color: var(--text-secondary);
 }
 .nc-recover-enter {
@@ -343,32 +343,32 @@ async function restore() {
 
 /* UI 接线批次3：顶栏 / 列表 / 按钮统一走设计 Token */
 .nc-header { min-height: 48px; background: var(--surface); border-bottom: 1px solid var(--row-line); }
-.nc-header__title { font-size: 17px; font-weight: 600; color: var(--text); }
+.nc-header__title { font-size: calc(17px * var(--font-scale)); font-weight: 600; color: var(--text); }
 .nc-icon-btn { min-width: 44px; min-height: 44px; color: var(--text); }
-.nc-section-label { margin: 16px 0 8px; font-size: 12px; color: var(--text-secondary); }
+.nc-section-label { margin: 16px 0 8px; font-size: calc(12px * var(--font-scale)); color: var(--text-secondary); }
 .nc-cellgrp { border-radius: 12px; overflow: hidden; }
-.nc-cell { min-height: 52px; font-size: 15px; }
+.nc-cell { min-height: 52px; font-size: calc(15px * var(--font-scale)); }
 .nc-cell__ico { color: var(--text-secondary); }
 .nc-cell__chev { color: var(--text-tertiary); }
-.nc-cell__value { color: var(--text-secondary); font-size: 13px; }
-.nc-choice { display: block; width: 100%; min-height: 46px; margin-top: 8px; padding: 0 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-subtle); color: var(--text); font-size: 16px; font-weight: 600; text-align: center; cursor: pointer; font-family: inherit; }
+.nc-cell__value { color: var(--text-secondary); font-size: calc(13px * var(--font-scale)); }
+.nc-choice { display: block; width: 100%; min-height: 46px; margin-top: 8px; padding: 0 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-subtle); color: var(--text); font-size: calc(16px * var(--font-scale)); font-weight: 600; text-align: center; cursor: pointer; font-family: inherit; }
 .nc-choice--on { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
-.nc-btn { min-height: 46px; border-radius: 8px; font-size: 16px; font-weight: 600; }
-.nc-dev-lead { font-size: 20px; font-weight: 600; color: var(--text); }
-.nc-hint { font-size: 13px; line-height: 1.7; color: var(--text-secondary); }
+.nc-btn { min-height: 46px; border-radius: 8px; font-size: calc(16px * var(--font-scale)); font-weight: 600; }
+.nc-dev-lead { font-size: calc(20px * var(--font-scale)); font-weight: 600; color: var(--text); }
+.nc-hint { font-size: calc(13px * var(--font-scale)); line-height: 1.7; color: var(--text-secondary); }
 .nc-input, .nc-textarea { background: var(--bg-subtle); border: 1px solid var(--border); border-radius: 8px; min-height: 46px; }
 .nc-sheet { border-radius: 12px; border: 1px solid var(--border); }
 
 .nc-subpage { padding: 24px 16px; }
 .nc-phrase-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .nc-phrase-grid__w { min-height: 48px; border-radius: 8px; background: var(--bg-subtle); color: var(--text); }
-.nc-recover-steps { display: flex; gap: 6px; margin: 0 0 8px; padding: 0; list-style: none; font-size: 12px; color: var(--text-tertiary); }
+.nc-recover-steps { display: flex; gap: 6px; margin: 0 0 8px; padding: 0; list-style: none; font-size: calc(12px * var(--font-scale)); color: var(--text-tertiary); }
 .nc-recover-steps li { flex: 1; text-align: center; padding: 4px 2px; border-radius: 6px; background: var(--bg-subtle); }
 .nc-recover-steps li.is-done { color: var(--text-secondary); }
 .nc-recover-steps li.is-current { color: var(--primary); font-weight: 600; background: color-mix(in srgb, var(--primary) 12%, transparent); }
 .nc-recover-blocked { padding: 28px 4px; text-align: center; }
-.nc-recover-blocked__title { margin: 0 0 8px; font-size: 18px; font-weight: 600; color: var(--text); }
-.nc-recover-hint { margin: 0 0 16px; font-size: 14px; line-height: 1.7; color: var(--text-secondary); }
+.nc-recover-blocked__title { margin: 0 0 8px; font-size: calc(18px * var(--font-scale)); font-weight: 600; color: var(--text); }
+.nc-recover-hint { margin: 0 0 16px; font-size: calc(14px * var(--font-scale)); line-height: 1.7; color: var(--text-secondary); }
 </style>
 
 

@@ -68,7 +68,7 @@ function go(path: string) { if (router.currentRoute.value.path !== path) router.
 .discover-row__ic--green { background: linear-gradient(145deg, #3fd0a3, #16a37b); }
 .discover-row__ic--teal { background: linear-gradient(145deg, #35c3d6, #159bb5); }
 .discover-row__copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.discover-row__label { font-size: 16px; font-weight: 600; line-height: 1.3; }
-.discover-row__desc { font-size: 12px; line-height: 1.4; color: var(--text-tertiary, #9a9fa7); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.discover-row__label { font-size: calc(16px * var(--font-scale)); font-weight: 600; line-height: 1.3; }
+.discover-row__desc { font-size: calc(12px * var(--font-scale)); line-height: 1.4; color: var(--text-tertiary, #9a9fa7); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .discover-row__chev { flex: none; color: var(--text-tertiary, #b0b5bd); }
 </style>

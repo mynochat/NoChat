@@ -158,7 +158,7 @@ async function ignore(id: string) {
 .nc-meet-chatrow__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .nc-meet-chatrow__name { color: var(--text); font-size: var(--font-sm); }
 .nc-meet-chatrow__last { color: var(--text-tertiary); font-size: var(--font-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.nc-meet-chatrow__time { flex: none; color: var(--text-tertiary); font-size: 11px; }
+.nc-meet-chatrow__time { flex: none; color: var(--text-tertiary); font-size: calc(11px * var(--font-scale)); }
 .nc-meet-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--primary); flex: none; }
 .nc-meet-hello { display: flex; gap: var(--space-3); padding: var(--space-3); margin-bottom: var(--space-3); border: 1px solid var(--row-line); border-radius: var(--radius-md); background: var(--surface); }
 .nc-meet-hello__avatar { width: 40px; height: 40px; flex: none; border-radius: var(--radius-sm); overflow: hidden; background: var(--surface-tint); color: var(--text-secondary); }
@@ -167,6 +167,6 @@ async function ignore(id: string) {
 .nc-meet-hello__name { font-size: var(--font-sm); font-weight: 600; color: var(--text); }
 .nc-meet-hello__text { margin-top: 2px; color: var(--text-secondary); font-size: var(--font-sm); line-height: 1.5; word-break: break-word; }
 .nc-meet-hello__actions { display: flex; gap: var(--space-2); margin-top: var(--space-2); }
-.nc-meet-hello__time { flex: none; color: var(--text-tertiary); font-size: 11px; }
+.nc-meet-hello__time { flex: none; color: var(--text-tertiary); font-size: calc(11px * var(--font-scale)); }
 .nc-meet-hellos__empty { display: flex; flex-direction: column; align-items: center; gap: var(--space-3); padding: var(--space-8) 0; color: var(--text-tertiary); font-size: var(--font-sm); }
 </style>

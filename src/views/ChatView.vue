@@ -792,7 +792,7 @@ onUnmounted(() => {
 /* 批次2视觉接线 */
 
 /* #1105：气泡样式统一走 theme.css 的 AgentChat 同款（不再局部覆盖成灰底方泡） */
-.nc-page--chat .nc-chat__time { font-size: 12px; color: var(--text-tertiary); }
+.nc-page--chat .nc-chat__time { font-size: calc(12px * var(--font-scale)); color: var(--text-tertiary); }
 /* #1093：页眉不放图标；直连传文件入口改为会话页右下角悬浮按钮 */
 .nc-page--chat { position: relative; }
 .nc-page--chat .nc-direct-fab { position: absolute; right: 14px; bottom: calc(118px + var(--safe-bottom, 0px)); z-index: 5; padding: 7px 12px; font-size: var(--font-sm); background: var(--surface); box-shadow: 0 4px 14px rgba(0, 0, 0, .12); }
@@ -809,7 +809,7 @@ onUnmounted(() => {
 
 /* ===== 消息能力包（批次 1）===== */
 .nc-msg__body { position: relative; }
-.nc-read-state { display: block; margin-top: 4px; text-align: right; font-size: 11px; color: var(--text-tertiary); }
+.nc-read-state { display: block; margin-top: 4px; text-align: right; font-size: calc(11px * var(--font-scale)); color: var(--text-tertiary); }
 .nc-msg__select-hit { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 3; cursor: pointer; }
 .nc-select-check {
   display: inline-flex; align-items: center; justify-content: center; flex: none;
@@ -841,7 +841,7 @@ onUnmounted(() => {
 .nc-fwd-tag { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; font-size: var(--font-xs); color: var(--text-tertiary); }
 .nc-fwd-badge {
   display: inline-flex; align-items: center; padding: 1px 6px; border-radius: 4px;
-  background: var(--surface-tint); color: var(--text-secondary); font-size: 11px;
+  background: var(--surface-tint); color: var(--text-secondary); font-size: calc(11px * var(--font-scale));
 }
 .nc-fwd-from { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nc-bubble--forwarded { border-left: 3px solid var(--border-strong, var(--border)); }
@@ -852,7 +852,7 @@ onUnmounted(() => {
 }
 .nc-reply-bar__line { width: 3px; height: 16px; border-radius: 2px; background: var(--primary, #087BFA); flex: none; }
 .nc-reply-bar__text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-secondary); }
-.nc-reply-bar__close { border: 0; background: transparent; color: var(--text-tertiary); font-size: 18px; line-height: 1; cursor: pointer; padding: 0 4px; }
+.nc-reply-bar__close { border: 0; background: transparent; color: var(--text-tertiary); font-size: calc(18px * var(--font-scale)); line-height: 1; cursor: pointer; padding: 0 4px; }
 .nc-select-actions {
   display: flex; align-items: center; justify-content: space-around; flex: none;
   padding: 10px var(--space-3); border-top: 1px solid var(--border); background: var(--surface, #fff);
@@ -875,10 +875,10 @@ onUnmounted(() => {
 .nc-compose__row { gap: 6px; min-height: 52px; }
 .nc-compose__row .nc-icon-btn { flex: 0 0 36px; min-width: 36px; min-height: 40px; padding: 0; }
 .nc-compose__row .nc-btn { flex: none; padding: 0 12px; min-height: 36px; white-space: nowrap; }
-.nc-compose__input { min-width: 0; height: 38px; min-height: 38px; padding: 8px 12px; font-size: 15px; line-height: 1.4; box-sizing: border-box; scrollbar-width: none; -ms-overflow-style: none; }
+.nc-compose__input { min-width: 0; height: 38px; min-height: 38px; padding: 8px 12px; font-size: calc(15px * var(--font-scale)); line-height: 1.4; box-sizing: border-box; scrollbar-width: none; -ms-overflow-style: none; }
 .nc-compose__input::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .nc-compose__tools { display: flex; align-items: center; gap: 18px; padding: 12px 4px 8px; border-top: 1px solid var(--row-line); }
-.nc-compose__tool { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; min-width: 48px; color: var(--text-secondary); font-size: 11px; cursor: pointer; }
+.nc-compose__tool { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; min-width: 48px; color: var(--text-secondary); font-size: calc(11px * var(--font-scale)); cursor: pointer; }
 .nc-sheet__title--row { display: flex; align-items: center; gap: 6px; }
 </style>
 

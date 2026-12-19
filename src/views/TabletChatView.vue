@@ -414,15 +414,15 @@ onUnmounted(() => { toast.value = '' })
   width: 24px; height: 24px; flex: none; border-radius: 8px;
   display: grid; place-items: center;
   background: var(--primary); color: var(--on-primary);
-  font-size: 10px; font-weight: 800; letter-spacing: -.5px;
+  font-size: calc(10px * var(--font-scale)); font-weight: 800; letter-spacing: -.5px;
 }
-.tc__brand { font-size: 15px; font-weight: 700; color: var(--brand-deep); }
+.tc__brand { font-size: calc(15px * var(--font-scale)); font-weight: 700; color: var(--brand-deep); }
 /* 搜索框：max 290 / 高 30 / --search-bg / radius 7 / 13 --text-3 */
 .tc__search {
   margin-left: 10px; flex: 1; max-width: 290px; height: 30px;
   display: flex; align-items: center; gap: 6px; padding: 0 10px;
   background: var(--search-bg); border-radius: 8px;
-  font-size: 13px; color: var(--text-tertiary);
+  font-size: calc(13px * var(--font-scale)); color: var(--text-tertiary);
   overflow: hidden; white-space: nowrap;
 }
 .tc__topacts { margin-left: auto; display: flex; align-items: center; gap: 4px; color: var(--text-secondary); }
@@ -438,7 +438,7 @@ onUnmounted(() => { toast.value = '' })
   flex: none; display: flex; align-items: center; gap: 6px;
   height: 34px; padding: 0 12px;
   background: var(--tabbar-bg); border-bottom: 1px solid var(--border);
-  font-size: 13px; color: var(--text-tertiary);
+  font-size: calc(13px * var(--font-scale)); color: var(--text-tertiary);
 }
 
 .tc__body { flex: 1; display: flex; min-height: 0; }
@@ -451,7 +451,7 @@ onUnmounted(() => { toast.value = '' })
 }
 .tc__listhead {
   flex: none; padding: 10px 12px 8px;
-  font-size: 12px; color: var(--text-tertiary);
+  font-size: calc(12px * var(--font-scale)); color: var(--text-tertiary);
   border-bottom: 1px solid var(--border);
 }
 .tc__row { border-radius: 0; }
@@ -473,9 +473,9 @@ onUnmounted(() => { toast.value = '' })
     flex: 1; min-width: 0; display: flex; flex-direction: column;
     background: var(--chat-bg);
   }
-  .tc__listhead { font-size: 12px; }
-  .tc__row .nc-list-item__title { font-size: 13px; font-weight: 600; }
-  .tc__row .nc-list-item__desc { font-size: 11px; margin-top: 2px; }
+  .tc__listhead { font-size: calc(12px * var(--font-scale)); }
+  .tc__row .nc-list-item__title { font-size: calc(13px * var(--font-scale)); font-weight: 600; }
+  .tc__row .nc-list-item__desc { font-size: calc(11px * var(--font-scale)); margin-top: 2px; }
   .tc__row { min-height: 62px; padding: 9px 11px; }
 }
 
@@ -483,8 +483,8 @@ onUnmounted(() => { toast.value = '' })
 @media (min-width: 900px) {
   .tc__list { width: 262px; flex: 0 0 262px; }
   .tc__row { min-height: 74px; padding: 10px 12px; }
-  .tc__row .nc-list-item__title { font-size: 14px; font-weight: 600; }
-  .tc__row .nc-list-item__desc { font-size: 12px; margin-top: 3px; }
+  .tc__row .nc-list-item__title { font-size: calc(14px * var(--font-scale)); font-weight: 600; }
+  .tc__row .nc-list-item__desc { font-size: calc(12px * var(--font-scale)); margin-top: 3px; }
   .tc__info {
     width: 230px; flex: 0 0 230px;
     display: flex; flex-direction: column; align-items: center; gap: 8px;
@@ -506,11 +506,11 @@ onUnmounted(() => { toast.value = '' })
   background: var(--tabbar-bg); border-bottom: 1px solid var(--border);
 }
 .tc__chattitle {
-  flex: 1; min-width: 0; font-size: 15px; font-weight: 600; color: var(--text);
+  flex: 1; min-width: 0; font-size: calc(15px * var(--font-scale)); font-weight: 600; color: var(--text);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .tc__chattitle small {
-  display: block; font-size: 11px; font-weight: 400;
+  display: block; font-size: calc(11px * var(--font-scale)); font-weight: 400;
   color: var(--text-tertiary); margin-top: 1px;
 }
 .tc__chatact {
@@ -543,7 +543,7 @@ onUnmounted(() => { toast.value = '' })
 .tc__tool:hover { background: var(--surface-tint); }
 .tc__input {
   flex: 1; min-width: 0; height: 36px;
-  padding: 0 12px; font-family: inherit; font-size: 14px;
+  padding: 0 12px; font-family: inherit; font-size: calc(14px * var(--font-scale));
   color: var(--text); background: var(--surface);
   border: 1px solid var(--border); border-radius: 12px;
   outline: none;
@@ -552,23 +552,23 @@ onUnmounted(() => { toast.value = '' })
 .tc__input::placeholder { color: var(--text-tertiary); }
 .tc__send {
   flex: none; height: 34px; padding: 0 16px;
-  font-family: inherit; font-size: 14px; font-weight: 600;
+  font-family: inherit; font-size: calc(14px * var(--font-scale)); font-weight: 600;
   color: var(--on-primary); background: var(--primary);
   border: 0; border-radius: 12px; cursor: pointer;
 }
 .tc__send:disabled { opacity: .45; cursor: default; }
 
 /* 右栏内部 */
-.tc__infoname { font-size: 16px; font-weight: 600; color: var(--text); text-align: center; }
+.tc__infoname { font-size: calc(16px * var(--font-scale)); font-weight: 600; color: var(--text); text-align: center; }
 .tc__infonc {
-  font-size: 12px; color: var(--text-tertiary);
+  font-size: calc(12px * var(--font-scale)); color: var(--text-tertiary);
   text-align: center; line-height: 1.6; word-break: break-all;
 }
 .tc__btnline { display: flex; gap: 6px; width: 100%; margin-top: 2px; }
 .tc__linebtn {
   flex: 1; min-height: 32px; padding: 8px 0;
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  font-family: inherit; font-size: 13px; font-weight: 600;
+  font-family: inherit; font-size: calc(13px * var(--font-scale)); font-weight: 600;
   color: var(--primary-deep); background: var(--surface);
   border: 1px solid var(--brand-line); border-radius: 8px;
   cursor: pointer;
@@ -581,7 +581,7 @@ onUnmounted(() => { toast.value = '' })
 }
 .tc__cell {
   display: flex; align-items: center; justify-content: space-between;
-  gap: 8px; padding: 8px 0; font-size: 12px;
+  gap: 8px; padding: 8px 0; font-size: calc(12px * var(--font-scale));
 }
 .tc__celllabel { color: var(--text-tertiary); flex: none; }
 .tc__cellvalue {
@@ -592,8 +592,8 @@ onUnmounted(() => { toast.value = '' })
   width: 100%; margin-top: 6px; padding-top: 10px;
   border-top: 1px solid var(--row-line);
 }
-.tc__fileslabel { font-size: 12px; color: var(--text-tertiary); margin-bottom: 7px; }
-.tc__filesempty { font-size: 11px; color: var(--text-tertiary); }
+.tc__fileslabel { font-size: calc(12px * var(--font-scale)); color: var(--text-tertiary); margin-bottom: 7px; }
+.tc__filesempty { font-size: calc(11px * var(--font-scale)); color: var(--text-tertiary); }
 .tc__files { display: flex; gap: 6px; }
 .tc__file { width: 52px; flex: 0 0 52px; }
 .tc__filethumb {
@@ -605,7 +605,7 @@ onUnmounted(() => { toast.value = '' })
 .tc__fileicon { width: 20px; height: 20px; }
 .tc__filethumb--file { background: var(--bg-subtle); }
 .tc__filename {
-  margin-top: 3px; font-size: 9px; line-height: 1.3;
+  margin-top: 3px; font-size: calc(9px * var(--font-scale)); line-height: 1.3;
   color: var(--text-tertiary); text-align: center;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }

@@ -166,11 +166,11 @@ onMounted(build)
 .q-me__av {
   width: 50px; height: 50px; flex: 0 0 50px; border-radius: 8px; overflow: hidden;
   display: flex; align-items: center; justify-content: center;
-  background: var(--primary-soft); color: var(--primary); font-size: 20px; font-weight: 600;
+  background: var(--primary-soft); color: var(--primary); font-size: calc(20px * var(--font-scale)); font-weight: 600;
 }
 .q-me__av img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.q-me__nm { font-size: 17px; font-weight: 600; color: var(--text); }
-.q-me__no { font-size: 12px; color: var(--text-tertiary); margin-top: 3px; }
+.q-me__nm { font-size: calc(17px * var(--font-scale)); font-weight: 600; color: var(--text); }
+.q-me__no { font-size: calc(12px * var(--font-scale)); color: var(--text-tertiary); margin-top: 3px; }
 
 /* 画布 .qr-card：白底 radius 12 padding 18；#my-qr 里码区 186×186。
    卡面永远 --qr-bg 白底（暗色模式也不变浅），摄像头只认对比度。 */
@@ -184,7 +184,7 @@ onMounted(build)
 /* 画布 .qr-tip：13 号 --text-2 居中 1.6，最大宽 300 */
 .q-tip {
   margin: 13px 0 0; max-width: 300px;
-  font-size: 13px; line-height: 1.6; color: var(--text-secondary); text-align: center;
+  font-size: calc(13px * var(--font-scale)); line-height: 1.6; color: var(--text-secondary); text-align: center;
 }
 
 /* 画布 .qr-acts：flex gap 10、整宽、margin-top 20，两个按钮各 flex:1 */
@@ -201,26 +201,26 @@ onMounted(build)
 .q-spread__code {
   padding: 10px 14px; border: 1px dashed var(--border-strong); border-radius: 8px;
   background: var(--surface-tint); color: var(--text-secondary);
-  font-size: 12px; font-family: monospace; word-break: break-all;
+  font-size: calc(12px * var(--font-scale)); font-family: monospace; word-break: break-all;
   cursor: pointer; user-select: all; text-align: center;
 }
-.q-spread__hint { margin: 8px 0 10px; text-align: center; font-size: 12px; color: var(--text-tertiary); line-height: 1.5; }
+.q-spread__hint { margin: 8px 0 10px; text-align: center; font-size: calc(12px * var(--font-scale)); color: var(--text-tertiary); line-height: 1.5; }
 
 /* UI 接线批次3：顶栏 / 列表 / 按钮统一走设计 Token */
 .nc-header { min-height: 48px; background: var(--surface); border-bottom: 1px solid var(--row-line); }
-.nc-header__title { font-size: 17px; font-weight: 600; color: var(--text); }
+.nc-header__title { font-size: calc(17px * var(--font-scale)); font-weight: 600; color: var(--text); }
 .nc-icon-btn { min-width: 44px; min-height: 44px; color: var(--text); }
-.nc-section-label { margin: 16px 0 8px; font-size: 12px; color: var(--text-secondary); }
+.nc-section-label { margin: 16px 0 8px; font-size: calc(12px * var(--font-scale)); color: var(--text-secondary); }
 .nc-cellgrp { border-radius: 12px; overflow: hidden; }
-.nc-cell { min-height: 52px; font-size: 15px; }
+.nc-cell { min-height: 52px; font-size: calc(15px * var(--font-scale)); }
 .nc-cell__ico { color: var(--text-secondary); }
 .nc-cell__chev { color: var(--text-tertiary); }
-.nc-cell__value { color: var(--text-secondary); font-size: 13px; }
-.nc-choice { display: block; width: 100%; min-height: 46px; margin-top: 8px; padding: 0 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-subtle); color: var(--text); font-size: 16px; font-weight: 600; text-align: center; cursor: pointer; font-family: inherit; }
+.nc-cell__value { color: var(--text-secondary); font-size: calc(13px * var(--font-scale)); }
+.nc-choice { display: block; width: 100%; min-height: 46px; margin-top: 8px; padding: 0 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-subtle); color: var(--text); font-size: calc(16px * var(--font-scale)); font-weight: 600; text-align: center; cursor: pointer; font-family: inherit; }
 .nc-choice--on { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
-.nc-btn { min-height: 46px; border-radius: 8px; font-size: 16px; font-weight: 600; }
-.nc-dev-lead { font-size: 20px; font-weight: 600; color: var(--text); }
-.nc-hint { font-size: 13px; line-height: 1.7; color: var(--text-secondary); }
+.nc-btn { min-height: 46px; border-radius: 8px; font-size: calc(16px * var(--font-scale)); font-weight: 600; }
+.nc-dev-lead { font-size: calc(20px * var(--font-scale)); font-weight: 600; color: var(--text); }
+.nc-hint { font-size: calc(13px * var(--font-scale)); line-height: 1.7; color: var(--text-secondary); }
 .nc-input, .nc-textarea { background: var(--bg-subtle); border: 1px solid var(--border); border-radius: 8px; min-height: 46px; }
 .nc-sheet { border-radius: 12px; border: 1px solid var(--border); }
 

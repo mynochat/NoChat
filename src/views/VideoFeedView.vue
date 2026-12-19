@@ -474,7 +474,7 @@ onBeforeUnmount(() => {
 }
 .vf-media { position: absolute; inset: 0; }
 .vf-media video { width: 100%; height: 100%; object-fit: cover; display: block; background: #000; }
-.vf-missing { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: rgba(255,255,255,.6); font-size: 13px; }
+.vf-missing { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: rgba(255,255,255,.6); font-size: calc(13px * var(--font-scale)); }
 .vf-pause { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: rgba(255,255,255,.72); pointer-events: none; }
 .vf-burst { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; color: #fff; }
 .vf-burst svg { width: 120px; height: 120px; animation: vf-pop .68s ease forwards; }
@@ -491,18 +491,18 @@ onBeforeUnmount(() => {
   background: rgba(0,0,0,.32);
 }
 .vf-top__row { display: flex; align-items: center; gap: 6px; height: 44px; }
-.vf-top__title { font-size: 17px; font-weight: 600; color: #fff; }
+.vf-top__title { font-size: calc(17px * var(--font-scale)); font-weight: 600; color: #fff; }
 .vf-top__acts { margin-left: auto; display: flex; align-items: center; gap: 2px; }
 .vf-icon { width: 38px; height: 38px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: transparent; color: #fff; cursor: pointer; }
 .vf-icon:active { background: rgba(255,255,255,.14); }
 .vf-tabs { display: flex; align-items: center; gap: 8px; height: 34px; }
 .vf-tabs__main { flex: 1; display: flex; justify-content: center; gap: 26px; min-width: 0; }
 .vf-sort { display: flex; gap: 2px; padding: 2px; border: 1px solid rgba(255,255,255,.18); border-radius: 7px; }
-.vf-sort__btn { height: 24px; padding: 0 8px; border: 0; border-radius: 5px; background: transparent; color: rgba(255,255,255,.62); font-size: 11px; cursor: pointer; }
+.vf-sort__btn { height: 24px; padding: 0 8px; border: 0; border-radius: 5px; background: transparent; color: rgba(255,255,255,.62); font-size: calc(11px * var(--font-scale)); cursor: pointer; }
 .vf-sort__btn.is-on { background: rgba(255,255,255,.16); color: #fff; font-weight: 600; }
 .vf-tabs__main button {
   height: 34px; padding: 0; border: 0; border-bottom: 2px solid transparent;
-  background: transparent; color: rgba(255,255,255,.64); font-size: 14px; cursor: pointer;
+  background: transparent; color: rgba(255,255,255,.64); font-size: calc(14px * var(--font-scale)); cursor: pointer;
 }
 .vf-tabs__main button.is-on { color: #fff; font-weight: 600; border-bottom-color: var(--primary); }
 
@@ -510,10 +510,10 @@ onBeforeUnmount(() => {
   position: absolute; left: 14px; right: 84px; bottom: calc(26px + env(safe-area-inset-bottom));
   z-index: 6; pointer-events: none;
 }
-.vf-author { max-width: 100%; padding: 0; border: 0; background: transparent; color: #fff; font-size: 15px; font-weight: 600; text-align: left; cursor: pointer; pointer-events: auto; }
-.vf-caption { margin: 7px 0 0; font-size: 14px; line-height: 1.5; color: #fff; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.vf-author { max-width: 100%; padding: 0; border: 0; background: transparent; color: #fff; font-size: calc(15px * var(--font-scale)); font-weight: 600; text-align: left; cursor: pointer; pointer-events: auto; }
+.vf-caption { margin: 7px 0 0; font-size: calc(14px * var(--font-scale)); line-height: 1.5; color: #fff; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .vf-topics { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 7px; }
-.vf-topic { font-size: 13px; color: #a9c7ff; }
+.vf-topic { font-size: calc(13px * var(--font-scale)); color: #a9c7ff; }
 
 .vf-rail {
   position: absolute; right: 8px; bottom: calc(104px + env(safe-area-inset-bottom)); z-index: 7;
@@ -522,7 +522,7 @@ onBeforeUnmount(() => {
 .vf-avatar {
   width: 46px; height: 46px; padding: 0; border-radius: 10px; overflow: hidden;
   border: 1px solid rgba(255,255,255,.72); background: rgba(255,255,255,.16);
-  color: #fff; font-size: 16px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+  color: #fff; font-size: calc(16px * var(--font-scale)); display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
 }
 .vf-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .vf-follow {
@@ -534,7 +534,7 @@ onBeforeUnmount(() => {
 .vf-stat {
   min-width: 44px; padding: 0; border: 0; background: transparent; color: #fff;
   display: flex; flex-direction: column; align-items: center; gap: 2px;
-  font-size: 12px; line-height: 1.2; cursor: pointer;
+  font-size: calc(12px * var(--font-scale)); line-height: 1.2; cursor: pointer;
 }
 .vf-stat span { font-weight: 500; }
 .vf-stat.is-liked { color: #ff2d55; }
@@ -549,15 +549,15 @@ onBeforeUnmount(() => {
 .vf-state {
   position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column;
   align-items: center; justify-content: center; gap: 16px;
-  color: rgba(255,255,255,.72); font-size: 14px; padding: 24px; text-align: center;
+  color: rgba(255,255,255,.72); font-size: calc(14px * var(--font-scale)); padding: 24px; text-align: center;
 }
 .vf-state p { margin: 0; }
-.vf-state__btn { min-height: 40px; padding: 0 18px; border: 1px solid rgba(255,255,255,.5); border-radius: 8px; background: transparent; color: #fff; font-size: 14px; cursor: pointer; }
+.vf-state__btn { min-height: 40px; padding: 0 18px; border: 1px solid rgba(255,255,255,.5); border-radius: 8px; background: transparent; color: #fff; font-size: calc(14px * var(--font-scale)); cursor: pointer; }
 
 .vf-toast {
   position: fixed; left: 50%; bottom: calc(90px + env(safe-area-inset-bottom)); z-index: 90;
   transform: translateX(-50%); padding: 8px 14px; border-radius: 8px;
-  background: var(--toast-bg); color: var(--toast-ink); font-size: 13px; white-space: nowrap;
+  background: var(--toast-bg); color: var(--toast-ink); font-size: calc(13px * var(--font-scale)); white-space: nowrap;
 }
 @media (prefers-reduced-motion: reduce) {
   .vf-progress span { transition: none; }

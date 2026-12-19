@@ -341,7 +341,7 @@ function confirmRecorded(): void {
   position: relative; min-height: 52px;
   display: flex; align-items: center; justify-content: center;
 }
-.vps-title { margin: 0; font-size: 16px; font-weight: 600; color: var(--text); }
+.vps-title { margin: 0; font-size: calc(16px * var(--font-scale)); font-weight: 600; color: var(--text); }
 .vps-x {
   position: absolute; right: 0; top: 4px;
   width: 44px; height: 44px; padding: 0; border: 0; background: transparent;
@@ -352,12 +352,12 @@ function confirmRecorded(): void {
 .vps-back {
   position: absolute; left: 0; top: 4px;
   min-width: 44px; height: 44px; padding: 0 6px; border: 0; background: transparent;
-  color: var(--link); font-size: 14px;
+  color: var(--link); font-size: calc(14px * var(--font-scale));
 }
 .vps-timer {
   position: absolute; right: 0; top: 0; min-height: 44px;
   display: inline-flex; align-items: center;
-  font-size: 12px; color: var(--text-tertiary); font-variant-numeric: tabular-nums;
+  font-size: calc(12px * var(--font-scale)); color: var(--text-tertiary); font-variant-numeric: tabular-nums;
 }
 
 .vps-entry {
@@ -372,36 +372,36 @@ function confirmRecorded(): void {
   background: var(--primary-soft); color: var(--primary);
 }
 .vps-entry__ico svg { width: 22px; height: 22px; }
-.vps-entry__txt { flex: 1; min-width: 0; font-size: 15px; display: flex; align-items: baseline; gap: 8px; }
-.vps-entry__txt small { font-size: 12px; color: var(--text-tertiary); }
-.vps-chev { color: var(--text-tertiary); font-size: 18px; line-height: 1; }
+.vps-entry__txt { flex: 1; min-width: 0; font-size: calc(15px * var(--font-scale)); display: flex; align-items: baseline; gap: 8px; }
+.vps-entry__txt small { font-size: calc(12px * var(--font-scale)); color: var(--text-tertiary); }
+.vps-chev { color: var(--text-tertiary); font-size: calc(18px * var(--font-scale)); line-height: 1; }
 
-.vps-note { margin: 12px 4px 0; font-size: 12px; color: var(--text-tertiary); }
-.vps-hint { margin: 8px 0 0; font-size: 12px; color: var(--text-tertiary); line-height: 1.6; }
-.vps-err { margin: 8px 0 0; font-size: 12px; color: var(--danger); }
+.vps-note { margin: 12px 4px 0; font-size: calc(12px * var(--font-scale)); color: var(--text-tertiary); }
+.vps-hint { margin: 8px 0 0; font-size: calc(12px * var(--font-scale)); color: var(--text-tertiary); line-height: 1.6; }
+.vps-err { margin: 8px 0 0; font-size: calc(12px * var(--font-scale)); color: var(--danger); }
 
 .vps-cancel {
   width: 100%; height: 48px; margin-top: 12px;
   border: 1px solid var(--border); border-radius: var(--radius-xs);
-  background: var(--surface); color: var(--text-secondary); font-size: 15px;
+  background: var(--surface); color: var(--text-secondary); font-size: calc(15px * var(--font-scale));
 }
 .vps-primary {
   width: 100%; min-height: 44px; margin-top: 12px;
   border: 0; border-radius: var(--radius-xs);
-  background: var(--primary); color: var(--on-primary); font-size: 15px; font-weight: 600;
+  background: var(--primary); color: var(--on-primary); font-size: calc(15px * var(--font-scale)); font-weight: 600;
 }
 .vps-primary:disabled { opacity: .5; }
 .vps-primary--stop { background: var(--danger); color: var(--on-danger); }
 .vps-ghost {
   flex: 1; min-height: 44px;
   border: 1px solid var(--border); border-radius: var(--radius-xs);
-  background: var(--surface); color: var(--text-secondary); font-size: 15px;
+  background: var(--surface); color: var(--text-secondary); font-size: calc(15px * var(--font-scale));
 }
 
 .vps-input {
   width: 100%; height: 44px; padding: 0 12px; margin-top: 8px;
   border: 1px solid var(--border); border-radius: var(--radius-xs);
-  background: var(--surface); color: var(--text); font-size: 15px;
+  background: var(--surface); color: var(--text); font-size: calc(15px * var(--font-scale));
 }
 .vps-input::placeholder { color: var(--text-tertiary); }
 
@@ -414,13 +414,13 @@ function confirmRecorded(): void {
 .vps-cam__video--mirror { transform: scaleX(-1); }
 .vps-cam__err {
   position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-  padding: 24px; text-align: center; color: #fff; font-size: 14px; line-height: 1.7;
+  padding: 24px; text-align: center; color: #fff; font-size: calc(14px * var(--font-scale)); line-height: 1.7;
   background: rgba(0, 0, 0, .55);
 }
 .vps-rec {
   position: absolute; left: 10px; top: 10px;
   padding: 4px 8px; border-radius: var(--radius-pill);
-  background: rgba(0, 0, 0, .55); color: #fff; font-size: 12px;
+  background: rgba(0, 0, 0, .55); color: #fff; font-size: calc(12px * var(--font-scale));
 }
 .vps-camacts { display: flex; gap: 8px; margin-top: 8px; }
 .vps-camacts .vps-primary { margin-top: 0; }

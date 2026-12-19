@@ -277,26 +277,26 @@ function back() {
   padding: 0 14px;
   border-radius: 12px;
   border-color: var(--row-line);
-  font-size: 15px;
+  font-size: calc(15px * var(--font-scale));
 }
 
 .nc-adderr { margin-top: 14px; padding: 14px; border: 1px solid color-mix(in srgb, var(--danger) 32%, transparent); border-radius: 12px; background: color-mix(in srgb, var(--danger) 6%, transparent); }
-.nc-adderr__title { font-size: 15px; font-weight: 600; color: var(--danger); }
-.nc-adderr__desc { margin: 6px 0 0; font-size: 14px; line-height: 1.6; color: var(--text); }
-.nc-adderr__hint { margin: 6px 0 0; font-size: 12px; line-height: 1.6; color: var(--text-secondary); }
+.nc-adderr__title { font-size: calc(15px * var(--font-scale)); font-weight: 600; color: var(--danger); }
+.nc-adderr__desc { margin: 6px 0 0; font-size: calc(14px * var(--font-scale)); line-height: 1.6; color: var(--text); }
+.nc-adderr__hint { margin: 6px 0 0; font-size: calc(12px * var(--font-scale)); line-height: 1.6; color: var(--text-secondary); }
 
 /* 查找结果行：名字下面挂一行 NC号（画布 12 号 --text-3） */
 .nc-addno__row { min-height: 62px; }
 .nc-addno__peer { display: flex; flex-direction: column; gap: 4px; }
-.nc-addno__peer-nc { font-size: 12px; font-weight: 400; color: var(--text-tertiary); }
+.nc-addno__peer-nc { font-size: calc(12px * var(--font-scale)); font-weight: 400; color: var(--text-tertiary); }
 
 /* 画布 .result-big：居中、padding 46 20、图标 64、标题 18-600、说明 14-1.7 */
 .nc-result { text-align: center; padding: 46px 20px; }
 .nc-result__ico { width: 64px; height: 64px; margin: 0 auto 16px; display: block; color: var(--primary); }
-.nc-result__title { font-size: 18px; font-weight: 600; color: var(--text); }
-.nc-result__sub { margin-top: 8px; font-size: 14px; line-height: 1.7; color: var(--text-secondary); }
+.nc-result__title { font-size: calc(18px * var(--font-scale)); font-weight: 600; color: var(--text); }
+.nc-result__sub { margin-top: 8px; font-size: calc(14px * var(--font-scale)); line-height: 1.7; color: var(--text-secondary); }
 
-.nc-form-hint { font-size: 13px; color: var(--text-tertiary); }
+.nc-form-hint { font-size: calc(13px * var(--font-scale)); color: var(--text-tertiary); }
 .nc-field, .nc-input { border-radius: 8px; }
 
 /* 批次2视觉接线 */</style>

@@ -82,18 +82,18 @@ function openMine(q: string): void {
   padding: 0; border: 0; background: transparent; text-align: left;
   font: inherit; cursor: pointer;
 }
-.vec-title { font-size: 17px; font-weight: 600; line-height: 1.3; color: var(--text); }
-.vec-sub { font-size: 12px; line-height: 1.4; color: var(--text-tertiary); }
+.vec-title { font-size: calc(17px * var(--font-scale)); font-weight: 600; line-height: 1.3; color: var(--text); }
+.vec-sub { font-size: calc(12px * var(--font-scale)); line-height: 1.4; color: var(--text-tertiary); }
 
 .vec-go {
   flex: none; height: 30px; padding: 0 14px;
   border: 1px solid var(--primary); border-radius: var(--radius-pill);
   background: var(--primary); color: var(--on-primary);
-  font-size: 13px; font-weight: 500; line-height: 1; cursor: pointer;
+  font-size: calc(13px * var(--font-scale)); font-weight: 500; line-height: 1; cursor: pointer;
 }
 
 .vec-mine { padding: 10px 14px 14px; border-top: 1px solid var(--row-line); }
-.vec-mine__label { margin-bottom: 8px; font-size: 12px; color: var(--text-tertiary); }
+.vec-mine__label { margin-bottom: 8px; font-size: calc(12px * var(--font-scale)); color: var(--text-tertiary); }
 
 .vec-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .vec-thumb {

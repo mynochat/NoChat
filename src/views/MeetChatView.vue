@@ -263,13 +263,13 @@ async function doConfirm() {
 .nc-meet-chat { position: relative; display: flex; flex-direction: column; }
 .nc-meet-chat__more { position: absolute; right: 12px; bottom: calc(118px + var(--safe-bottom, 0px)); z-index: 5; padding: 6px 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text-secondary); font-size: var(--font-xs); font-family: inherit; box-shadow: 0 4px 14px rgba(0, 0, 0, .12); cursor: pointer; }
 .nc-meet-chat__peer { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; border: 0; background: transparent; cursor: pointer; }
-.nc-meet-chat__avatar { width: 28px; height: 28px; flex: none; border-radius: 8px; overflow: hidden; background: var(--surface-tint); color: var(--text-secondary); font-size: 12px; }
+.nc-meet-chat__avatar { width: 28px; height: 28px; flex: none; border-radius: 8px; overflow: hidden; background: var(--surface-tint); color: var(--text-secondary); font-size: calc(12px * var(--font-scale)); }
 .nc-meet-chat__avatar img { width: 100%; height: 100%; object-fit: cover; }
 .nc-meet-chat__name { font-size: var(--font-sm); font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nc-meet-chat__tip { flex: none; padding: 6px var(--space-4); background: #fff4e5; color: #8a5a00; font-size: var(--font-xs); text-align: center; }
 .nc-meet-chat__net { flex: none; padding: 5px var(--space-4); background: var(--danger-soft); color: var(--danger-ink); font-size: var(--font-xs); text-align: center; }
 .nc-meet-chat__status { flex: none; padding: 5px var(--space-4); background: var(--surface-tint); color: var(--text-tertiary); font-size: var(--font-xs); text-align: center; }
-.nc-meet-chat__expiry { width: 100%; margin: 0; padding: 7px var(--space-4); border-top: 1px solid var(--row-line); border-bottom: 1px solid var(--row-line); border-radius: 0; background: var(--surface-tint); color: var(--text-secondary); font-size: 12px; line-height: 1.5; text-align: center; }
+.nc-meet-chat__expiry { width: 100%; margin: 0; padding: 7px var(--space-4); border-top: 1px solid var(--row-line); border-bottom: 1px solid var(--row-line); border-radius: 0; background: var(--surface-tint); color: var(--text-secondary); font-size: calc(12px * var(--font-scale)); line-height: 1.5; text-align: center; }
 .nc-meet-chat__loading { display: flex; align-items: center; justify-content: center; gap: var(--space-2); padding: var(--space-8) 0; color: var(--text-tertiary); }
 .nc-meet-chat__gone { display: flex; flex-direction: column; align-items: center; gap: var(--space-4); padding: var(--space-8) 0; color: var(--text-secondary); }
 .nc-meet-chat__messages { flex: 1; overflow-y: auto; padding: var(--space-4); background: var(--chat-bg); display: flex; flex-direction: column; gap: var(--space-3); }
@@ -277,10 +277,10 @@ async function doConfirm() {
 .nc-meet-bubble { max-width: 78%; display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 10px; font-size: var(--font-md); line-height: 1.45; word-break: break-word; }
 .nc-meet-bubble.is-me { align-self: flex-end; background: var(--bubble-self); color: var(--bubble-self-ink); }
 .nc-meet-bubble.is-them { align-self: flex-start; background: var(--bubble-other); color: var(--bubble-other-ink); border: 1px solid var(--bubble-other-line); }
-.nc-meet-bubble__meta { font-size: 10px; opacity: .65; align-self: flex-end; display: inline-flex; align-items: center; gap: 6px; }
-.nc-meet-bubble__retry { padding: 0 6px; min-height: 18px; border: 1px solid currentColor; border-radius: 4px; background: transparent; color: inherit; font-size: 10px; line-height: 16px; cursor: pointer; opacity: .9; }
+.nc-meet-bubble__meta { font-size: calc(10px * var(--font-scale)); opacity: .65; align-self: flex-end; display: inline-flex; align-items: center; gap: 6px; }
+.nc-meet-bubble__retry { padding: 0 6px; min-height: 18px; border: 1px solid currentColor; border-radius: 4px; background: transparent; color: inherit; font-size: calc(10px * var(--font-scale)); line-height: 16px; cursor: pointer; opacity: .9; }
 .nc-meet-bubble__retry:disabled { opacity: .5; cursor: default; }
-.nc-meet-bubble__emoji { font-size: 36px; line-height: 1.2; }
+.nc-meet-bubble__emoji { font-size: calc(36px * var(--font-scale)); line-height: 1.2; }
 .nc-meet-bubble__image { max-width: 100%; }
 .nc-meet-bubble__image img { display: block; max-width: min(240px, 100%); max-height: 240px; border-radius: 8px; object-fit: cover; }
 .nc-meet-chat__compose { flex: none; padding: var(--space-2) var(--space-3); border-top: 1px solid var(--row-line); background: var(--surface); }
@@ -291,7 +291,7 @@ async function doConfirm() {
 .nc-meet-chat__row { display: flex; align-items: center; gap: var(--space-2); }
 .nc-meet-chat__row .nc-input { flex: 1; min-width: 0; }
 .nc-meet-chat__emoji { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; margin-top: var(--space-2); padding: var(--space-2); border: 1px solid var(--row-line); border-radius: var(--radius-sm); background: var(--surface-tint); }
-.nc-meet-chat__emoji button { min-height: 36px; border: 0; border-radius: var(--radius-sm); background: transparent; font-size: 20px; cursor: pointer; }
+.nc-meet-chat__emoji button { min-height: 36px; border: 0; border-radius: var(--radius-sm); background: transparent; font-size: calc(20px * var(--font-scale)); cursor: pointer; }
 .nc-meet-chat__emoji button:active { background: var(--surface); }
 .nc-meet-menu { position: fixed; bottom: 158px; right: 12px; z-index: 240; min-width: 160px; padding: var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
 .nc-meet-menu__item { width: 100%; padding: 10px 12px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text); font-size: var(--font-sm); text-align: left; cursor: pointer; }

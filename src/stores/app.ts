@@ -31,6 +31,8 @@ import type { HandoffClaim, HandoffMeta } from '../core/handoff'
 import { saveAndPublishProfile } from '../core/identity'
 import { publishBackup, restoreBackupFromRelay } from '../core/backup'
 import { RELAY_PRESETS, defaultRelays, hasDomesticRelay, nextRelay, relayPoolGap, mirrorPoolGap } from '../core/config'
+import { ensureDefaultRelaysEnabled } from '../core/relay-defaults'
+import { isAutoPushEnabled, setAutoPushEnabled, markAutoDefaultsApplied } from '../core/auto-defaults'
 import { bytesToPhrase } from '../core/mnemonic'
 import { fromHex } from '../core/crypto'
 import { loadMutualPubkeys, clearMutualPubkeys } from '../core/mutual'
@@ -172,6 +174,7 @@ export const useAppStore = defineStore('app', () => {
   const meetArea = ref('')
   const meetTempPub = ref('')
   const pushEnabled = ref(false)
+  const pushAuto = ref(true)
   const pushDiag = ref<PushDiagnosticsView | null>(null)
   const pushLastTest = ref<{ ok: boolean; reason?: string; at: number } | null>(null)
   const pushNodeList = ref<string[]>([])
@@ -233,6 +236,8 @@ export const useAppStore = defineStore('app', () => {
     fontScale.value = getFontScalePref() // 迁移后重新对齐真值（ref 建立时可能尚未迁移）
     applyFontScale()
     try { await db.runMigrations() } catch { /* 迁移失败不拦截启动，UI 有字段兜底 */ }
+    try { await ensureDefaultRelaysEnabled(); await markAutoDefaultsApplied() } catch { /* 默认开启失败不阻断启动 */ }
+    try { pushAuto.value = await isAutoPushEnabled() } catch { /* 默认开启 */ }
     try { await chat.restoreSendQueue() } catch { /* 出站队列恢复失败不拦截启动 */ }
     try { await sync.restoreSyncQueue() } catch { /* 同步队列恢复失败不拦截启动 */ }
     try { await db.purgeLegacyControlKeys() } catch { /* 旧控制密钥清理失败不影响使用 */ }
@@ -593,10 +598,18 @@ export const useAppStore = defineStore('app', () => {
     await pushDiagnostics()
   }
 
+  async function setPushAuto(on: boolean): Promise<void> {
+    pushAuto.value = !!on
+    await setAutoPushEnabled(pushAuto.value).catch(() => null)
+    if (on) await subscribePush()
+    else await unsubscribePush()
+  }
+
   async function subscribePush(options?: { nodePubkeys?: string[] }): Promise<PushResult> {
     const payload = options ? { nodePubkeys: parsePushNodes(options.nodePubkeys || []) } : undefined
     const r = await pushCore.subscribePush(payload).catch((): PushResult => ({ ok: false, reason: 'subscribe-failed' }))
     pushEnabled.value = !!r.ok
+    if (r.ok) pushAuto.value = true
     await pushDiagnostics().catch(() => null)
     return r
   }
@@ -858,10 +871,10 @@ export const useAppStore = defineStore('app', () => {
     meetSendHello, meetMarkHelloSent, meetSendMessage, meetGetChat, meetMarkChatSeen, meetMarkHellosSeen,
     meetIgnoreHello, meetMute, meetForget, meetEndChat, meetAddFriend, meetSetArea, meetPrune,
     meetPrivacySeen, markMeetPrivacySeen, meetTipSeen, markMeetTipSeen,
-    pushEnabled, pushDiag, pushLastTest, pushNodeList,
+    pushEnabled, pushAuto, pushDiag, pushLastTest, pushNodeList,
     pushDiagnostics, testPushDetailed, pushTest, pushReasonText, parsePushNodes,
     isPushEnabled, getPushNodes, setPushNodes, subscribePush, unsubscribePush,
-    pushSubscribe, pushUnsubscribe,
+    pushSubscribe, pushUnsubscribe, setPushAuto,
     mutualOf,
     directSendFile, onDirectFile, onDirectState, resetDirect, directAvailable,
     updateProfile, logout, createGroup, invite, kick, setRemark, removeFriend,

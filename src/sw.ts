@@ -190,6 +190,11 @@ async function closePendingCall(): Promise<void> {
 
 // ---------- 消息通道：页面查询来电暂存 ----------
 self.addEventListener('message', (event: ExtendableMessageEvent) => {
+  // 静默更新：页面检测到 waiting worker 后请求接管；SW 顶层已 skipWaiting，这里兜底。
+  if (event.data?.type === 'nochat:skip-waiting') {
+    event.waitUntil(self.skipWaiting())
+    return
+  }
   if (event.data === 'nochat:sw-check-pending-call') {
     event.waitUntil(
       (async () => {
@@ -212,4 +217,5 @@ self.addEventListener('message', (event: ExtendableMessageEvent) => {
     )
   }
 })
+
 

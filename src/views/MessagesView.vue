@@ -374,11 +374,11 @@ onUnmounted(() => {
 .nc-missed-calls { margin: 8px 12px 0; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
 .nc-missed-call { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--surface); border-bottom: 1px solid var(--row-line); cursor: pointer; }
 .nc-missed-call:last-child { border-bottom: 0; }
-.nc-missed-call__ico { font-size: 20px; }
+.nc-missed-call__ico { font-size: calc(20px * var(--font-scale)); }
 .nc-missed-call__body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.nc-missed-call__title { font-size: 14px; color: var(--text); }
-.nc-missed-call__time { font-size: 12px; color: var(--text-tertiary); }
+.nc-missed-call__title { font-size: calc(14px * var(--font-scale)); color: var(--text); }
+.nc-missed-call__time { font-size: calc(12px * var(--font-scale)); color: var(--text-tertiary); }
 .nc-msg-page { position: relative; }
-.nc-fab { position: absolute; right: 14px; bottom: calc(64px + var(--safe-bottom, 0px)); z-index: 4; width: 46px; height: 46px; border: 0; border-radius: 50%; background: var(--primary, #2f6fed); color: #fff; font-size: 26px; line-height: 1; font-family: inherit; box-shadow: 0 6px 18px rgba(47,111,237,.32); cursor: pointer; }
+.nc-fab { position: absolute; right: 14px; bottom: calc(64px + var(--safe-bottom, 0px)); z-index: 4; width: 46px; height: 46px; border: 0; border-radius: 50%; background: var(--primary, #2f6fed); color: #fff; font-size: calc(26px * var(--font-scale)); line-height: 1; font-family: inherit; box-shadow: 0 6px 18px rgba(47,111,237,.32); cursor: pointer; }
 </style>
 

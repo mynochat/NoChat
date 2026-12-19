@@ -72,18 +72,18 @@ const mmss = computed(() => {
   position: absolute; right: 8px; bottom: 8px;
   padding: 2px 6px; border-radius: var(--radius-pill);
   background: rgba(0, 0, 0, .62); color: #fff;
-  font-size: 12px; font-variant-numeric: tabular-nums;
+  font-size: calc(12px * var(--font-scale)); font-variant-numeric: tabular-nums;
 }
 .pvc-title {
   margin: 0; padding: 10px 12px 0;
-  font-size: 15px; font-weight: 500; line-height: 1.5; color: var(--text);
+  font-size: calc(15px * var(--font-scale)); font-weight: 500; line-height: 1.5; color: var(--text);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .pvc-acts { display: flex; align-items: center; padding: 0 4px 2px; }
 .pvc-act {
   flex: 1; min-height: 40px; padding: 0 8px;
   display: inline-flex; align-items: center; justify-content: center; gap: 5px;
-  border: 0; background: transparent; color: var(--text-tertiary); font-size: 13px;
+  border: 0; background: transparent; color: var(--text-tertiary); font-size: calc(13px * var(--font-scale));
 }
 .pvc-act svg { width: 18px; height: 18px; }
 </style>

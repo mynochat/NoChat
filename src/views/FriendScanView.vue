@@ -692,7 +692,7 @@ onUnmounted(() => {
 .nc-scan__tool:disabled { opacity: .38; }
 .nc-scan__tool.is-on { background: rgba(255, 255, 255, .24); }
 .nc-scan__tool-label {
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale));
   font-weight: 500;
   line-height: 1.1;
   white-space: nowrap;
@@ -743,26 +743,26 @@ onUnmounted(() => {
 .nc-scan__fallback-title {
   margin: 0;
   color: #fff;
-  font-size: 20px;
+  font-size: calc(20px * var(--font-scale));
   font-weight: 600;
   line-height: 1.35;
 }
 .nc-scan__fallback-desc {
   margin: 12px 0 0;
   color: rgba(255, 255, 255, .76);
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale));
   line-height: 1.7;
 }
 .nc-scan__fallback-alt {
   margin: 8px 0 0;
   color: rgba(255, 255, 255, .52);
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale));
   line-height: 1.6;
 }
 .nc-scan__fallback-tip {
   margin: 12px 0 0;
   color: rgba(255, 255, 255, .76);
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale));
   line-height: 1.6;
 }
 .nc-scan__fallback-actions {

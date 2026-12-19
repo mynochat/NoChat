@@ -50,13 +50,13 @@ const logoSrc = (window as unknown as { __NC_LOGO__?: string }).__NC_LOGO__
   padding: 0 12px; background: var(--tabbar-bg); border-bottom: 1px solid var(--border);
 }
 .nc-pc__logo { width: 20px; height: 20px; border-radius: 5px; display: block; }
-.nc-pc__name { font-size: 13px; font-weight: 600; color: var(--text-secondary); letter-spacing: .01em; }
+.nc-pc__name { font-size: calc(13px * var(--font-scale)); font-weight: 600; color: var(--text-secondary); letter-spacing: .01em; }
 .nc-pc__title {
   min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font-size: 13px; color: var(--text-tertiary);
+  font-size: calc(13px * var(--font-scale)); color: var(--text-tertiary);
 }
 .nc-pc__title::before { content: '·'; margin-right: 8px; color: var(--border-strong); }
-.nc-pc__trail { margin-left: auto; font-size: 11px; color: var(--text-tertiary); white-space: nowrap; }
+.nc-pc__trail { margin-left: auto; font-size: calc(11px * var(--font-scale)); color: var(--text-tertiary); white-space: nowrap; }
 
 .nc-pc__body { flex: 1; min-height: 0; display: flex; }
 

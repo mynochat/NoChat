@@ -63,59 +63,9 @@ const notifyOn = ref(typeof Notification !== 'undefined' && Notification.permiss
 const notifyBusy = ref(false)
 
 const pushDiag = computed(() => store.pushDiag)
-const pushNodeDraft = ref('')
-const pushNodeSaving = ref(false)
-const pushTestBusy = ref(false)
-
-const pushPermissionText = computed(() => {
-  const p = pushDiag.value?.permission
-  if (p === 'granted') return '已允许'
-  if (p === 'denied') return '已拒绝'
-  if (p === 'default') return '未申请'
-  return '不支持'
-})
-const pushReadyText = (v?: boolean) => (v ? '正常' : '未就绪')
-const pushLastTestText = computed(() => {
-  const lt = store.pushLastTest || pushDiag.value?.lastTest
-  if (!lt) return '尚未测试'
-  return lt.ok ? '成功' : store.pushReasonText(lt.reason)
-})
-
-async function loadPushPanel() {
-  const [, nodes] = await Promise.all([store.pushDiagnostics(), store.getPushNodes()])
-  pushNodeDraft.value = nodes.join('\n')
-}
-
 async function toggleOfflinePush(e: Event) {
   const want = (e.target as HTMLInputElement).checked
-  if (!want) {
-    await store.unsubscribePush()
-    flash('已关闭离线提醒')
-    return
-  }
-  const r = await store.subscribePush()
-  flash(r.ok ? '离线提醒已开启' : store.pushReasonText(r.reason))
-  await loadPushPanel()
-}
-
-async function savePushNodes() {
-  const nodes = store.parsePushNodes(pushNodeDraft.value)
-  if (!nodes.length) { flash('请至少填写一位推送节点公钥'); return }
-  pushNodeSaving.value = true
-  try {
-    await store.setPushNodes(nodes)
-    flash('推送节点已保存并重新订阅')
-    await loadPushPanel()
-  } finally { pushNodeSaving.value = false }
-}
-
-async function runPushTest() {
-  pushTestBusy.value = true
-  try {
-    const r = await store.testPushDetailed()
-    flash(r.ok ? '测试推送已送达' : store.pushReasonText(r.reason))
-    await store.pushDiagnostics()
-  } finally { pushTestBusy.value = false }
+  await store.setPushAuto(want)
 }
 const autostart = ref(false)
 const toast = ref('')
@@ -204,7 +154,6 @@ function toggleAutostart(e: Event) {
 onMounted(() => {
   syncNotifyState()
   syncDarkState()
-  void loadPushPanel()
   stopSystemWatch = watchSystemTheme()
   if (typeof matchMedia !== 'undefined') {
     matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', syncDarkState)
@@ -307,32 +256,9 @@ onUnmounted(() => {
           <div class="nc-cell nc-cell--switch">
             <span class="nc-cell__label">开启离线提醒</span>
             <label class="nc-switch" @click.stop>
-              <input type="checkbox" :checked="store.pushEnabled" :disabled="pushNodeSaving" @change="toggleOfflinePush" />
+              <input type="checkbox" :checked="store.pushAuto" @change="toggleOfflinePush" />
               <span class="nc-switch__track"></span>
             </label>
-          </div>
-          <p class="pc-push-note">至少需要一位好友，或你自己的其他设备运行推送节点。NoChat 没有中心网关，也不会把消息内容交给提醒服务。</p>
-          <div class="nc-push-diag">
-            <div class="nc-push-diag__row"><span>通知权限</span><b>{{ pushPermissionText }}</b></div>
-            <div class="nc-push-diag__row"><span>Service Worker</span><b>{{ pushReadyText(pushDiag?.swRegistered) }}</b></div>
-            <div class="nc-push-diag__row"><span>浏览器订阅</span><b>{{ pushReadyText(pushDiag?.browserSubscribed) }}</b></div>
-            <div class="nc-push-diag__row"><span>本地授权有效性</span><b>{{ pushReadyText(pushDiag?.localSubscriptionValid) }}</b></div>
-            <div class="nc-push-diag__row"><span>中继数量</span><b>{{ pushDiag?.relayCount ?? 0 }}</b></div>
-            <div class="nc-push-diag__row"><span>服务节点数量</span><b>{{ pushDiag?.nodeCount ?? 0 }}</b></div>
-            <div class="nc-push-diag__row"><span>首选节点</span><b class="nc-push-diag__mono">{{ pushDiag?.primaryNode || '未设置' }}</b></div>
-            <div class="nc-push-diag__row"><span>最近测试推送结果</span><b>{{ pushLastTestText }}</b></div>
-            <div v-if="pushDiag?.platformNotes?.length" class="nc-push-diag__notes">
-              <span>平台能力说明</span>
-              <p v-for="(note, idx) in pushDiag.platformNotes" :key="idx">{{ note }}</p>
-            </div>
-          </div>
-          <div class="nc-push-node">
-            <label>推送节点公钥（逗号或换行分隔）</label>
-            <textarea v-model="pushNodeDraft" rows="3" placeholder="填写好友或自己其他设备的公钥"></textarea>
-            <div class="nc-push-node__actions">
-              <button class="nc-btn" :disabled="pushNodeSaving" @click="savePushNodes">{{ pushNodeSaving ? '保存中…' : '保存并重新订阅' }}</button>
-              <button class="nc-btn nc-btn--ghost" :disabled="pushTestBusy" @click="runPushTest">{{ pushTestBusy ? '测试中…' : '测试推送' }}</button>
-            </div>
           </div>
         </div>
 
@@ -364,7 +290,6 @@ onUnmounted(() => {
               <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
             </div>
           </div>
-          <p class="pc-detail__note">设置与手机端同源：深色模式、语言、通知等本机保存。</p>
         </template>
       </main>
     </div>
@@ -379,7 +304,7 @@ onUnmounted(() => {
   padding: 0 10px; background: var(--tabbar-bg); border-bottom: 1px solid var(--border);
 }
 .pc-win__logo { width: 19px; height: 19px; border-radius: 8px; display: block; }
-.pc-win__title { font-size: 13px; font-weight: 600; color: var(--text-secondary); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pc-win__title { font-size: calc(13px * var(--font-scale)); font-weight: 600; color: var(--text-secondary); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pc-win__btns { margin-left: auto; display: flex; align-items: center; color: var(--text-secondary); }
 .pc-win__btn {
   width: 36px; height: 28px; display: flex; align-items: center; justify-content: center;
@@ -413,13 +338,13 @@ onUnmounted(() => {
   flex: 0 0 230px; min-width: 0; display: flex; flex-direction: column;
   background: var(--tabbar-bg); border-right: 1px solid var(--border); overflow: hidden;
 }
-.pc-list__title { padding: 16px; font-size: 18px; font-weight: 700; color: var(--primary-deep); }
+.pc-list__title { padding: 16px; font-size: calc(18px * var(--font-scale)); font-weight: 700; color: var(--primary-deep); }
 
 .pc-cell {
   width: 100%; display: flex; align-items: center; gap: 12px;
   padding: 12px 15px; min-height: 50px;
   border: 0; border-bottom: 1px solid var(--row-line);
-  background: var(--surface); font-size: 15px; color: var(--text);
+  background: var(--surface); font-size: calc(15px * var(--font-scale)); color: var(--text);
   font-family: inherit; text-align: left; cursor: pointer;
   transition: background .14s ease;
 }
@@ -430,8 +355,8 @@ onUnmounted(() => {
 
 /* 右详情 */
 .pc-detail { flex: 1; min-width: 0; overflow-y: auto; padding: 30px; background: var(--surface); }
-.pc-detail__head { font-size: 16px; font-weight: 600; color: var(--text); margin-bottom: 18px; }
-.pc-detail__note { margin: 0; font-size: 13px; color: var(--text-tertiary); line-height: 1.7; }
+.pc-detail__head { font-size: calc(16px * var(--font-scale)); font-weight: 600; color: var(--text); margin-bottom: 18px; }
+.pc-detail__note { margin: 0; font-size: calc(13px * var(--font-scale)); color: var(--text-tertiary); line-height: 1.7; }
 .pc-detail :deep(.nc-cellgrp) { background: var(--surface); }
 /* §4.5 第 7 条：可点的行必须有悬停反馈 */
 .pc-detail :deep(.nc-cell[role="button"]) { cursor: pointer; transition: background .14s ease; }
@@ -447,16 +372,4 @@ onUnmounted(() => {
   .pc-list { display: none; }
 }
 
-.pc-push-note { margin: 4px 16px 10px; font-size: 12px; line-height: 1.6; color: var(--text-secondary); }
-.nc-push-diag { padding: 0 16px 8px; }
-.nc-push-diag__row { display: flex; gap: 12px; justify-content: space-between; min-height: 30px; align-items: center; font-size: 13px; color: var(--text-secondary); }
-.nc-push-diag__row b { color: var(--text); font-weight: 600; }
-.nc-push-diag__mono { max-width: 58%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: monospace; font-size: 11px; }
-.nc-push-diag__notes { margin-top: 6px; font-size: 12px; color: var(--text-secondary); }
-.nc-push-diag__notes p { margin: 4px 0; line-height: 1.5; }
-.nc-push-node { padding: 8px 16px 16px; }
-.nc-push-node label { display: block; margin-bottom: 6px; font-size: 12px; color: var(--text-secondary); }
-.nc-push-node textarea { width: 100%; box-sizing: border-box; padding: 10px; resize: vertical; font-family: monospace; font-size: 12px; }
-.nc-push-node__actions { display: flex; gap: 8px; margin-top: 8px; }
-.nc-push-node__actions .nc-btn { flex: 1; min-height: 40px; }
 </style>

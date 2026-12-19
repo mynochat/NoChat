@@ -254,7 +254,7 @@ svg { display: block; flex: none; }
 .nc-list-item__time { font-size: var(--font-xs); color: var(--text-tertiary); flex: 0 0 auto; }
 .nc-list-item__dot { width: 9px; height: 9px; border-radius: 50%; background: var(--danger); display: inline-block; flex: 0 0 9px; }
 .nc-list-item__title { font-size: var(--font-md); font-weight: 500; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.4; }
-.nc-list-item__desc { font-size: 14px; color: var(--text-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 6px; }
+.nc-list-item__desc { font-size: calc(14px * var(--font-scale)); color: var(--text-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 6px; }
 .nc-list-item__aside { color: var(--text-tertiary); font-size: var(--font-xs); flex: none; text-align: right; }
 .nc-list-item--compact { min-height: 52px; }
 /* 置顶会话：底 --search-bg（画布 .row.pinned） */
@@ -280,17 +280,17 @@ svg { display: block; flex: none; }
   min-width: 18px; height: 18px; padding: 0 5px;
   display: inline-flex; align-items: center; justify-content: center;
   border-radius: 12px; background: var(--danger); color: #fff;
-  font-size: 11px; font-weight: 400; line-height: 1;
+  font-size: calc(11px * var(--font-scale)); font-weight: 400; line-height: 1;
 }
 
 /* 分组标题：画布 .section-h（13 / --text-3 / padding 4 4 8） */
 .nc-section-title {
   padding: 4px 4px 8px;
-  font-size: 13px; font-weight: 400; color: var(--text-tertiary);
+  font-size: calc(13px * var(--font-scale)); font-weight: 400; color: var(--text-tertiary);
   background: transparent; letter-spacing: 0;
   text-transform: none;
 }
-.nc-section-h { font-size: 13px; color: var(--text-tertiary); padding: 10px 4px 6px; }
+.nc-section-h { font-size: calc(13px * var(--font-scale)); color: var(--text-tertiary); padding: 10px 4px 6px; }
 
 /* ---------- 聊天气泡 ---------- */
 /* 画布口径：聊天区底 --chat-bg（浅 #ededed / 深 #151922），不铺点阵 */
@@ -304,17 +304,17 @@ svg { display: block; flex: none; }
   padding: 14px 12px 6px;
   background: var(--chat-bg);
 }
-.nc-day { text-align: center; font-size: 11px; color: var(--text-tertiary); margin: 2px 0; }
+.nc-day { text-align: center; font-size: calc(11px * var(--font-scale)); color: var(--text-tertiary); margin: 2px 0; }
 .nc-msg { display: flex; gap: 9px; align-items: flex-start; }
 .nc-msg--self { flex-direction: row-reverse; }
 /* 画布消息头像 38×38 radius 5 */
 .nc-msg .nc-avatar { width: 38px; height: 38px; flex: 0 0 38px; border-radius: 8px; font-size: var(--font-sm); }
 .nc-msg__body { max-width: 78%; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
 .nc-msg--self .nc-msg__body { align-items: flex-end; }
-.nc-msg__sender { font-size: 12px; color: var(--text-tertiary); margin: 0 0 4px; }
+.nc-msg__sender { font-size: calc(12px * var(--font-scale)); color: var(--text-tertiary); margin: 0 0 4px; }
 .nc-msg--self .nc-msg__sender { text-align: right; }
 /* 画布 .chat-time：11 号、--text-3、居中、margin 2 0 */
-.nc-chat__time { text-align: center; font-size: 11px; color: var(--text-tertiary); margin: 2px 0; }
+.nc-chat__time { text-align: center; font-size: calc(11px * var(--font-scale)); color: var(--text-tertiary); margin: 2px 0; }
 /* #1105：气泡改成 AgentChat 群同款——奶油白/暖橙渐变、非对称圆角、无尖头、宽度随内容不被压成单字换行 */
 .nc-bubble {
   position: relative; width: fit-content; max-width: 100%;
@@ -323,7 +323,7 @@ svg { display: block; flex: none; }
   background: #fffdf9;
   border: 1px solid #e0d8cc; color: #353a3e;
   box-shadow: 0 2px 6px rgba(67, 53, 36, .06);
-  font-size: 14.5px; line-height: 1.65; word-break: break-word; overflow-wrap: anywhere; white-space: pre-wrap;
+  font-size: calc(14.5px * var(--font-scale)); line-height: 1.65; word-break: break-word; overflow-wrap: anywhere; white-space: pre-wrap;
 }
 .nc-msg--self .nc-bubble {
   border-radius: 16px 4px 16px 16px;
@@ -335,14 +335,14 @@ svg { display: block; flex: none; }
 .nc-bubble::after, .nc-msg--self .nc-bubble::after, .nc-msg:not(.nc-msg--self) .nc-bubble::after { display: none; }
 /* #1105：图片/表情/撤回气泡保持自身样式（不受左右气泡底色/圆角影响） */
 .nc-bubble.nc-bubble--image, .nc-msg--self .nc-bubble.nc-bubble--image { padding: 0; overflow: visible; background: transparent; border: 0; box-shadow: none; border-radius: 8px; }
-.nc-bubble.nc-bubble--emoji, .nc-msg--self .nc-bubble.nc-bubble--emoji { font-size: 26px; line-height: 1.2; padding: 2px; background: transparent; border: 0; box-shadow: none; border-radius: 8px; }
+.nc-bubble.nc-bubble--emoji, .nc-msg--self .nc-bubble.nc-bubble--emoji { font-size: calc(26px * var(--font-scale)); line-height: 1.2; padding: 2px; background: transparent; border: 0; box-shadow: none; border-radius: 8px; }
 .nc-bubble.nc-bubble--recalled, .nc-msg--self .nc-bubble.nc-bubble--recalled { background: var(--bg-subtle); border: 1px dashed var(--border); color: var(--text-secondary); box-shadow: none; border-radius: 8px; }
 .nc-msg--self .nc-file { color: #fff9f4; }
 .nc-msg--self .nc-file__size, .nc-msg--self .nc-file > svg { color: rgba(255, 249, 244, .78); }
 /* 图片/表情气泡：画布 .bubble.img / .bubble.emoji 无尖头 */
 .nc-bubble--image { padding: 0; overflow: visible; }
 .nc-bubble--image img { width: 160px; height: 104px; max-width: 240px; max-height: 240px; border-radius: 8px; object-fit: cover; }
-.nc-bubble--emoji { font-size: 26px; line-height: 1.2; padding: 2px; background: transparent; border: 0; }
+.nc-bubble--emoji { font-size: calc(26px * var(--font-scale)); line-height: 1.2; padding: 2px; background: transparent; border: 0; }
 .nc-bubble--emoji::after, .nc-bubble--image::after { display: none; }
 /* 语音气泡：画布 .bubble.voice 仍是一颗正常气泡（保持底色与描边），只多一个播放键 */
 .nc-voice {
@@ -367,7 +367,7 @@ svg { display: block; flex: none; }
   flex: 1; height: 36px; min-height: 36px; max-height: 120px;
   padding: 8px 10px; border: 1px solid var(--row-line);
   border-radius: 8px; background: var(--surface); resize: none;
-  font-size: 14px; outline: none; line-height: 1.4;
+  font-size: calc(14px * var(--font-scale)); outline: none; line-height: 1.4;
   box-sizing: border-box;
   /* #1039：隐藏输入框原生滚动条（灰条多余）；多行仍可滚轮/触摸滚动 */
   scrollbar-width: none; -ms-overflow-style: none;
@@ -388,7 +388,7 @@ svg { display: block; flex: none; }
 }
 .nc-emoji-panel button {
   border: 0; background: transparent; border-radius: var(--radius-xs);
-  min-height: 36px; font-size: 22px; line-height: 1;
+  min-height: 36px; font-size: calc(22px * var(--font-scale)); line-height: 1;
 }
 .nc-emoji-panel button:hover { background: var(--primary-soft); }
 
@@ -414,7 +414,7 @@ svg { display: block; flex: none; }
   position: sticky; top: 0; z-index: 10;
 }
 .nc-header__title { flex: 1; min-width: 0; font-size: var(--font-md); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.nc-header__sub { font-size: 11px; color: var(--text-tertiary); font-weight: 400; margin-left: 6px; }
+.nc-header__sub { font-size: calc(11px * var(--font-scale)); color: var(--text-tertiary); font-weight: 400; margin-left: 6px; }
 /* 一级页顶栏：54 高、18/600 居中、右侧图标 23 */
 .nc-header--top { min-height: 54px; justify-content: center; }
 .nc-header--top .nc-header__title { flex: none; font-size: var(--font-lg); font-weight: 600; text-align: center; }
@@ -430,12 +430,12 @@ svg { display: block; flex: none; }
   display: flex; align-items: center; gap: 6px;
   height: 44px; margin: 2px 8px 8px; padding: 0 10px;
   background: var(--search-bg); border-radius: 12px;
-  color: var(--text-tertiary); font-size: 15px; flex: none;
+  color: var(--text-tertiary); font-size: calc(15px * var(--font-scale)); flex: none;
 }
 .nc-search svg { width: 16px; height: 16px; flex: none; }
 .nc-search input {
   flex: 1; min-width: 0; border: 0; outline: none; background: transparent;
-  font-size: 15px; color: var(--text);
+  font-size: calc(15px * var(--font-scale)); color: var(--text);
 }
 .nc-search input::placeholder { color: var(--text-tertiary); }
 
@@ -455,7 +455,7 @@ svg { display: block; flex: none; }
 .nc-tab {
   flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: 3px; border: 0; background: transparent; color: var(--text-secondary);
-  font-size: 11px; position: relative; min-width: 0;
+  font-size: calc(11px * var(--font-scale)); position: relative; min-width: 0;
   transition: color .15s ease;
 }
 .nc-tab--active { color: var(--primary); font-weight: 600; }
@@ -487,7 +487,7 @@ svg { display: block; flex: none; }
 .nc-onboard__mark {
   width: 52px; height: 52px; margin: 0 auto var(--space-4);
   border-radius: var(--radius-sm); display: flex; align-items: center; justify-content: center;
-  background: var(--surface-tint); border: 1px solid var(--border); font-size: 24px;
+  background: var(--surface-tint); border: 1px solid var(--border); font-size: calc(24px * var(--font-scale));
 }
 /* 首启页 logo：NC 图标自带圆角背板，不额外裁剪 */
 .nc-onboard__logo {
@@ -504,10 +504,10 @@ svg { display: block; flex: none; }
 .nc-onboard__aside-mark {
   width: 64px; height: 64px; margin-bottom: var(--space-5);
   border-radius: var(--radius-md); display: flex; align-items: center; justify-content: center;
-  background: var(--primary-soft); border: 1px solid var(--border); font-size: 30px;
+  background: var(--primary-soft); border: 1px solid var(--border); font-size: calc(30px * var(--font-scale));
 }
 .nc-onboard__aside-title {
-  font-size: clamp(28px, 3.6vw, 40px); font-weight: 600; line-height: 1.2;
+  font-size: calc(clamp(28px, 3.6vw, 40px) * var(--font-scale)); font-weight: 600; line-height: 1.2;
   letter-spacing: -.02em; margin-bottom: var(--space-4);
 }
 .nc-onboard__aside-title em { font-style: normal; color: var(--brand-ink); }
@@ -528,7 +528,7 @@ svg { display: block; flex: none; }
 .nc-onboard__aside-desc strong { color: var(--on-brand); font-weight: 700; }
 /* 大标语：畅快聊天 / NoChat */
 .nc-onboard__bigslogan {
-  margin-top: var(--space-6); font-size: clamp(28px, 3vw, 40px);
+  margin-top: var(--space-6); font-size: calc(clamp(28px, 3vw, 40px) * var(--font-scale));
   font-weight: 700; line-height: 1.15; color: var(--text); letter-spacing: -.01em;
 }
 .nc-onboard__bigslogan span { color: var(--brand-ink); }
@@ -634,7 +634,7 @@ svg { display: block; flex: none; }
   flex: none; width: 42px; height: 42px; border-radius: 12px;
   display: flex; align-items: center; justify-content: center;
   background: var(--primary-soft); color: var(--primary);
-  font-size: 20px; font-weight: 600;
+  font-size: calc(20px * var(--font-scale)); font-weight: 600;
 }
 .nc-install-hero__ic svg { width: 22px; height: 22px; }
 .nc-install-hero__body { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
@@ -679,7 +679,7 @@ svg { display: block; flex: none; }
   font-size: var(--font-md); font-weight: 600; color: var(--text);
   overflow: hidden;
 }
-.nc-phrase__no { font-size: 11px; opacity: .5; flex: none; font-variant-numeric: tabular-nums; }
+.nc-phrase__no { font-size: calc(11px * var(--font-scale)); opacity: .5; flex: none; font-variant-numeric: tabular-nums; }
 .nc-phrase__word span:last-child { overflow: hidden; text-overflow: ellipsis; }
 .nc-warning-box {
   border: 1px solid var(--danger-border); background: var(--danger-soft);
@@ -724,7 +724,7 @@ svg { display: block; flex: none; }
 /* 欢迎页：扫码装到手机/平板 */
 .nc-install-scan { display: flex; align-items: center; gap: 14px; margin-top: 16px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
 .nc-install-scan > img { width: 92px; height: 92px; flex: 0 0 auto; image-rendering: pixelated; border-radius: 8px; background: var(--qr-bg); }
-.nc-install-scan__text { display: flex; flex-direction: column; gap: 4px; font-size: 13px; line-height: 1.5; color: var(--text-secondary); }
+.nc-install-scan__text { display: flex; flex-direction: column; gap: 4px; font-size: calc(13px * var(--font-scale)); line-height: 1.5; color: var(--text-secondary); }
 .nc-install-scan__text strong { color: var(--text); }
 .nc-install-scan__text span strong { color: var(--primary); }
 
@@ -732,8 +732,8 @@ svg { display: block; flex: none; }
 .nc-seed-share { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 12px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-1); color: var(--primary); text-align: left; cursor: pointer; }
 .nc-seed-share:active { transform: scale(.99); }
 .nc-seed-share > span { display: flex; flex-direction: column; gap: 2px; }
-.nc-seed-share strong { font-size: 14px; color: var(--text); }
-.nc-seed-share small { font-size: 12px; color: var(--text-secondary); }
+.nc-seed-share strong { font-size: calc(14px * var(--font-scale)); color: var(--text); }
+.nc-seed-share small { font-size: calc(12px * var(--font-scale)); color: var(--text-secondary); }
 
 /* 转话站连接状态点 */
 .nc-relay-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
@@ -865,7 +865,7 @@ svg { display: block; flex: none; }
   margin: 0 auto var(--space-4); border: 1px solid var(--border);
 }
 .nc-invite__name { font-size: var(--font-xl); font-weight: 600; margin-bottom: var(--space-3); }
-.nc-invite__ok { font-size: 56px; color: var(--primary); margin-bottom: var(--space-3); line-height: 1; }
+.nc-invite__ok { font-size: calc(56px * var(--font-scale)); color: var(--primary); margin-bottom: var(--space-3); line-height: 1; }
 .nc-invite__form { margin-top: var(--space-5); text-align: left; }
 
 /* 加载 / 空态 / 轻提示：画布 .empty-hint padding 70 30 0 / 图标 54 / 标题 16-600 / 副文案 14-1.7 */
@@ -913,7 +913,7 @@ svg { display: block; flex: none; }
   color: var(--primary); text-align: center; padding: var(--space-4) 0;
   font-variant-numeric: tabular-nums;
 }
-.nc-u-code-label { font-size: 11px; color: var(--text-tertiary); text-align: center; }
+.nc-u-code-label { font-size: calc(11px * var(--font-scale)); color: var(--text-tertiary); text-align: center; }
 .nc-u-mt-1 { margin-top: var(--space-1); }
 .nc-u-mt-2 { margin-top: var(--space-2); }
 .nc-u-mt-3 { margin-top: var(--space-3); }
@@ -961,7 +961,7 @@ svg { display: block; flex: none; }
   width: 28px; height: 28px; border-radius: 50%;
   display: flex; align-items: center; justify-content: center;
   background: var(--bg-subtle); color: var(--text-tertiary);
-  border: 1px solid var(--border); font-size: 12px; font-weight: 700;
+  border: 1px solid var(--border); font-size: calc(12px * var(--font-scale)); font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 .nc-step--active { color: var(--primary); font-weight: 700; }
@@ -982,7 +982,7 @@ svg { display: block; flex: none; }
 }
 .nc-profile-hero .nc-avatar--lg { width: 66px; height: 66px; flex: 0 0 66px; border-radius: 8px; font-size: var(--font-xl); }
 .nc-profile-hero__meta { min-width: 0; flex: 1; }
-.nc-profile-hero__name { font-size: 19px; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nc-profile-hero__name { font-size: calc(19px * var(--font-scale)); font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nc-profile-hero__id { font-size: var(--font-sm); color: var(--text-tertiary); margin-top: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* 分组单元格：画布 .cellgrp（白卡 radius 10）+ .cell（padding 12 15 / gap 12 / 15 号 / 最小高 50） */
@@ -993,17 +993,17 @@ svg { display: block; flex: none; }
   display: flex; align-items: center; gap: 12px;
   padding: 12px 15px; min-height: 50px;
   border-bottom: 1px solid var(--row-line);
-  font-size: 15px; color: var(--text);
+  font-size: calc(15px * var(--font-scale)); color: var(--text);
 }
 .nc-cell:last-child { border-bottom: 0; }
 .nc-cell__label { flex: 1; min-width: 0; color: var(--text); }
-.nc-cell__value { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; color: var(--text-tertiary); font-size: 14px; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60%; }
+.nc-cell__value { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; color: var(--text-tertiary); font-size: calc(14px * var(--font-scale)); text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60%; }
 .nc-cell__input {
   flex: 1; min-width: 0; border: 0; outline: none; background: transparent;
-  font-size: 15px; color: var(--text); text-align: right;
+  font-size: calc(15px * var(--font-scale)); color: var(--text); text-align: right;
 }
 .nc-cell__input::placeholder { color: var(--text-tertiary); }
-.nc-cell__act { border: 0; background: transparent; color: var(--primary); font-size: 14px; font-weight: 600; flex: none; }
+.nc-cell__act { border: 0; background: transparent; color: var(--primary); font-size: calc(14px * var(--font-scale)); font-weight: 600; flex: none; }
 .nc-cell__ico { width: 22px; height: 22px; flex: 0 0 22px; color: var(--primary); }
 .nc-cell__avatar { width: 40px; height: 40px; flex: 0 0 40px; border-radius: 8px; overflow: hidden; }
 .nc-cell__chev { width: 18px; height: 18px; flex: 0 0 18px; color: var(--text-tertiary); }
@@ -1015,21 +1015,21 @@ svg { display: block; flex: none; }
 
 /* 子页（画布 .subpage）：底 --list-bg、padding 22 24 30、标题 21、说明 14-1.7 */
 .nc-subpage { background: var(--list-bg); padding: 22px 24px 30px; display: flex; flex-direction: column; }
-.nc-subpage__h2 { font-size: 21px; font-weight: 600; color: var(--text); margin: 16px 0 8px; }
-.nc-subpage__lead { font-size: 14px; color: var(--text-secondary); line-height: 1.7; margin-bottom: 20px; }
+.nc-subpage__h2 { font-size: calc(21px * var(--font-scale)); font-weight: 600; color: var(--text); margin: 16px 0 8px; }
+.nc-subpage__lead { font-size: calc(14px * var(--font-scale)); color: var(--text-secondary); line-height: 1.7; margin-bottom: 20px; }
 .nc-subpage__main { margin-top: 10px; border-radius: 12px; }
 /* 画布 .paste-btn：品牌浅底 + 品牌描边、radius 11、12 padding、14-600 */
 .nc-paste-btn {
   width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px;
   background: var(--primary-soft); color: var(--primary-deep);
   border: 1px solid var(--brand-line); border-radius: 12px;
-  padding: 12px; font-size: 14px; font-weight: 600; margin-bottom: 10px;
+  padding: 12px; font-size: calc(14px * var(--font-scale)); font-weight: 600; margin-bottom: 10px;
 }
 /* 画布 .paste-box：软底 + 边框、radius 11、最小高 70 */
 .nc-paste-box {
   width: 100%; min-height: 70px; resize: none;
   background: var(--bg-subtle); border: 1px solid var(--border); border-radius: 12px;
-  padding: 12px; margin-bottom: 12px; font-size: 14px; line-height: 1.7;
+  padding: 12px; margin-bottom: 12px; font-size: calc(14px * var(--font-scale)); line-height: 1.7;
   color: var(--text); font-family: inherit;
 }
 .nc-paste-box::placeholder { color: var(--text-tertiary); }
@@ -1039,10 +1039,10 @@ svg { display: block; flex: none; }
 .nc-phrase-grid__w {
   background: var(--bg-subtle); border: 1px solid var(--border-strong);
   border-radius: 12px; padding: 10px 4px; text-align: center;
-  font-size: 15px; color: var(--text-tertiary); font-weight: 400;
+  font-size: calc(15px * var(--font-scale)); color: var(--text-tertiary); font-weight: 400;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.nc-phrase-grid__w--on { color: var(--text); font-weight: 600; font-size: 14px; }
+.nc-phrase-grid__w--on { color: var(--text); font-weight: 600; font-size: calc(14px * var(--font-scale)); }
 
 .nc-page--contact-detail .nc-contact-hero {
   display: flex; flex-direction: column; align-items: center;
@@ -1098,11 +1098,11 @@ svg { display: block; flex: none; }
 .nc-avatar--req { width: 46px; height: 46px; flex: 0 0 46px; border-radius: 8px; font-size: var(--font-md); }
 .nc-request-card__body { flex: 1; min-width: 0; }
 .nc-request-card__name {
-  font-size: 15px; font-weight: 600; color: var(--text);
+  font-size: calc(15px * var(--font-scale)); font-weight: 600; color: var(--text);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .nc-request-card__meta {
-  font-size: 12px; color: var(--text-tertiary); margin-top: 4px;
+  font-size: calc(12px * var(--font-scale)); color: var(--text-tertiary); margin-top: 4px;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 /* DOM 顺序保持「忽略 / 通过」（无障碍与测试口径），画布视觉是「接受在上、忽略在下」→ 竖排反向 */
@@ -1112,7 +1112,7 @@ svg { display: block; flex: none; }
 }
 .nc-request-card__actions .nc-btn {
   min-height: 0; padding: 6px 12px; border-radius: 8px;
-  font-size: 13px; font-weight: 500; white-space: nowrap;
+  font-size: calc(13px * var(--font-scale)); font-weight: 500; white-space: nowrap;
 }
 .nc-pair__spin { animation: nc-pair-pulse 1.1s ease-in-out infinite; }
 @keyframes nc-pair-pulse { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
@@ -1174,7 +1174,7 @@ svg { display: block; flex: none; }
 .nc-list-item--pinned { background: var(--search-bg); }
 .nc-list-item--pinned .nc-list-item__title::before {
   content: '置顶'; display: inline-block; margin-right: 6px;
-  font-size: 10px; font-weight: 600; line-height: 1.4;
+  font-size: calc(10px * var(--font-scale)); font-weight: 600; line-height: 1.4;
   padding: 1px 4px; border-radius: 8px;
   background: var(--primary-soft); color: var(--primary-deep);
   border: 1px solid var(--brand-line);
@@ -1192,7 +1192,7 @@ svg { display: block; flex: none; }
 }
 .nc-file__body { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .nc-file__name { font-size: var(--font-sm); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.nc-file__size { margin-top: 3px; font-size: 11px; color: var(--text-tertiary); }
+.nc-file__size { margin-top: 3px; font-size: calc(11px * var(--font-scale)); color: var(--text-tertiary); }
 .nc-file > svg { flex: none; color: var(--text-tertiary); }
 
 /* 直连传文件 */
@@ -1352,14 +1352,14 @@ svg { display: block; flex: none; }
 .nc-group-edit { display: flex; align-items: flex-start; gap: 8px; padding: 8px 0; }
 .nc-group-edit .nc-input { flex: 1 1 auto; min-width: 0; }
 .nc-group-edit .nc-btn { flex: 0 0 auto; }
-.nc-u-clickable-text { color: var(--primary); font-size: 14px; cursor: pointer; flex: 0 0 auto; }
+.nc-u-clickable-text { color: var(--primary); font-size: calc(14px * var(--font-scale)); cursor: pointer; flex: 0 0 auto; }
 .nc-u-clickable-text:active { opacity: .6; }
 
 /* ===== P1-2 好友请求简介 ===== */
-.nc-request-card__bio { font-size: 12px; color: var(--text-tertiary); opacity: .82; margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.nc-request-card__bio { font-size: calc(12px * var(--font-scale)); color: var(--text-tertiary); opacity: .82; margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
 /* ===== P1-3 消息搜索结果 ===== */
-.nc-search-msg__conv { font-size: 13px; color: var(--primary); }
+.nc-search-msg__conv { font-size: calc(13px * var(--font-scale)); color: var(--primary); }
 .nc-search-msg__text { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
 
 /* ===== P1-4 窄窗/手机底部 TabBar 始终贴底 =====
@@ -1482,7 +1482,7 @@ svg { display: block; flex: none; }
 .nc-theme-picker__btn {
   flex: 1; min-width: 0; padding: 8px 4px; border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm); background: var(--surface-tint);
-  color: var(--text-secondary); font-size: 13px; cursor: pointer;
+  color: var(--text-secondary); font-size: calc(13px * var(--font-scale)); cursor: pointer;
   transition: background .15s, color .15s, border-color .15s;
 }
 .nc-theme-picker__btn--on {
@@ -1526,7 +1526,7 @@ svg { display: block; flex: none; }
 .nc-device__tag {
   display: inline-block; margin-left: 6px; padding: 1px 7px;
   border-radius: var(--radius-pill); background: var(--primary-soft);
-  color: var(--primary); font-size: 11px; font-weight: 700; vertical-align: 1px;
+  color: var(--primary); font-size: calc(11px * var(--font-scale)); font-weight: 700; vertical-align: 1px;
 }
 
 /* 诚实口径说明块：无中心的边界，逐字、不许软化 */
@@ -1592,7 +1592,7 @@ svg { display: block; flex: none; }
 [data-theme="dark"] .nc-msg--self .nc-bubble__trans-text { color: #e6f4ec; }
 .nc-bubble__trans-toggle { display: flex; gap: 14px; margin-top: 4px; }
 .nc-bubble__trans-toggle button, .nc-bubble__show-trans {
-  border: none; background: none; padding: 0; font-size: 11px; color: var(--text-tertiary);
+  border: none; background: none; padding: 0; font-size: calc(11px * var(--font-scale)); color: var(--text-tertiary);
   cursor: pointer; line-height: 1.5;
 }
 .nc-bubble__trans-toggle button.is-on { color: var(--primary-deep); font-weight: 600; }
@@ -1608,7 +1608,7 @@ svg { display: block; flex: none; }
 }
 .nc-trans-menu button {
   display: block; width: 100%; border: none; background: none; color: #fff;
-  font-size: 13px; padding: 8px 18px; text-align: left; cursor: pointer; white-space: nowrap;
+  font-size: calc(13px * var(--font-scale)); padding: 8px 18px; text-align: left; cursor: pointer; white-space: nowrap;
 }
 .nc-trans-menu button:hover { background: #555; }
 .nc-trans-menu__hi { color: #9dbdff !important; }
@@ -1623,17 +1623,17 @@ svg { display: block; flex: none; }
   display: flex; align-items: center; justify-content: space-between;
   padding: 10px 14px; font-size: var(--font-md); color: var(--text);
 }
-.nc-trans-panel__note { font-size: 11px; color: var(--text-tertiary); padding: 0 14px 10px; line-height: 1.5; }
-.nc-trans-panel__label { font-size: 11px; color: var(--text-tertiary); padding: 6px 14px 4px; border-top: 1px solid var(--row-line); }
+.nc-trans-panel__note { font-size: calc(11px * var(--font-scale)); color: var(--text-tertiary); padding: 0 14px 10px; line-height: 1.5; }
+.nc-trans-panel__label { font-size: calc(11px * var(--font-scale)); color: var(--text-tertiary); padding: 6px 14px 4px; border-top: 1px solid var(--row-line); }
 .nc-trans-panel__langs { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 14px 8px; }
 .nc-trans-lang {
   border: 1px solid var(--border); background: var(--surface-tint); color: var(--text-secondary);
-  font-size: 11px; padding: 4px 8px; border-radius: 12px; cursor: pointer;
+  font-size: calc(11px * var(--font-scale)); padding: 4px 8px; border-radius: 12px; cursor: pointer;
 }
 .nc-trans-lang--on { background: var(--primary-soft); border-color: var(--brand-line); color: var(--primary-deep); font-weight: 600; }
 .nc-trans-panel__close {
   display: block; margin: 2px 14px 0 auto; border: none; background: none;
-  color: var(--text-tertiary); font-size: 12px; cursor: pointer;
+  color: var(--text-tertiary); font-size: calc(12px * var(--font-scale)); cursor: pointer;
 }
 /* 微信式绿色开关 */
 .nc-sw { width: 42px; height: 24px; border-radius: 12px; background: #c8c8c8; position: relative; border: none; cursor: pointer; flex: 0 0 42px; transition: background .18s; }
@@ -1644,3 +1644,24 @@ svg { display: block; flex: none; }
 /* #1105：暗色主题下 AgentChat 同款气泡（自家气泡保持暖橙渐变） */
 html[data-theme="dark"] .nc-bubble { background: #262a30; border-color: #3a4048; color: #eef0f3; box-shadow: 0 2px 6px rgba(0,0,0,.25); }
 html[data-theme="dark"] .nc-msg--self .nc-bubble { background: linear-gradient(145deg, #c86140, #b74f31); border-color: #ad4b2e; color: #fff9f4; box-shadow: 0 8px 22px rgba(0,0,0,.32); }
+
+/* 成品口径：除 12 字身份码安全提示外，隐藏开发者说明/科普长文；功能错误与状态不受影响。 */
+.nc-honest:not(.nc-keep-identity-note),
+.nc-honest__lead,
+.nc-cell__note,
+.nc-push-note,
+.nc-push-diag,
+.nc-push-node,
+.pc-push-note,
+.pc-detail__note,
+.w-p2p__warn,
+.w-p2p__state,
+.w-hint,
+.nc-turn-hint,
+.nc-dev-lead:not(.nc-keep-identity-note),
+.nc-subpage__lead:not(.nc-keep-identity-note),
+.nc-onboard__intro,
+.nc-u-hint-flush,
+.nc-hint:not(.nc-warn):not(.nc-error):not(.nc-warning-copy):not(.nc-keep-identity-note) {
+  display: none !important;
+}

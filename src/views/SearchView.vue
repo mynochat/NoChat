@@ -245,7 +245,7 @@ onUnmounted(() => {
   border: 0;
   outline: none;
   background: transparent;
-  font-size: 15px;
+  font-size: calc(15px * var(--font-scale));
   color: var(--text);
 }
 .nc-searchfield input::placeholder { color: var(--text-tertiary); }
@@ -256,7 +256,7 @@ onUnmounted(() => {
 .nc-search__text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nc-search__meta { flex: none; max-width: 46%; }
 
-.nc-section-h { font-size: 12px; color: var(--text-tertiary); }
+.nc-section-h { font-size: calc(12px * var(--font-scale)); color: var(--text-tertiary); }
 .nc-cell { min-height: 56px; }
 
 /* 批次2视觉接线 */</style>

@@ -592,22 +592,22 @@ onUnmounted(() => { cancelWait?.(); stopTick(); stopScan() })
 
 <style scoped>
 .nc-login-code { padding-bottom: 18px; }
-.nc-login-code__time { margin-top: 10px; font-size: 22px; font-weight: 700; line-height: 1.2; color: var(--text); font-variant-numeric: tabular-nums; }
-.nc-login-code__safe { margin: 10px 0 0; font-size: 11px; line-height: 1.6; color: var(--text-tertiary); }
-.nc-login-code__loading { display: flex; align-items: center; justify-content: center; width: 224px; height: 224px; margin: 0 auto; color: var(--text-tertiary); font-size: 20px; }
+.nc-login-code__time { margin-top: 10px; font-size: calc(22px * var(--font-scale)); font-weight: 700; line-height: 1.2; color: var(--text); font-variant-numeric: tabular-nums; }
+.nc-login-code__safe { margin: 10px 0 0; font-size: calc(11px * var(--font-scale)); line-height: 1.6; color: var(--text-tertiary); }
+.nc-login-code__loading { display: flex; align-items: center; justify-content: center; width: 224px; height: 224px; margin: 0 auto; color: var(--text-tertiary); font-size: calc(20px * var(--font-scale)); }
 .nc-login-code__steps { margin-top: 14px; padding: 12px 14px; border-radius: 10px; background: var(--bg-subtle, #f5f6f8); text-align: left; }
-.nc-login-code__steps-title { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
-.nc-login-code__steps ol { margin: 0; padding-left: 18px; font-size: 12px; line-height: 1.8; color: var(--text-secondary); }
-.nc-login-code__warn { margin: 6px 0 0; font-size: 11px; color: var(--text-tertiary); }
+.nc-login-code__steps-title { font-size: calc(13px * var(--font-scale)); font-weight: 600; color: var(--text); margin-bottom: 4px; }
+.nc-login-code__steps ol { margin: 0; padding-left: 18px; font-size: calc(12px * var(--font-scale)); line-height: 1.8; color: var(--text-secondary); }
+.nc-login-code__warn { margin: 6px 0 0; font-size: calc(11px * var(--font-scale)); color: var(--text-tertiary); }
 .nc-login-code__expired { margin-top: 16px; padding: 18px 14px; border-radius: 12px; background: var(--bg-subtle, #f5f6f8); }
 .nc-login-code__expired-tag { color: var(--danger); }
 .nc-dev-phrase { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 14px 0 6px; }
-.nc-dev-phrase__w { min-height: 34px; padding: 0 4px; border-radius: 8px; background: var(--bg-subtle, #f2f3f5); color: var(--text); display: flex; align-items: center; justify-content: center; font-size: 13px; }
-.nc-dev-phrase__cap { margin: 0 0 14px; text-align: center; font-size: 12px; color: var(--text-tertiary); }
+.nc-dev-phrase__w { min-height: 34px; padding: 0 4px; border-radius: 8px; background: var(--bg-subtle, #f2f3f5); color: var(--text); display: flex; align-items: center; justify-content: center; font-size: calc(13px * var(--font-scale)); }
+.nc-dev-phrase__cap { margin: 0 0 14px; text-align: center; font-size: calc(12px * var(--font-scale)); color: var(--text-tertiary); }
 .nc-dev-next { margin: 12px 0 0; padding: 12px 14px; border-radius: 10px; background: var(--bg-subtle, #f5f6f8); }
-.nc-dev-next__title { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
-.nc-dev-next ul { margin: 0; padding-left: 18px; font-size: 12px; line-height: 1.8; color: var(--text-secondary); }
-.nc-dev-brand { margin: 0 0 12px; font-size: 12px; line-height: 1.8; color: var(--text-secondary); }
+.nc-dev-next__title { font-size: calc(13px * var(--font-scale)); font-weight: 600; color: var(--text); margin-bottom: 4px; }
+.nc-dev-next ul { margin: 0; padding-left: 18px; font-size: calc(12px * var(--font-scale)); line-height: 1.8; color: var(--text-secondary); }
+.nc-dev-brand { margin: 0 0 12px; font-size: calc(12px * var(--font-scale)); line-height: 1.8; color: var(--text-secondary); }
 .nc-dev-brand p { margin: 0; }
 .nc-dev-confirm { padding-top: 22px; }
 .nc-dev-confirm__icon {
@@ -617,13 +617,13 @@ onUnmounted(() => { cancelWait?.(); stopTick(); stopScan() })
 }
 .nc-dev-confirm .nc-sas { margin-top: 20px; }
 .nc-dev-more { margin: 18px 2px 0; padding-top: 12px; border-top: 1px solid var(--border, #ececf0); text-align: left; }
-.nc-dev-more > summary { padding: 4px 0; font-size: 12px; color: var(--text-tertiary); cursor: pointer; list-style: none; text-align: center; }
+.nc-dev-more > summary { padding: 4px 0; font-size: calc(12px * var(--font-scale)); color: var(--text-tertiary); cursor: pointer; list-style: none; text-align: center; }
 .nc-dev-more > summary::after { content: ' ▾'; }
 .nc-dev-more[open] > summary::after { content: ' ▴'; }
 .nc-dev-more .nc-dev-phrase { margin-top: 10px; }
-.nc-login-code__links { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; font-size: 12px; }
+.nc-login-code__links { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; font-size: calc(12px * var(--font-scale)); }
 .nc-login-code__dot { color: var(--text-tertiary); }
-.nc-link-btn { padding: 2px 4px; border: 0; background: none; color: var(--text-tertiary); font-size: 12px; cursor: pointer; }
+.nc-link-btn { padding: 2px 4px; border: 0; background: none; color: var(--text-tertiary); font-size: calc(12px * var(--font-scale)); cursor: pointer; }
 .nc-link-btn:hover { color: var(--primary-deep); }
 
 /* 默认扫码方向：取景框 280×280，与 FriendScanView 同口径 */
@@ -642,7 +642,7 @@ onUnmounted(() => { cancelWait?.(); stopTick(); stopScan() })
 @keyframes nc-dev-scan-sweep { 0%, 100% { transform: translateY(-96px); } 50% { transform: translateY(96px); } }
 @media (prefers-reduced-motion: reduce) { .nc-dev-scan-line { animation: none; } }
 .nc-scan__tip {
-  margin: 0 16px 20px; font-size: 13px; text-align: center; color: var(--text-secondary);
+  margin: 0 16px 20px; font-size: calc(13px * var(--font-scale)); text-align: center; color: var(--text-secondary);
 }
 
 /* 6 位核验码：等宽数字、大号、品牌色底（口径同 PairView 的 pr__sas） */
@@ -654,17 +654,17 @@ onUnmounted(() => { cancelWait?.(); stopTick(); stopScan() })
 }
 .nc-sas--dead { opacity: .5; }
 .nc-sas__part {
-  font-size: 34px; font-weight: 800; letter-spacing: .16em;
+  font-size: calc(34px * var(--font-scale)); font-weight: 800; letter-spacing: .16em;
   color: var(--primary-deep); font-variant-numeric: tabular-nums;
 }
-.nc-sas__gap { font-size: 26px; font-weight: 700; color: var(--brand-line); }
+.nc-sas__gap { font-size: calc(26px * var(--font-scale)); font-weight: 700; color: var(--brand-line); }
 
 /* 指纹 / 有效期两行 */
 .nc-cells { margin: 0 auto 4px; max-width: 360px; }
 .nc-cell {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
   min-height: 44px; padding: 0 14px; border-bottom: 1px solid var(--row-line);
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale));
 }
 .nc-cell:last-child { border-bottom: 0; }
 .nc-cell__label { color: var(--text-secondary); flex: none; }
@@ -675,25 +675,25 @@ onUnmounted(() => { cancelWait?.(); stopTick(); stopScan() })
 
 /* UI 接线批次3：顶栏 / 列表 / 按钮统一走设计 Token */
 .nc-header { min-height: 48px; background: var(--surface); border-bottom: 1px solid var(--row-line); }
-.nc-header__title { font-size: 17px; font-weight: 600; color: var(--text); }
+.nc-header__title { font-size: calc(17px * var(--font-scale)); font-weight: 600; color: var(--text); }
 .nc-icon-btn { min-width: 44px; min-height: 44px; color: var(--text); }
-.nc-section-label { margin: 16px 0 8px; font-size: 12px; color: var(--text-secondary); }
+.nc-section-label { margin: 16px 0 8px; font-size: calc(12px * var(--font-scale)); color: var(--text-secondary); }
 .nc-cellgrp { border-radius: 12px; overflow: hidden; }
-.nc-cell { min-height: 52px; font-size: 15px; }
+.nc-cell { min-height: 52px; font-size: calc(15px * var(--font-scale)); }
 .nc-cell__ico { color: var(--text-secondary); }
 .nc-cell__chev { color: var(--text-tertiary); }
-.nc-cell__value { color: var(--text-secondary); font-size: 13px; }
-.nc-choice { display: block; width: 100%; min-height: 46px; margin-top: 8px; padding: 0 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-subtle); color: var(--text); font-size: 16px; font-weight: 600; text-align: center; cursor: pointer; font-family: inherit; }
+.nc-cell__value { color: var(--text-secondary); font-size: calc(13px * var(--font-scale)); }
+.nc-choice { display: block; width: 100%; min-height: 46px; margin-top: 8px; padding: 0 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-subtle); color: var(--text); font-size: calc(16px * var(--font-scale)); font-weight: 600; text-align: center; cursor: pointer; font-family: inherit; }
 .nc-choice--on { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
-.nc-btn { min-height: 46px; border-radius: 8px; font-size: 16px; font-weight: 600; }
-.nc-dev-lead { font-size: 20px; font-weight: 600; color: var(--text); }
-.nc-hint { font-size: 13px; line-height: 1.7; color: var(--text-secondary); }
+.nc-btn { min-height: 46px; border-radius: 8px; font-size: calc(16px * var(--font-scale)); font-weight: 600; }
+.nc-dev-lead { font-size: calc(20px * var(--font-scale)); font-weight: 600; color: var(--text); }
+.nc-hint { font-size: calc(13px * var(--font-scale)); line-height: 1.7; color: var(--text-secondary); }
 .nc-input, .nc-textarea { background: var(--bg-subtle); border: 1px solid var(--border); border-radius: 8px; min-height: 46px; }
 .nc-sheet { border-radius: 12px; border: 1px solid var(--border); }
 
 .nc-dev-scan-frame { border-radius: 12px; }
 .nc-sas { border-radius: 12px; }
 .nc-invite__ok { border-radius: 999px; }
-.nc-dev-confirm__ask { margin: 12px 0 2px; font-size: 15px; color: var(--text); }
+.nc-dev-confirm__ask { margin: 12px 0 2px; font-size: calc(15px * var(--font-scale)); color: var(--text); }
 </style>
 

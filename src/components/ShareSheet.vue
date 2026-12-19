@@ -156,24 +156,24 @@ async function makeQrCode() {
 }
 .sh-grab { width: 36px; height: 4px; margin: 4px auto 6px; border-radius: 2px; background: var(--border); }
 .sh-head { display: flex; align-items: center; justify-content: space-between; height: 36px; }
-.sh-head__title { font-size: 16px; font-weight: 600; }
+.sh-head__title { font-size: calc(16px * var(--font-scale)); font-weight: 600; }
 .sh-x { width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: transparent; color: var(--text-secondary); cursor: pointer; }
 .sh-preview { display: flex; gap: 12px; margin-top: 8px; padding: 10px; border: 1px solid var(--row-line); border-radius: 8px; }
-.sh-cover { flex: 0 0 78px; width: 78px; height: 104px; border-radius: 8px; overflow: hidden; background: var(--surface-tint); border: 1px solid var(--row-line); color: var(--text-tertiary); font-size: 24px; display: inline-flex; align-items: center; justify-content: center; }
+.sh-cover { flex: 0 0 78px; width: 78px; height: 104px; border-radius: 8px; overflow: hidden; background: var(--surface-tint); border: 1px solid var(--row-line); color: var(--text-tertiary); font-size: calc(24px * var(--font-scale)); display: inline-flex; align-items: center; justify-content: center; }
 .sh-cover video, .sh-cover img { width: 100%; height: 100%; object-fit: cover; display: block; background: #000; }
 .sh-meta { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.sh-title { font-size: 15px; font-weight: 600; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.sh-author { font-size: 12px; color: var(--text-secondary); }
-.sh-link { margin-top: auto; font-size: 11px; color: var(--text-tertiary); word-break: break-all; line-height: 1.4; }
+.sh-title { font-size: calc(15px * var(--font-scale)); font-weight: 600; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.sh-author { font-size: calc(12px * var(--font-scale)); color: var(--text-secondary); }
+.sh-link { margin-top: auto; font-size: calc(11px * var(--font-scale)); color: var(--text-tertiary); word-break: break-all; line-height: 1.4; }
 .sh-qr { margin-top: 10px; padding: 12px; border: 1px solid var(--row-line); border-radius: 8px; text-align: center; }
 .sh-qr img { width: 180px; height: 180px; display: block; margin: 0 auto; background: var(--qr-bg); }
-.sh-qr__tip { margin-top: 4px; font-size: 12px; color: var(--text-secondary); }
-.sh-qr__close { margin-top: 6px; border: 0; background: transparent; color: var(--primary); font-size: 13px; cursor: pointer; }
+.sh-qr__tip { margin-top: 4px; font-size: calc(12px * var(--font-scale)); color: var(--text-secondary); }
+.sh-qr__close { margin-top: 6px; border: 0; background: transparent; color: var(--primary); font-size: calc(13px * var(--font-scale)); cursor: pointer; }
 .sh-actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 14px; }
-.sh-act { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 0; border: 1px solid var(--row-line); border-radius: 8px; background: var(--surface); color: var(--text-secondary); font-size: 12px; cursor: pointer; }
+.sh-act { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 0; border: 1px solid var(--row-line); border-radius: 8px; background: var(--surface); color: var(--text-secondary); font-size: calc(12px * var(--font-scale)); cursor: pointer; }
 .sh-act:active { background: var(--surface-tint); }
 .sh-act__ico { width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; background: var(--surface-tint); color: var(--text); }
-.sh-cancel { width: 100%; margin-top: 12px; min-height: 44px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font-size: 15px; cursor: pointer; }
+.sh-cancel { width: 100%; margin-top: 12px; min-height: 44px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font-size: calc(15px * var(--font-scale)); cursor: pointer; }
 .sh-fade-enter-active, .sh-fade-leave-active { transition: opacity .18s ease; }
 .sh-fade-enter-from, .sh-fade-leave-to { opacity: 0; }
 </style>

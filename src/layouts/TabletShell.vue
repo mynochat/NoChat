@@ -43,9 +43,9 @@ const logoSrc = (window as unknown as { __NC_LOGO__?: string }).__NC_LOGO__
 }
 .nc-tab-shell__logo { width: 34px; height: 34px; border-radius: 8px; display: block; }
 .nc-tab-shell__heading { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.nc-tab-shell__brand { font-size: 11px; color: var(--text-tertiary); letter-spacing: .02em; }
+.nc-tab-shell__brand { font-size: calc(11px * var(--font-scale)); color: var(--text-tertiary); letter-spacing: .02em; }
 .nc-tab-shell__title {
-  font-size: 18px; font-weight: 600; color: var(--text);
+  font-size: calc(18px * var(--font-scale)); font-weight: 600; color: var(--text);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .nc-tab-shell__actions { display: flex; align-items: center; gap: 8px; flex: none; }

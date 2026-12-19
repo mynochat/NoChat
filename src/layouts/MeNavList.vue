@@ -89,7 +89,7 @@ watch(() => route.path, p => { if (p === '/me' || p.startsWith('/profile')) void
   flex: none; min-height: 54px; display: flex; align-items: center; padding: 0 14px;
   background: var(--topbar-bg); border-bottom: 1px solid var(--row-line);
 }
-.nc-pane__title { font-size: 18px; font-weight: 600; color: var(--text); }
+.nc-pane__title { font-size: calc(18px * var(--font-scale)); font-weight: 600; color: var(--text); }
 .nc-pane__body { flex: 1; min-height: 0; overflow-y: auto; }
 .nc-me-card {
   width: 100%; display: flex; align-items: center; gap: 10px; padding: 14px;
@@ -104,13 +104,13 @@ watch(() => route.path, p => { if (p === '/me' || p.startsWith('/profile')) void
 }
 .nc-me-card__avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .nc-me-card__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.nc-me-card__name { font-size: 15px; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.nc-me-card__sub { font-size: 11px; color: var(--text-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.nc-pane__sec { padding: 8px 14px 6px; font-size: 11px; color: var(--text-tertiary); background: var(--list-bg); border-bottom: 1px solid var(--row-line); }
+.nc-me-card__name { font-size: calc(15px * var(--font-scale)); font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nc-me-card__sub { font-size: calc(11px * var(--font-scale)); color: var(--text-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nc-pane__sec { padding: 8px 14px 6px; font-size: calc(11px * var(--font-scale)); color: var(--text-tertiary); background: var(--list-bg); border-bottom: 1px solid var(--row-line); }
 .nc-pane-row {
   width: 100%; min-height: 48px; display: flex; align-items: center; gap: 10px;
   padding: 0 14px; border: 0; border-bottom: 1px solid var(--row-line);
-  background: var(--surface); color: var(--text); font-size: 14px; text-align: left; cursor: pointer;
+  background: var(--surface); color: var(--text); font-size: calc(14px * var(--font-scale)); text-align: left; cursor: pointer;
 }
 .nc-pane-row:hover { background: var(--surface-tint); }
 .nc-pane-row__label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

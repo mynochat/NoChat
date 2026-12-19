@@ -270,7 +270,7 @@ onMounted(async () => {
 /* 画布 .formpage：底 --form-bg、padding 16 */
 .d-body { padding: 16px; }
 .d-missing { padding: 48px 16px; text-align: center; }
-.d-missing__title { margin: 0 0 8px; font-size: 17px; font-weight: 600; color: var(--text); }
+.d-missing__title { margin: 0 0 8px; font-size: calc(17px * var(--font-scale)); font-weight: 600; color: var(--text); }
 
 /* 画布 .moment：gap 11、padding 15 13、底 --card-bg（= --surface）；详情页 border-bottom:none、圆角 0 */
 .d-moment {
@@ -287,8 +287,8 @@ onMounted(async () => {
 .d-mav img { width: 42px; height: 42px; display: block; object-fit: cover; }
 
 .d-mcont { flex: 1; min-width: 0; }
-.d-mnm { font-size: 15px; color: var(--link); font-weight: 600; }
-.d-mtxt { font-size: 14px; color: var(--text); line-height: 1.7; margin-top: 5px; }
+.d-mnm { font-size: calc(15px * var(--font-scale)); color: var(--link); font-weight: 600; }
+.d-mtxt { font-size: calc(14px * var(--font-scale)); color: var(--text); line-height: 1.7; margin-top: 5px; }
 .d-mimgs { display: flex; gap: 5px; margin-top: 8px; flex-wrap: wrap; }
 .d-mimg { display: block; }
 .d-mimg img, .d-mimg svg { width: 74px; height: 74px; border-radius: var(--radius-xs); object-fit: cover; display: block; }
@@ -314,7 +314,7 @@ onMounted(async () => {
 .d-cmt__who { flex: 1; min-width: 0; color: var(--text); }
 .d-cmt__text {
   flex: none; max-width: none; text-align: right;
-  color: var(--text-tertiary); font-size: 14px;
+  color: var(--text-tertiary); font-size: calc(14px * var(--font-scale));
   white-space: normal; overflow: visible;
 }
 .d-hint { margin: 16px 2px 12px; }
@@ -325,14 +325,14 @@ onMounted(async () => {
   flex: 1; min-width: 0; height: 46px; padding: 0 14px;
   border: 1px solid var(--row-line); border-radius: 12px;
   background: var(--surface); color: var(--text);
-  font-family: inherit; font-size: 15px; outline: none;
+  font-family: inherit; font-size: calc(15px * var(--font-scale)); outline: none;
 }
 .d-input::placeholder { color: var(--text-tertiary); }
 .d-input:focus { border-color: var(--primary); outline: 2px solid var(--primary); outline-offset: 2px; }
 .d-send {
   flex: none; padding: 0 18px; border: 0; border-radius: 12px;
   background: var(--primary); color: var(--on-primary);
-  font-family: inherit; font-size: 15px; font-weight: 600; cursor: pointer;
+  font-family: inherit; font-size: calc(15px * var(--font-scale)); font-weight: 600; cursor: pointer;
 }
 .d-send:disabled { opacity: .45; cursor: default; }
 

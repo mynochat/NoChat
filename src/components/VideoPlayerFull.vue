@@ -275,7 +275,7 @@ function onMseFallback(reason: string): void {
   position: absolute; left: 50%; top: calc(18px + var(--safe-top)); transform: translateX(-50%);
   padding: 4px 10px; border-radius: 999px;
   background: rgba(0, 0, 0, .55); color: rgba(255, 255, 255, .85);
-  font-size: 12px; pointer-events: none; z-index: 1;
+  font-size: calc(12px * var(--font-scale)); pointer-events: none; z-index: 1;
 }
 
 .vpf-center {
@@ -314,20 +314,20 @@ function onMseFallback(reason: string): void {
   background: #000;
 }
 .vpf-caption {
-  margin: 0 0 6px; font-size: 14px; line-height: 1.5; color: #fff;
+  margin: 0 0 6px; font-size: calc(14px * var(--font-scale)); line-height: 1.5; color: #fff;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.vpf-hint { margin: 0 0 6px; font-size: 12px; color: rgba(255, 255, 255, .55); }
+.vpf-hint { margin: 0 0 6px; font-size: calc(12px * var(--font-scale)); color: rgba(255, 255, 255, .55); }
 .vpf-range {
   width: 100%; height: 24px; margin: 0;
   accent-color: var(--primary); background: transparent; cursor: pointer;
 }
 .vpf-row { display: flex; align-items: center; justify-content: space-between; }
-.vpf-time { font-size: 12px; color: rgba(255, 255, 255, .8); font-variant-numeric: tabular-nums; }
+.vpf-time { font-size: calc(12px * var(--font-scale)); color: rgba(255, 255, 255, .8); font-variant-numeric: tabular-nums; }
 .vpf-mute {
   min-width: 44px; min-height: 44px; padding: 0 8px;
   display: inline-flex; align-items: center; gap: 6px;
-  border: 0; background: transparent; color: rgba(255, 255, 255, .85); font-size: 13px;
+  border: 0; background: transparent; color: rgba(255, 255, 255, .85); font-size: calc(13px * var(--font-scale));
 }
 .vpf-mute svg { width: 20px; height: 20px; }
 </style>

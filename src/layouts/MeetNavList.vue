@@ -49,16 +49,16 @@ function go(path: string) {
   flex: none; min-height: 54px; display: flex; align-items: center; padding: 0 14px;
   background: var(--topbar-bg); border-bottom: 1px solid var(--row-line);
 }
-.nc-pane__title { font-size: 18px; font-weight: 600; color: var(--text); }
+.nc-pane__title { font-size: calc(18px * var(--font-scale)); font-weight: 600; color: var(--text); }
 .nc-pane__body { flex: 1; min-height: 0; overflow-y: auto; }
 .nc-pane__note {
-  margin: 0; padding: 10px 14px; font-size: 11px; line-height: 1.6;
+  margin: 0; padding: 10px 14px; font-size: calc(11px * var(--font-scale)); line-height: 1.6;
   color: var(--text-tertiary); border-bottom: 1px solid var(--row-line);
 }
 .nc-pane-row {
   width: 100%; min-height: 48px; display: flex; align-items: center; gap: 10px;
   padding: 0 14px; border: 0; border-bottom: 1px solid var(--row-line);
-  background: var(--surface); color: var(--text); font-size: 14px; text-align: left; cursor: pointer;
+  background: var(--surface); color: var(--text); font-size: calc(14px * var(--font-scale)); text-align: left; cursor: pointer;
 }
 .nc-pane-row:hover { background: var(--surface-tint); }
 .nc-pane-row--on { background: var(--primary-soft); color: var(--primary); }

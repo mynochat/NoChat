@@ -213,7 +213,7 @@ async function publish() {
   padding: 12px 14px 0; margin: 0 0 12px;
   border: 1px solid var(--row-line); border-radius: 12px;
   background: var(--surface); color: var(--text);
-  font-family: inherit; font-size: 15px; line-height: 1.6;
+  font-family: inherit; font-size: calc(15px * var(--font-scale)); line-height: 1.6;
   outline: none;
 }
 .p-input::placeholder { color: var(--text-tertiary); }
@@ -227,7 +227,7 @@ async function publish() {
   position: absolute; top: -6px; right: -6px;
   width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%;
   background: var(--toast-bg); color: var(--toast-ink);
-  font-size: 14px; line-height: 1; cursor: pointer;
+  font-size: calc(14px * var(--font-scale)); line-height: 1; cursor: pointer;
 }
 
 /* 画布：两个 26 号图标，gap 14，颜色 --text-2 */

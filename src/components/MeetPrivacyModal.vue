@@ -47,7 +47,7 @@ const points = [
 }
 .nc-meet-privacy-modal__title {
   margin: 0;
-  font-size: 20px; line-height: 1.35; font-weight: 700;
+  font-size: calc(20px * var(--font-scale)); line-height: 1.35; font-weight: 700;
   color: var(--text);
 }
 .nc-meet-privacy-modal__list {
@@ -58,7 +58,7 @@ const points = [
 .nc-meet-privacy-modal__item {
   display: flex; align-items: flex-start; gap: 10px;
   color: var(--text-secondary);
-  font-size: 14px; line-height: 1.55;
+  font-size: calc(14px * var(--font-scale)); line-height: 1.55;
 }
 .nc-meet-privacy-modal__check {
   width: 18px; height: 18px; flex: none;
@@ -74,7 +74,7 @@ const points = [
   border-radius: 8px;
   background: var(--primary);
   color: var(--on-primary);
-  font-size: 14px; font-weight: 600;
+  font-size: calc(14px * var(--font-scale)); font-weight: 600;
   cursor: pointer;
 }
 @media (min-width: 600px) {

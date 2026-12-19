@@ -209,7 +209,7 @@ onMounted(() => store.refresh())
 /* 批次2视觉接线 */
 
 .nc-page--list .nc-cellgrp--flush > .nc-cell { min-height: 56px; }
-.nc-page--list .nc-section-h { font-size: 12px; color: var(--text-tertiary); }
+.nc-page--list .nc-section-h { font-size: calc(12px * var(--font-scale)); color: var(--text-tertiary); }
 .nc-page--list .nc-cell__chev { color: var(--text-tertiary); }
 
 .nc-mutual-block { margin: var(--space-4) 0; padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
@@ -221,5 +221,5 @@ onMounted(() => store.refresh())
 .nc-mutual-block__empty { margin: var(--space-3) 0 0; font-size: var(--font-xs); color: var(--text-tertiary); }
 
 .nc-contacts-page { position: relative; }
-.nc-contacts-fab { position: absolute; right: 14px; bottom: calc(64px + var(--safe-bottom, 0px)); z-index: 4; padding: 9px 16px; border: 0; border-radius: 999px; background: var(--primary, #2f6fed); color: #fff; font-size: 14px; font-weight: 600; font-family: inherit; box-shadow: 0 6px 18px rgba(47,111,237,.32); cursor: pointer; }
+.nc-contacts-fab { position: absolute; right: 14px; bottom: calc(64px + var(--safe-bottom, 0px)); z-index: 4; padding: 9px 16px; border: 0; border-radius: 999px; background: var(--primary, #2f6fed); color: #fff; font-size: calc(14px * var(--font-scale)); font-weight: 600; font-family: inherit; box-shadow: 0 6px 18px rgba(47,111,237,.32); cursor: pointer; }
 </style>

@@ -99,7 +99,7 @@ watch(() => route.path, p => { if (p === '/me' || p.startsWith('/profile')) void
   position: absolute; top: 2px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px;
   display: flex; align-items: center; justify-content: center;
   border-radius: 8px; background: var(--primary); color: var(--on-primary);
-  font-size: 10px; font-weight: 600; line-height: 1;
+  font-size: calc(10px * var(--font-scale)); font-weight: 600; line-height: 1;
 }
 .nc-rail-btn--foot { margin-top: auto; }
 </style>

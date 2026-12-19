@@ -85,7 +85,7 @@ onBeforeUnmount(() => {
   border: 0;
   background: none;
   color: var(--text-tertiary, #9aa0a6);
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale));
   font-weight: 600;
   line-height: 1;
   cursor: pointer;
@@ -124,8 +124,8 @@ onBeforeUnmount(() => {
   color: var(--text, #111318);
   outline: none;
 }
-.nc-infotip__title { margin: 0 0 8px; font-size: 15px; font-weight: 600; line-height: 1.4; color: var(--text, #111318); }
-.nc-infotip__body { margin: 0; font-size: 13px; line-height: 1.7; color: var(--text-secondary, #5f6670); white-space: pre-wrap; word-break: break-word; }
+.nc-infotip__title { margin: 0 0 8px; font-size: calc(15px * var(--font-scale)); font-weight: 600; line-height: 1.4; color: var(--text, #111318); }
+.nc-infotip__body { margin: 0; font-size: calc(13px * var(--font-scale)); line-height: 1.7; color: var(--text-secondary, #5f6670); white-space: pre-wrap; word-break: break-word; }
 .nc-infotip__ok {
   display: block;
   width: 100%;
@@ -135,7 +135,7 @@ onBeforeUnmount(() => {
   border-radius: 10px;
   background: var(--primary, #2f6fed);
   color: #fff;
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale));
   font-weight: 600;
   cursor: pointer;
 }

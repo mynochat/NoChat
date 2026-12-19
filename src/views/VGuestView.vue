@@ -108,7 +108,7 @@ watch([pub, q], () => { void load() }, { immediate: true })
   border-bottom: 1px solid var(--row-line);
   background: var(--surface-tint);
   text-align: center;
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale));
   line-height: 17px;
   color: var(--text-secondary);
 }
@@ -125,9 +125,9 @@ watch([pub, q], () => { void load() }, { immediate: true })
   box-sizing: border-box;
 }
 
-.vg-state { padding: 80px 0; text-align: center; font-size: 13px; color: var(--text-tertiary); }
-.vg-miss__title { margin: 0; font-size: 15px; color: var(--text-secondary); }
-.vg-miss__sub { margin: 8px 0 0; font-size: 12px; color: var(--text-tertiary); }
+.vg-state { padding: 80px 0; text-align: center; font-size: calc(13px * var(--font-scale)); color: var(--text-tertiary); }
+.vg-miss__title { margin: 0; font-size: calc(15px * var(--font-scale)); color: var(--text-secondary); }
+.vg-miss__sub { margin: 8px 0 0; font-size: calc(12px * var(--font-scale)); color: var(--text-tertiary); }
 
 .vg-media {
   position: relative;
@@ -183,15 +183,15 @@ watch([pub, q], () => { void load() }, { immediate: true })
   border-radius: 8px;
   background: var(--surface-tint);
   color: var(--text-secondary);
-  font-size: 16px;
+  font-size: calc(16px * var(--font-scale));
   font-weight: 600;
 }
-.vg-author__name { font-size: 14px; line-height: 19px; color: var(--text); }
-.vg-author__sub { margin-top: 2px; font-size: 12px; line-height: 16px; color: var(--text-tertiary); }
+.vg-author__name { font-size: calc(14px * var(--font-scale)); line-height: 19px; color: var(--text); }
+.vg-author__sub { margin-top: 2px; font-size: calc(12px * var(--font-scale)); line-height: 16px; color: var(--text-tertiary); }
 
 .vg-caption {
   margin: 12px 0 0;
-  font-size: 15px;
+  font-size: calc(15px * var(--font-scale));
   line-height: 1.7;
   color: var(--text);
   white-space: pre-wrap;
@@ -210,10 +210,10 @@ watch([pub, q], () => { void load() }, { immediate: true })
   border-radius: 8px;
   background: var(--primary);
   color: var(--on-primary);
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale));
   font-weight: 600;
   line-height: 44px;
   text-decoration: none;
 }
-.vg-cta__hint { margin: 8px 0 0; font-size: 12px; line-height: 17px; color: var(--text-tertiary); }
+.vg-cta__hint { margin: 8px 0 0; font-size: calc(12px * var(--font-scale)); line-height: 17px; color: var(--text-tertiary); }
 </style>

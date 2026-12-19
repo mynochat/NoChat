@@ -156,25 +156,25 @@ function onUp() {
 .vc-grab { flex: none; padding: 6px 0 4px; display: flex; justify-content: center; touch-action: none; cursor: grab; }
 .vc-grab span { width: 36px; height: 4px; border-radius: 2px; background: var(--border); }
 .vc-head { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 12px 8px 16px; }
-.vc-title { font-size: 16px; font-weight: 600; }
+.vc-title { font-size: calc(16px * var(--font-scale)); font-weight: 600; }
 .vc-x { width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: transparent; color: var(--text-secondary); cursor: pointer; }
 .vc-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 4px 16px 8px; }
-.vc-empty { padding: 48px 0; text-align: center; color: var(--text-tertiary); font-size: 13px; }
+.vc-empty { padding: 48px 0; text-align: center; color: var(--text-tertiary); font-size: calc(13px * var(--font-scale)); }
 .vc-row { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--row-line); }
 .vc-row:last-child { border-bottom: 0; }
-.vc-avatar { flex: 0 0 34px; width: 34px; height: 34px; border-radius: 8px; overflow: hidden; background: var(--surface-tint); color: var(--text-secondary); font-size: 13px; display: inline-flex; align-items: center; justify-content: center; }
+.vc-avatar { flex: 0 0 34px; width: 34px; height: 34px; border-radius: 8px; overflow: hidden; background: var(--surface-tint); color: var(--text-secondary); font-size: calc(13px * var(--font-scale)); display: inline-flex; align-items: center; justify-content: center; }
 .vc-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .vc-body { flex: 1 1 auto; min-width: 0; }
 .vc-meta { display: flex; align-items: baseline; gap: 8px; }
-.vc-name { font-size: 13px; font-weight: 600; color: var(--text); }
-.vc-time { font-size: 11px; color: var(--text-tertiary); }
-.vc-text { margin: 4px 0 0; font-size: 14px; line-height: 1.5; color: var(--text); white-space: pre-wrap; word-break: break-word; }
+.vc-name { font-size: calc(13px * var(--font-scale)); font-weight: 600; color: var(--text); }
+.vc-time { font-size: calc(11px * var(--font-scale)); color: var(--text-tertiary); }
+.vc-text { margin: 4px 0 0; font-size: calc(14px * var(--font-scale)); line-height: 1.5; color: var(--text); white-space: pre-wrap; word-break: break-word; }
 .vc-compose { flex: none; display: flex; gap: 8px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--row-line); background: var(--surface); }
-.vc-input { flex: 1 1 auto; min-width: 0; height: 40px; padding: 0 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-subtle); color: var(--text); font-size: 14px; outline: none; }
+.vc-input { flex: 1 1 auto; min-width: 0; height: 40px; padding: 0 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-subtle); color: var(--text); font-size: calc(14px * var(--font-scale)); outline: none; }
 .vc-input:focus { border-color: var(--primary); }
-.vc-send { flex: 0 0 auto; min-width: 60px; height: 40px; border: 0; border-radius: 8px; background: var(--primary); color: var(--on-primary); font-size: 14px; font-weight: 600; cursor: pointer; }
+.vc-send { flex: 0 0 auto; min-width: 60px; height: 40px; border: 0; border-radius: 8px; background: var(--primary); color: var(--on-primary); font-size: calc(14px * var(--font-scale)); font-weight: 600; cursor: pointer; }
 .vc-send:disabled { opacity: .4; cursor: default; }
-.vc-toast { position: absolute; left: 50%; bottom: 78px; transform: translateX(-50%); padding: 8px 14px; border-radius: 8px; background: var(--toast-bg); color: var(--toast-ink); font-size: 13px; white-space: nowrap; }
+.vc-toast { position: absolute; left: 50%; bottom: 78px; transform: translateX(-50%); padding: 8px 14px; border-radius: 8px; background: var(--toast-bg); color: var(--toast-ink); font-size: calc(13px * var(--font-scale)); white-space: nowrap; }
 .vc-sheet { position: relative; }
 .vc-fade-enter-active, .vc-fade-leave-active { transition: opacity .18s ease; }
 .vc-fade-enter-from, .vc-fade-leave-to { opacity: 0; }

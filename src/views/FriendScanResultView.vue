@@ -116,8 +116,8 @@ async function send() {
 .nc-result__ico { width: 64px; height: 64px; margin: 0 auto 16px; display: block; }
 .nc-result__ico--ok { color: var(--success); }
 .nc-result__ico--err { color: var(--danger); }
-.nc-result__title { font-size: 18px; font-weight: 600; color: var(--text); }
-.nc-result__sub { margin-top: 8px; font-size: 14px; line-height: 1.7; color: var(--text-secondary); }
+.nc-result__title { font-size: calc(18px * var(--font-scale)); font-weight: 600; color: var(--text); }
+.nc-result__sub { margin-top: 8px; font-size: calc(14px * var(--font-scale)); line-height: 1.7; color: var(--text-secondary); }
 .nc-result__note { color: var(--text-tertiary); }
 
 .nc-scan-result { border: 1px solid var(--border); border-radius: 12px; }

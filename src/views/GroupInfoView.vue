@@ -213,7 +213,7 @@ onUnmounted(() => { window.removeEventListener('keydown', onKeydown) })
 <style scoped>
 /* 画布 .formpage：底 --form-bg、padding 16 */
 .g-body { padding: 16px; }
-.g-e2e { margin: 18px 4px 0; text-align: center; font-size: 12px; line-height: 1.6; color: var(--text-tertiary); }
+.g-e2e { margin: 18px 4px 0; text-align: center; font-size: calc(12px * var(--font-scale)); line-height: 1.6; color: var(--text-tertiary); }
 .g-links { margin-top: 16px; }
 .g-link-danger .nc-cell__label { color: var(--danger); }
 
@@ -233,7 +233,7 @@ onUnmounted(() => { window.removeEventListener('keydown', onKeydown) })
 .g-mem__av { width: 44px; height: 44px; flex: 0 0 44px; border-radius: 8px; font-size: var(--font-sm); }
 .g-mem__av--add { background: var(--bg-subtle); color: var(--text-secondary); }
 .g-mem__name {
-  font-size: 11px; color: var(--text-secondary);
+  font-size: calc(11px * var(--font-scale)); color: var(--text-secondary);
   max-width: 54px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 
@@ -254,34 +254,34 @@ onUnmounted(() => { window.removeEventListener('keydown', onKeydown) })
 .g-btn-line {
   width: 100%; background: var(--surface); color: var(--danger);
   border: 1px solid var(--danger); border-radius: 12px; padding: 13px;
-  font-size: 15px; font-weight: 600; text-align: center; cursor: pointer; font-family: inherit;
+  font-size: calc(15px * var(--font-scale)); font-weight: 600; text-align: center; cursor: pointer; font-family: inherit;
 }
 .g-menu-danger { color: var(--danger); }
 
 /* 退群确认弹层（NC-412）：居中 310×216、圆角 14、遮罩用 .nc-overlay */
 .g-leave { width: min(310px, calc(100vw - 48px)); min-height: 216px; padding: 28px 20px 20px; border-radius: 14px; text-align: center; display: flex; flex-direction: column; }
-.g-leave__title { font-size: 17px; font-weight: 700; color: var(--text); }
-.g-leave__desc { margin: 10px 0 0; font-size: 13px; line-height: 1.7; color: var(--text-secondary); }
+.g-leave__title { font-size: calc(17px * var(--font-scale)); font-weight: 700; color: var(--text); }
+.g-leave__desc { margin: 10px 0 0; font-size: calc(13px * var(--font-scale)); line-height: 1.7; color: var(--text-secondary); }
 .g-leave__btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: auto; padding-top: 20px; }
-.g-leave__btn { min-height: 44px; border: 0; border-radius: 10px; background: var(--bg-subtle); color: var(--text); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.g-leave__btn { min-height: 44px; border: 0; border-radius: 10px; background: var(--bg-subtle); color: var(--text); font: inherit; font-size: calc(15px * var(--font-scale)); font-weight: 600; cursor: pointer; }
 .g-leave__btn:disabled { opacity: .5; cursor: default; }
 .g-leave__btn--danger { background: #E5484D; color: #fff; }
 
 /* UI 接线批次3：顶栏 / 列表 / 按钮统一走设计 Token */
 .nc-header { min-height: 48px; background: var(--surface); border-bottom: 1px solid var(--row-line); }
-.nc-header__title { font-size: 17px; font-weight: 600; color: var(--text); }
+.nc-header__title { font-size: calc(17px * var(--font-scale)); font-weight: 600; color: var(--text); }
 .nc-icon-btn { min-width: 44px; min-height: 44px; color: var(--text); }
-.nc-section-label { margin: 16px 0 8px; font-size: 12px; color: var(--text-secondary); }
+.nc-section-label { margin: 16px 0 8px; font-size: calc(12px * var(--font-scale)); color: var(--text-secondary); }
 .nc-cellgrp { border-radius: 12px; overflow: hidden; }
-.nc-cell { min-height: 52px; font-size: 15px; }
+.nc-cell { min-height: 52px; font-size: calc(15px * var(--font-scale)); }
 .nc-cell__ico { color: var(--text-secondary); }
 .nc-cell__chev { color: var(--text-tertiary); }
-.nc-cell__value { color: var(--text-secondary); font-size: 13px; }
-.nc-choice { display: block; width: 100%; min-height: 46px; margin-top: 8px; padding: 0 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-subtle); color: var(--text); font-size: 16px; font-weight: 600; text-align: center; cursor: pointer; font-family: inherit; }
+.nc-cell__value { color: var(--text-secondary); font-size: calc(13px * var(--font-scale)); }
+.nc-choice { display: block; width: 100%; min-height: 46px; margin-top: 8px; padding: 0 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-subtle); color: var(--text); font-size: calc(16px * var(--font-scale)); font-weight: 600; text-align: center; cursor: pointer; font-family: inherit; }
 .nc-choice--on { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
-.nc-btn { min-height: 46px; border-radius: 8px; font-size: 16px; font-weight: 600; }
-.nc-dev-lead { font-size: 20px; font-weight: 600; color: var(--text); }
-.nc-hint { font-size: 13px; line-height: 1.7; color: var(--text-secondary); }
+.nc-btn { min-height: 46px; border-radius: 8px; font-size: calc(16px * var(--font-scale)); font-weight: 600; }
+.nc-dev-lead { font-size: calc(20px * var(--font-scale)); font-weight: 600; color: var(--text); }
+.nc-hint { font-size: calc(13px * var(--font-scale)); line-height: 1.7; color: var(--text-secondary); }
 .nc-input, .nc-textarea { background: var(--bg-subtle); border: 1px solid var(--border); border-radius: 8px; min-height: 46px; }
 .nc-sheet { border-radius: 12px; border: 1px solid var(--border); }
 

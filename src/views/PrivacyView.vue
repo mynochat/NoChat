@@ -86,17 +86,17 @@ onMounted(() => { prefs.value = readPrivacyPrefs() })
 .pv-lead { margin: 0 0 14px; }
 .pv-group { margin-bottom: 18px; }
 .pv-group__head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0 2px 8px; }
-.pv-group__title { font-size: 14px; font-weight: 600; color: var(--text); }
-.pv-group__sub { font-size: 12px; color: var(--text-tertiary); }
+.pv-group__title { font-size: calc(14px * var(--font-scale)); font-weight: 600; color: var(--text); }
+.pv-group__sub { font-size: calc(12px * var(--font-scale)); color: var(--text-tertiary); }
 .pv-foot { margin: 10px 2px 0; }
 
 /* UI 接线批次3：顶栏 / 列表 / 按钮统一走设计 Token */
 .nc-header { min-height: 48px; background: var(--surface); border-bottom: 1px solid var(--row-line); }
-.nc-header__title { font-size: 17px; font-weight: 600; color: var(--text); }
+.nc-header__title { font-size: calc(17px * var(--font-scale)); font-weight: 600; color: var(--text); }
 .nc-icon-btn { min-width: 44px; min-height: 44px; color: var(--text); }
 .nc-cellgrp { border-radius: 12px; overflow: hidden; }
-.nc-cell { min-height: 52px; font-size: 15px; }
-.nc-hint { font-size: 13px; line-height: 1.7; color: var(--text-secondary); }
+.nc-cell { min-height: 52px; font-size: calc(15px * var(--font-scale)); }
+.nc-hint { font-size: calc(13px * var(--font-scale)); line-height: 1.7; color: var(--text-secondary); }
 .nc-cell--switch { display: flex; align-items: center; }
 </style>
 

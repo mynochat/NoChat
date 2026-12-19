@@ -241,13 +241,13 @@ button.nc-cell:last-child { border-bottom: 0; }
 .d-confirm__info { padding: 4px 20px; border-bottom: 1px solid var(--row-line); }
 .d-confirm__row {
   display: flex; justify-content: space-between; gap: 12px;
-  padding: 11px 0; font-size: 15px; color: var(--text);
+  padding: 11px 0; font-size: calc(15px * var(--font-scale)); color: var(--text);
   border-bottom: 1px solid var(--row-line);
 }
 .d-confirm__row:last-child { border-bottom: 0; }
 .d-confirm__row > span:first-child { color: var(--text-secondary); }
 
-.d-confirm__body { padding: 24px 20px; text-align: center; font-size: 15px; line-height: 1.7; color: var(--text-secondary); }
+.d-confirm__body { padding: 24px 20px; text-align: center; font-size: calc(15px * var(--font-scale)); line-height: 1.7; color: var(--text-secondary); }
 .d-confirm__body b { display: block; font-size: var(--font-md); color: var(--text); margin-bottom: 6px; }
 
 .d-confirm__btns { display: flex; border-top: 1px solid var(--row-line); }

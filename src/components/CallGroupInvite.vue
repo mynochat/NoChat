@@ -66,14 +66,14 @@ onUnmounted(() => { offInvite?.(); offInvite = null })
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
 }
 .group-invite__body { flex: 1 1 auto; min-width: 0; }
-.group-invite__title { font-size: 14px; font-weight: 600; color: var(--text); }
+.group-invite__title { font-size: calc(14px * var(--font-scale)); font-weight: 600; color: var(--text); }
 .group-invite__sub {
-  margin-top: 3px; font-size: 12px; color: var(--muted);
+  margin-top: 3px; font-size: calc(12px * var(--font-scale)); color: var(--muted);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .group-invite__acts { flex: none; display: flex; gap: 8px; }
 .group-invite__dismiss, .group-invite__join {
-  height: 34px; padding: 0 12px; border-radius: 17px; font-size: 13px; cursor: pointer;
+  height: 34px; padding: 0 12px; border-radius: 17px; font-size: calc(13px * var(--font-scale)); cursor: pointer;
 }
 .group-invite__dismiss { border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-secondary); }
 .group-invite__join { border: 0; background: var(--primary); color: var(--on-primary); }

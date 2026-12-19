@@ -170,7 +170,7 @@ function hello(tempPub: string, alias: string) {
 
 <style scoped>
 .nc-meet-square__inbox { position: relative; }
-.nc-meet-badge { position: absolute; top: 4px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--primary); color: var(--on-primary); font-size: 10px; line-height: 16px; text-align: center; }
+.nc-meet-badge { position: absolute; top: 4px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--primary); color: var(--on-primary); font-size: calc(10px * var(--font-scale)); line-height: 16px; text-align: center; }
 .nc-meet-square__bar { flex: none; height: 2px; background: var(--primary); }
 .nc-meet-square__net { flex: none; padding: 6px var(--space-4); background: var(--danger-soft); color: var(--danger-ink); font-size: var(--font-xs); text-align: center; }
 .nc-meet-square__offline { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin: var(--space-3) var(--space-4) 0; padding: var(--space-3); border-radius: var(--radius-sm); background: var(--surface-tint); color: var(--text-secondary); font-size: var(--font-sm); }
@@ -180,7 +180,7 @@ function hello(tempPub: string, alias: string) {
 .nc-meet-square__act:disabled { opacity: .5; }
 .nc-meet-square__act .nc-meet-badge { position: static; }
 .nc-meet-square__tip { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin: var(--space-3) var(--space-4) 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--primary-wash); color: var(--primary); font-size: var(--font-xs); }
-.nc-meet-square__tip button { border: 0; background: transparent; color: var(--primary); font-size: 18px; line-height: 1; cursor: pointer; }
+.nc-meet-square__tip button { border: 0; background: transparent; color: var(--primary); font-size: calc(18px * var(--font-scale)); line-height: 1; cursor: pointer; }
 .nc-meet-square__list { padding: 0 var(--space-4) var(--space-8); }
 .nc-meet-square__cards { display: flex; flex-direction: column; gap: var(--space-3); margin-top: var(--space-3); }
 .nc-meet-card { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--row-line); border-radius: var(--radius-md); background: var(--surface); cursor: pointer; }
@@ -190,9 +190,9 @@ function hello(tempPub: string, alias: string) {
 .nc-meet-card__name { font-size: var(--font-md); font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nc-meet-card__bio { color: var(--text-tertiary); font-size: var(--font-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
 .nc-meet-card__tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
-.nc-meet-card__tags span { padding: 1px 7px; border-radius: 999px; background: var(--primary-soft); color: var(--primary); font-size: 11px; }
+.nc-meet-card__tags span { padding: 1px 7px; border-radius: 999px; background: var(--primary-soft); color: var(--primary); font-size: calc(11px * var(--font-scale)); }
 .nc-meet-card__hello { flex: none; padding: 6px 10px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--text-secondary); font-size: var(--font-xs); cursor: pointer; }
 .nc-meet-card__hello:active { background: var(--surface-tint); }
 .nc-meet-square__empty { display: flex; flex-direction: column; align-items: center; gap: var(--space-3); padding: var(--space-8) 0; color: var(--text-tertiary); font-size: var(--font-sm); }
-.nc-meet-square__footer { margin: var(--space-4) 0 0; text-align: center; color: var(--text-tertiary); font-size: 11px; }
+.nc-meet-square__footer { margin: var(--space-4) 0 0; text-align: center; color: var(--text-tertiary); font-size: calc(11px * var(--font-scale)); }
 </style>

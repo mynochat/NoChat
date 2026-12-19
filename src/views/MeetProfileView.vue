@@ -150,20 +150,20 @@ async function hidePerson() {
 .nc-meet-profile__net { flex: none; padding: 6px var(--space-4); background: var(--danger-soft); color: var(--danger-ink); font-size: var(--font-xs); text-align: center; }
 .nc-meet-profile__body { padding: 0 var(--space-4) 120px; }
 .nc-meet-profile__hero { display: flex; flex-direction: column; align-items: center; padding: var(--space-6) 0 var(--space-4); text-align: center; }
-.nc-meet-profile__avatar { width: 96px; height: 96px; border-radius: 20px; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border); background: var(--surface-tint); color: var(--text-tertiary); font-size: 32px; }
+.nc-meet-profile__avatar { width: 96px; height: 96px; border-radius: 20px; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border); background: var(--surface-tint); color: var(--text-tertiary); font-size: calc(32px * var(--font-scale)); }
 .nc-meet-profile__avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.nc-meet-profile__name { margin: var(--space-3) 0 var(--space-1); font-size: 24px; font-weight: 700; color: var(--text); }
+.nc-meet-profile__name { margin: var(--space-3) 0 var(--space-1); font-size: calc(24px * var(--font-scale)); font-weight: 700; color: var(--text); }
 .nc-meet-profile__meta { margin: 0; color: var(--text-tertiary); font-size: var(--font-xs); }
-.nc-meet-profile__bio { max-width: 320px; margin: var(--space-4) 0 0; font-size: 16px; line-height: 1.6; color: var(--text); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.nc-meet-profile__bio { max-width: 320px; margin: var(--space-4) 0 0; font-size: calc(16px * var(--font-scale)); line-height: 1.6; color: var(--text); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .nc-meet-profile__tags { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); margin-top: var(--space-4); }
 .nc-meet-profile__tag { padding: 3px 10px; border-radius: 999px; background: var(--primary-soft); color: var(--primary); font-size: var(--font-xs); }
 .nc-meet-profile__common { margin-top: var(--space-3); padding: 6px 12px; border-radius: var(--radius-sm); background: var(--primary-wash); color: var(--primary); font-size: var(--font-xs); }
-.nc-meet-profile__privacy { max-width: 300px; margin: var(--space-5) 0 0; color: var(--text-tertiary); font-size: 11px; line-height: 1.6; }
+.nc-meet-profile__privacy { max-width: 300px; margin: var(--space-5) 0 0; color: var(--text-tertiary); font-size: calc(11px * var(--font-scale)); line-height: 1.6; }
 .nc-meet-profile__footer { position: sticky; bottom: 0; padding: var(--space-3) var(--space-4) var(--space-4); background: var(--surface); border-top: 1px solid var(--row-line); }
-.nc-meet-profile__hint { margin: var(--space-2) 0 0; text-align: center; color: var(--text-tertiary); font-size: 11px; }
+.nc-meet-profile__hint { margin: var(--space-2) 0 0; text-align: center; color: var(--text-tertiary); font-size: calc(11px * var(--font-scale)); }
 .nc-meet-profile__gone { display: flex; flex-direction: column; align-items: center; gap: var(--space-4); padding: var(--space-8) 0; }
 .nc-meet-profile__gone-title { margin: 0; color: var(--text-secondary); font-size: var(--font-md); }
-.nc-meet-profile__expiry { width: 100%; margin: 0; padding: 8px 12px; border-top: 1px solid var(--row-line); border-bottom: 1px solid var(--row-line); border-radius: 0; background: var(--surface-tint); color: var(--text-secondary); font-size: 12px; line-height: 1.5; text-align: center; }
+.nc-meet-profile__expiry { width: 100%; margin: 0; padding: 8px 12px; border-top: 1px solid var(--row-line); border-bottom: 1px solid var(--row-line); border-radius: 0; background: var(--surface-tint); color: var(--text-secondary); font-size: calc(12px * var(--font-scale)); line-height: 1.5; text-align: center; }
 .nc-meet-profile__skeleton { display: flex; flex-direction: column; align-items: center; gap: var(--space-3); padding: var(--space-6) 0; }
 .nc-meet-profile__sk-avatar { width: 96px; height: 96px; border-radius: 20px; background: var(--surface-tint); }
 .nc-meet-profile__sk-line { width: 60%; height: 14px; border-radius: 7px; background: var(--surface-tint); }

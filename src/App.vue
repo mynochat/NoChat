@@ -33,6 +33,9 @@ function desktopBridge(): DesktopBridge | undefined {
   return (window as unknown as { nochatDesktop?: DesktopBridge }).nochatDesktop
 }
 let offDesktopNotify: (() => void) | null = null
+let pushAutoTimer: number | null = null
+let onPushOnline: (() => void) | null = null
+let onPushVisible: (() => void) | null = null
 // 手机 = 身份唯一源头；tablet/desktop = 消费者（手机扫码添加设备）
 const isPhone = deviceType() === 'phone'
 // 首屏 logo 用矢量 SVG（gzip 12.8KB）：一次加载全尺寸复用、任意缩放不失真，
@@ -117,7 +120,9 @@ watch(
   [() => route.path, incoming],
   ([path, call]) => {
     const onCallRoute = path === '/call' || path.startsWith('/call/')
-    desktopBridge()?.setCallActive?.(onCallRoute || !!call)
+    const callActive = onCallRoute || !!call
+    desktopBridge()?.setCallActive?.(callActive)
+    try { document.documentElement.dataset.nochatCallActive = callActive ? '1' : '0' } catch { /* noop */ }
   },
   { immediate: true }
 )
@@ -254,6 +259,18 @@ onMounted(async () => {
   }
   // #1055：来电通知/消息通知默认打开——首次用户手势自动申请通知权限；已授权则直接订阅 Web Push（用户拒绝则不再打扰）
   // 桌面安装版本机原生托盘通知已接管，不再向浏览器 Web Push 订阅（关闭窗口后进程仍在托盘运行）。
+  const autoPushTick = async () => {
+    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return
+    if (!store.pushAuto || store.pushEnabled) return
+    try { await store.pushSubscribe() } catch { /* 静默重试 */ }
+  }
+  void autoPushTick()
+  pushAutoTimer = window.setInterval(() => { void autoPushTick() }, 5 * 60 * 1000)
+  onPushOnline = () => { void autoPushTick() }
+  window.addEventListener('online', onPushOnline)
+  onPushVisible = () => { if (document.visibilityState === 'visible') void autoPushTick() }
+  document.addEventListener('visibilitychange', onPushVisible)
+
   const enableNotifyDefaults = async () => {
     window.removeEventListener('pointerdown', enableNotifyDefaults, true)
     try {
@@ -348,6 +365,9 @@ onMounted(async () => {
   }
 })
 onUnmounted(() => {
+  if (pushAutoTimer) clearInterval(pushAutoTimer)
+  if (onPushOnline) window.removeEventListener('online', onPushOnline)
+  if (onPushVisible) document.removeEventListener('visibilitychange', onPushVisible)
   window.removeEventListener('nochat:book-call', onBookCall as EventListener)
   navigator.serviceWorker?.removeEventListener('message', onPushMessage as unknown as EventListener)
   offDesktopNotify?.(); offDesktopNotify = null
@@ -450,8 +470,8 @@ function onRoleButtonKey(e: KeyboardEvent) {
 /* 「没有扫码就点下面输入身份码」提示：PC/平板登录只有扫码一种，必须一并隐藏 */
 .nc-onboard__login :deep(.nc-u-hint-flush) { display: none; }
 .nc-onboard__login { width: 100%; }
-.nc-onboard__login-title { font-size: 18px; font-weight: 700; margin-bottom: 4px; }
-.nc-onboard__login-tip { font-size: 13px; opacity: .72; margin: 0 0 8px; }
+.nc-onboard__login-title { font-size: calc(18px * var(--font-scale)); font-weight: 700; margin-bottom: 4px; }
+.nc-onboard__login-tip { font-size: calc(13px * var(--font-scale)); opacity: .72; margin: 0 0 8px; }
 
 /* 通话来电浮层 */
 .nc-incoming {
@@ -475,21 +495,21 @@ function onRoleButtonKey(e: KeyboardEvent) {
   display: flex; align-items: center; justify-content: center;
   background: var(--primary-soft); color: var(--primary);
 }
-.nc-incoming__title { font-size: 20px; font-weight: 600; color: var(--text); }
-.nc-incoming__sub { font-size: 13px; color: var(--muted); margin-top: 6px; }
+.nc-incoming__title { font-size: calc(20px * var(--font-scale)); font-weight: 600; color: var(--text); }
+.nc-incoming__sub { font-size: calc(13px * var(--font-scale)); color: var(--muted); margin-top: 6px; }
 .nc-incoming__acts { display: flex; gap: 16px; margin-top: 28px; }
 .nc-incoming__acts button {
   flex: 1; height: 48px; border: 0; border-radius: 24px;
-  font-family: inherit; font-size: 16px; font-weight: 600; cursor: pointer;
+  font-family: inherit; font-size: calc(16px * var(--font-scale)); font-weight: 600; cursor: pointer;
 }
 .nc-incoming__acts button:disabled { opacity: .5; cursor: default; }
 .nc-incoming__reject { background: var(--danger); color: var(--on-danger); }
 .nc-incoming__accept { background: var(--primary); color: var(--on-primary); }
 .nc-call-fade-enter-active, .nc-call-fade-leave-active { transition: opacity 0.2s; }
 .nc-call-fade-enter-from, .nc-call-fade-leave-to { opacity: 0; }
-.nc-mirror-note { position: fixed; top: 0; left: 0; right: 0; z-index: 259; display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: #fff8e5; color: #7a5b00; font-size: 12px; }
+.nc-mirror-note { position: fixed; top: 0; left: 0; right: 0; z-index: 259; display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: #fff8e5; color: #7a5b00; font-size: calc(12px * var(--font-scale)); }
 .nc-mirror-note__text { flex: 1; min-width: 0; }
-.nc-mirror-note__x { border: 0; background: transparent; color: #7a5b00; font-size: 18px; cursor: pointer; }
+.nc-mirror-note__x { border: 0; background: transparent; color: #7a5b00; font-size: calc(18px * var(--font-scale)); cursor: pointer; }
 .nc-social-banner {
   position: fixed; top: 56px; left: 50%; transform: translateX(-50%);
   z-index: 260; display: flex; align-items: center; gap: var(--space-3);
@@ -499,15 +519,16 @@ function onRoleButtonKey(e: KeyboardEvent) {
   cursor: pointer;
 }
 .nc-social-banner__text { flex: 1; min-width: 0; }
-.nc-social-banner__x { border: 0; background: transparent; color: var(--text-tertiary); font-size: 20px; line-height: 1; cursor: pointer; }
+.nc-social-banner__x { border: 0; background: transparent; color: var(--text-tertiary); font-size: calc(20px * var(--font-scale)); line-height: 1; cursor: pointer; }
 .nc-boot-app { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: linear-gradient(160deg, #67C9F7 0%, #2F6FED 52%, #183AF0 100%); color: #fff; }
 .nc-boot-app__logo { width: 96px; height: 96px; border-radius: 22px; background: rgba(255,255,255,.18); display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .nc-boot-app__logo img { width: 96px; height: 96px; object-fit: contain; display: block; }
-.nc-boot-app__name { font-size: 26px; font-weight: 700; letter-spacing: .5px; }
-.nc-boot-app__hint { font-size: 13px; opacity: .82; }
+.nc-boot-app__name { font-size: calc(26px * var(--font-scale)); font-weight: 700; letter-spacing: .5px; }
+.nc-boot-app__hint { font-size: calc(13px * var(--font-scale)); opacity: .82; }
 /* #1029：身份码页 logo 圆角 + 精简提示行 */
 .nc-onboard__logo { border-radius: 18px; overflow: hidden; }
 .nc-onboard__hint { margin: 0 0 var(--space-4); max-width: 340px; font-size: var(--font-sm); line-height: 1.6; color: var(--text-secondary); }</style>
+
 
 
 

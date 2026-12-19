@@ -83,14 +83,14 @@ function inputCode() { router.push('/identity/input') }
 
 /* y254：logo 底 220 + 34 */
 .identity__h2 {
-  margin: 34px 0 0; font-size: 22px; line-height: 29px; font-weight: 700;
+  margin: 34px 0 0; font-size: calc(22px * var(--font-scale)); line-height: 29px; font-weight: 700;
   color: var(--text); letter-spacing: 0;
 }
 
 /* y292：标题底 283 + 9；两行，宽 308 居中 */
 .identity__tag {
   margin: 9px 0 0; max-width: 308px;
-  font-size: 14px; line-height: 22px; color: var(--text-secondary);
+  font-size: calc(14px * var(--font-scale)); line-height: 22px; color: var(--text-secondary);
 }
 
 /* y406：副标题底 332 + 74；326 宽 = 342 - 8×2 */
@@ -99,7 +99,7 @@ function inputCode() { router.push('/identity/input') }
   display: flex; align-items: center; justify-content: center;
   background: var(--primary); color: var(--on-primary);
   border: none; border-radius: 12px;
-  font-size: 16px; font-weight: 600; font-family: inherit; cursor: pointer;
+  font-size: calc(16px * var(--font-scale)); font-weight: 600; font-family: inherit; cursor: pointer;
 }
 
 /* y464：主按钮底 454 + 10 */
@@ -108,13 +108,13 @@ function inputCode() { router.push('/identity/input') }
   display: flex; align-items: center; justify-content: center;
   background: #ededed; color: var(--text);
   border: none; border-radius: 12px;
-  font-size: 16px; font-weight: 600; font-family: inherit; cursor: pointer;
+  font-size: calc(16px * var(--font-scale)); font-weight: 600; font-family: inherit; cursor: pointer;
 }
 
 /* y546：次按钮底 512 + 34 */
 .identity__hint {
   margin: 34px 0 0; max-width: 274px;
-  font-size: 12px; line-height: 16px; color: var(--text-tertiary);
+  font-size: calc(12px * var(--font-scale)); line-height: 16px; color: var(--text-tertiary);
 }
 
 /* y584：提示行底 562 + 22；342×92，白底 1px 描边。
@@ -127,11 +127,11 @@ function inputCode() { router.push('/identity/input') }
 .identity__note-ico { flex: none; color: var(--primary); margin-top: 1px; }
 .identity__note-body {
   display: flex; flex-direction: column; gap: 3px;
-  font-size: 12px; line-height: 16px; color: var(--text-secondary);
+  font-size: calc(12px * var(--font-scale)); line-height: 16px; color: var(--text-secondary);
 }
 
 .identity__version {
   margin-top: auto; padding-top: 28px;
-  font-size: 12px; color: var(--text-tertiary); letter-spacing: .5px;
+  font-size: calc(12px * var(--font-scale)); color: var(--text-tertiary); letter-spacing: .5px;
 }
 </style>

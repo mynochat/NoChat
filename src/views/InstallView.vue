@@ -326,57 +326,57 @@ function goInstallGuide() { router.replace('/install?mode=desktop') }
 .install--desktop { position: fixed; inset: 0; padding: 0; display: block; overflow: auto; background: #fff; text-align: left; z-index: 40; }
 .install--desktop .pcw { height: 100%; min-height: 100%; }
 .install__logo { width: 70px; height: 70px; border-radius: 16px; flex: none; }
-.install__h2 { margin: 30px 0 0; font-size: 22px; line-height: 29px; font-weight: 700; color: var(--text); }
-.install__tag { margin: 9px 0 0; max-width: 308px; font-size: 14px; line-height: 22px; color: var(--text-secondary); }
+.install__h2 { margin: 30px 0 0; font-size: calc(22px * var(--font-scale)); line-height: 29px; font-weight: 700; color: var(--text); }
+.install__tag { margin: 9px 0 0; max-width: 308px; font-size: calc(14px * var(--font-scale)); line-height: 22px; color: var(--text-secondary); }
 .install__main {
   width: calc(100% - 16px); min-height: 48px; margin-top: 56px;
   display: flex; align-items: center; justify-content: center; gap: 6px;
   background: var(--primary); color: var(--on-primary); border: none; border-radius: 12px;
-  font-size: 16px; font-weight: 600; font-family: inherit; cursor: pointer;
+  font-size: calc(16px * var(--font-scale)); font-weight: 600; font-family: inherit; cursor: pointer;
 }
 .install__main--done { background: #ededed; color: var(--text); }
-.install__hint { margin: 14px 0 0; max-width: 300px; font-size: 12px; line-height: 18px; color: var(--text-tertiary); }
+.install__hint { margin: 14px 0 0; max-width: 300px; font-size: calc(12px * var(--font-scale)); line-height: 18px; color: var(--text-tertiary); }
 .install__steps { width: 100%; margin-top: 24px; padding: 14px 16px; text-align: left; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
-.install__steps-title { margin: 0 0 8px; font-size: 14px; font-weight: 600; color: var(--text); }
+.install__steps-title { margin: 0 0 8px; font-size: calc(14px * var(--font-scale)); font-weight: 600; color: var(--text); }
 .install__card { width: 100%; margin-top: 14px; padding: 16px; text-align: left; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
-.install__card h3 { margin: 0 0 6px; font-size: 15px; font-weight: 600; color: var(--text); }
-.install__card p { margin: 0 0 10px; font-size: 13px; line-height: 1.7; color: var(--text-secondary); }
-.install__steps ol { margin: 0; padding-left: 20px; font-size: 13px; line-height: 1.9; color: var(--text-secondary); }
+.install__card h3 { margin: 0 0 6px; font-size: calc(15px * var(--font-scale)); font-weight: 600; color: var(--text); }
+.install__card p { margin: 0 0 10px; font-size: calc(13px * var(--font-scale)); line-height: 1.7; color: var(--text-secondary); }
+.install__steps ol { margin: 0; padding-left: 20px; font-size: calc(13px * var(--font-scale)); line-height: 1.9; color: var(--text-secondary); }
 .install__note {
   width: 100%; min-height: 92px; margin-top: 26px; padding: 18px 16px;
   display: flex; align-items: flex-start; gap: 11px; text-align: left;
   background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
 }
 .install__note-ico { flex: none; color: var(--primary); margin-top: 1px; }
-.install__note-body { display: flex; flex-direction: column; gap: 3px; font-size: 12px; line-height: 16px; color: var(--text-secondary); }
-.install__links { margin-top: auto; padding-top: 28px; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-tertiary); }
-.install__link { background: none; border: none; padding: 6px; font-size: 13px; color: var(--primary); font-family: inherit; cursor: pointer; }
+.install__note-body { display: flex; flex-direction: column; gap: 3px; font-size: calc(12px * var(--font-scale)); line-height: 16px; color: var(--text-secondary); }
+.install__links { margin-top: auto; padding-top: 28px; display: flex; align-items: center; gap: 8px; font-size: calc(13px * var(--font-scale)); color: var(--text-tertiary); }
+.install__link { background: none; border: none; padding: 6px; font-size: calc(13px * var(--font-scale)); color: var(--primary); font-family: inherit; cursor: pointer; }
 .install__sep { color: var(--text-tertiary); }
 
 /* PC 欢迎页，按 FigCraft NC-329 / 平板 NC-317 自适应 */
 .pcw { width:100%; flex:1; display:flex; flex-direction:column; background:#fff; color:#111318; text-align:left; }
-.pcw__bar { height:38px; flex:none; display:flex; align-items:center; gap:8px; padding:0 16px; border-bottom:1px solid #e5e5e5; font-size:13px; font-weight:600; color:#111318; }
+.pcw__bar { height:38px; flex:none; display:flex; align-items:center; gap:8px; padding:0 16px; border-bottom:1px solid #e5e5e5; font-size: calc(13px * var(--font-scale)); font-weight:600; color:#111318; }
 .pcw__bar-logo { width:18px; height:18px; border-radius:4px; }
 .pcw__body { flex:1; min-height:0; display:flex; }
 .pcw__brand { width:420px; flex:none; padding:54px 48px 32px; background:#f7f7f7; border-right:1px solid #e5e5e5; display:flex; flex-direction:column; }
 .pcw__logo { width:64px; height:64px; border-radius:14px; display:block; }
-.pcw__brand h1 { margin:22px 0 0; font-size:40px; line-height:1.1; font-weight:700; }
-.pcw__manifesto { margin:10px 0 0; font-size:13px; color:#7e858f; }
+.pcw__brand h1 { margin:22px 0 0; font-size: calc(40px * var(--font-scale)); line-height:1.1; font-weight:700; }
+.pcw__manifesto { margin:10px 0 0; font-size: calc(13px * var(--font-scale)); color:#7e858f; }
 .pcw__rule { height:1px; background:#e5e5e5; margin:28px 0 16px; }
-.pcw__brand-note { margin:4px 0 0; font-size:12px; color:#7e858f; }
+.pcw__brand-note { margin:4px 0 0; font-size: calc(12px * var(--font-scale)); color:#7e858f; }
 .pcw__main { flex:1; min-width:0; display:flex; flex-direction:column; align-items:center; padding:88px 48px 32px; background:#fff; }
-.pcw__main h2 { margin:0; font-size:28px; line-height:1.2; font-weight:700; text-align:center; }
-.pcw__sub { margin:12px 0 0; font-size:14px; color:#5f6772; }
+.pcw__main h2 { margin:0; font-size: calc(28px * var(--font-scale)); line-height:1.2; font-weight:700; text-align:center; }
+.pcw__sub { margin:12px 0 0; font-size: calc(14px * var(--font-scale)); color:#5f6772; }
 .pcw__cards { display:grid; grid-template-columns:repeat(2, minmax(0, 400px)); gap:40px; margin-top:40px; width:100%; justify-content:center; }
 .pcw-card { min-height:320px; padding:30px 24px 24px; background:#ededed; border-radius:14px; display:flex; flex-direction:column; }
 .pcw-card__icon { width:56px; height:56px; border-radius:12px; background:#2f6fed; color:#fff; display:flex; align-items:center; justify-content:center; }
-.pcw-card h3 { margin:20px 0 0; font-size:18px; font-weight:600; color:#111318; }
-.pcw-card p { margin:10px 0 0; flex:1; font-size:13px; line-height:1.7; color:#5f6772; }
-.pcw-card__btn { height:46px; width:100%; border:0; border-radius:10px; background:#ededed; color:#111318; font:inherit; font-size:15px; font-weight:600; cursor:pointer; }
+.pcw-card h3 { margin:20px 0 0; font-size: calc(18px * var(--font-scale)); font-weight:600; color:#111318; }
+.pcw-card p { margin:10px 0 0; flex:1; font-size: calc(13px * var(--font-scale)); line-height:1.7; color:#5f6772; }
+.pcw-card__btn { height:46px; width:100%; border:0; border-radius:10px; background:#ededed; color:#111318; font:inherit; font-size: calc(15px * var(--font-scale)); font-weight:600; cursor:pointer; }
 .pcw-card__btn--primary { background:#2f6fed; color:#fff; }
-.pcw__install { margin-top:18px; min-height:20px; font-size:12px; color:#7e858f; text-align:center; }
-.pcw__install .install__link { font-size:13px; }
-.pcw__note { margin:26px 0 0; font-size:12px; color:#7e858f; text-align:center; }
+.pcw__install { margin-top:18px; min-height:20px; font-size: calc(12px * var(--font-scale)); color:#7e858f; text-align:center; }
+.pcw__install .install__link { font-size: calc(13px * var(--font-scale)); }
+.pcw__note { margin:26px 0 0; font-size: calc(12px * var(--font-scale)); color:#7e858f; text-align:center; }
 /* PC 品牌首屏（NC-425/426 大厂风煽情版） */
 .pcw--brand { background:#fff; }
 .pcw-brand__body { flex:1; min-height:0; display:flex; }
@@ -386,62 +386,62 @@ function goInstallGuide() { router.replace('/install?mode=desktop') }
   background: linear-gradient(160deg, #f3f7ff 0%, #eef3fb 100%);
   border-right: 1px solid #e5e9f2;
 }
-.pcw-brand__eyebrow { align-self:flex-start; padding: 5px 12px; border-radius: 999px; background:#e3edff; color:#2f6fed; font-size:12px; font-weight:600; }
-.pcw-brand__h1 { margin: 18px 0 0; font-size: 38px; line-height: 1.25; font-weight: 800; color:#111318; }
-.pcw-brand__angry { margin-top: 22px; font-size: 14px; line-height: 1.9; color:#5f6772; }
+.pcw-brand__eyebrow { align-self:flex-start; padding: 5px 12px; border-radius: 999px; background:#e3edff; color:#2f6fed; font-size: calc(12px * var(--font-scale)); font-weight:600; }
+.pcw-brand__h1 { margin: 18px 0 0; font-size: calc(38px * var(--font-scale)); line-height: 1.25; font-weight: 800; color:#111318; }
+.pcw-brand__angry { margin-top: 22px; font-size: calc(14px * var(--font-scale)); line-height: 1.9; color:#5f6772; }
 .pcw-brand__angry p { margin: 0; }
-.pcw-brand__shout { margin: 18px 0 0; font-size: 16px; line-height: 1.7; font-weight: 700; color:#2f6fed; }
-.pcw-brand__feats { list-style:none; margin: 26px 0 0; padding:0; display:flex; flex-direction:column; gap:12px; font-size:14px; color:#3d434c; }
+.pcw-brand__shout { margin: 18px 0 0; font-size: calc(16px * var(--font-scale)); line-height: 1.7; font-weight: 700; color:#2f6fed; }
+.pcw-brand__feats { list-style:none; margin: 26px 0 0; padding:0; display:flex; flex-direction:column; gap:12px; font-size: calc(14px * var(--font-scale)); color:#3d434c; }
 .pcw-brand__feats li { display:flex; align-items:center; gap:10px; }
 .pcw-brand__feats :deep(svg) { color:#2f6fed; flex:none; }
-.pcw-brand__foot { margin-top:auto; padding-top:24px; font-size:12px; line-height:1.9; color:#7e858f; }
+.pcw-brand__foot { margin-top:auto; padding-top:24px; font-size: calc(12px * var(--font-scale)); line-height:1.9; color:#7e858f; }
 .pcw-brand__foot p { margin:0; }
 
 .pcw-brand__right { flex:1; min-width:0; padding: 44px 40px 32px; display:flex; flex-direction:column; align-items:center; text-align:center; background:#fff; overflow:auto; }
 .pcw-brand__logo-row { display:flex; flex-direction:column; align-items:center; }
 .pcw-brand__logo { width: 72px; height: 72px; border-radius: 16px; display:block; }
-.pcw-brand__name { margin-top: 10px; font-size: 22px; font-weight: 800; color:#111318; }
-.pcw-brand__slogan { margin-top: 4px; font-size: 13px; color:#7e858f; }
-.pcw-brand__cta { margin-top: 26px; width: 100%; max-width: 420px; height: 48px; border:0; border-radius:12px; background:#2f6fed; color:#fff; font:inherit; font-size:16px; font-weight:600; cursor:pointer; }
+.pcw-brand__name { margin-top: 10px; font-size: calc(22px * var(--font-scale)); font-weight: 800; color:#111318; }
+.pcw-brand__slogan { margin-top: 4px; font-size: calc(13px * var(--font-scale)); color:#7e858f; }
+.pcw-brand__cta { margin-top: 26px; width: 100%; max-width: 420px; height: 48px; border:0; border-radius:12px; background:#2f6fed; color:#fff; font:inherit; font-size: calc(16px * var(--font-scale)); font-weight:600; cursor:pointer; }
 .pcw-brand__cta:disabled { opacity:.6; cursor:default; }
-.pcw-brand__download { margin-top: 10px; width: 100%; max-width: 420px; height: 42px; display:flex; align-items:center; justify-content:center; border:1px solid #2f6fed; border-radius:12px; color:#2f6fed; text-decoration:none; font-size:14px; font-weight:600; background:#fff; }
+.pcw-brand__download { margin-top: 10px; width: 100%; max-width: 420px; height: 42px; display:flex; align-items:center; justify-content:center; border:1px solid #2f6fed; border-radius:12px; color:#2f6fed; text-decoration:none; font-size: calc(14px * var(--font-scale)); font-weight:600; background:#fff; }
 .pcw-brand__download:hover { background:#f2f7ff; }
-.pcw-brand__download-alt { margin-top: 8px; font-size: 12px; color:#7e858f; }
+.pcw-brand__download-alt { margin-top: 8px; font-size: calc(12px * var(--font-scale)); color:#7e858f; }
 .pcw-brand__download-alt:hover { color:#2f6fed; }
-.pcw-brand__cta-sub { margin: 8px 0 0; font-size: 12px; color:#7e858f; }
-.pcw-brand__skip { margin-top: 16px; border:0; background:none; color:#2f6fed; font:inherit; font-size:13px; cursor:pointer; }
-.pcw-brand__more { padding: 6px 0; font-size:12px; }
+.pcw-brand__cta-sub { margin: 8px 0 0; font-size: calc(12px * var(--font-scale)); color:#7e858f; }
+.pcw-brand__skip { margin-top: 16px; border:0; background:none; color:#2f6fed; font:inherit; font-size: calc(13px * var(--font-scale)); cursor:pointer; }
+.pcw-brand__more { padding: 6px 0; font-size: calc(12px * var(--font-scale)); }
 .pcw-brand__done { max-width: 420px; width:100%; }
 .pcw-brand__steps { width: 100%; max-width: 420px; margin-top: 16px; text-align:left; }
 .pcw-brand__phone { margin-top: 26px; display:flex; flex-direction:column; align-items:center; gap:8px; }
 .pcw-brand__qr { width: 132px; height: 132px; border-radius: 12px; border:1px solid #e5e9f2; padding: 6px; background:#fff; display:block; }
 .pcw-brand__phone-txt { text-align:center; }
-.pcw-brand__phone-title { margin:0; font-size:13px; font-weight:600; color:#111318; }
-.pcw-brand__phone-sub { margin:4px 0 0; font-size:11px; color:#7e858f; }
+.pcw-brand__phone-title { margin:0; font-size: calc(13px * var(--font-scale)); font-weight:600; color:#111318; }
+.pcw-brand__phone-sub { margin:4px 0 0; font-size: calc(11px * var(--font-scale)); color:#7e858f; }
 
 /* 旧状态 A 引导样式保留（mobile 分支/兜底会复用部分类名） */
 /* PC 安装引导页（状态 A） */
 .pcw--guide .pcw__main--guide { padding: 56px 48px 32px; align-items: center; }
 .pcw-guide { width: 100%; max-width: 560px; text-align: left; }
-.pcw-guide__kicker { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: #2f6fed; }
-.pcw-guide__h2 { margin: 0; font-size: 28px; line-height: 1.2; font-weight: 700; color: #111318; }
+.pcw-guide__kicker { margin: 0 0 6px; font-size: calc(13px * var(--font-scale)); font-weight: 600; color: #2f6fed; }
+.pcw-guide__h2 { margin: 0; font-size: calc(28px * var(--font-scale)); line-height: 1.2; font-weight: 700; color: #111318; }
 .pcw-guide .pcw__sub { margin: 12px 0 0; text-align: left; }
-.pcw-guide__cta { margin-top: 24px; width: 100%; height: 48px; border: 0; border-radius: 12px; background: #2f6fed; color: #fff; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
+.pcw-guide__cta { margin-top: 24px; width: 100%; height: 48px; border: 0; border-radius: 12px; background: #2f6fed; color: #fff; font: inherit; font-size: calc(16px * var(--font-scale)); font-weight: 600; cursor: pointer; }
 .pcw-guide__cta:disabled { opacity: .6; cursor: default; }
-.pcw-guide__done { margin-top: 22px; padding: 12px 14px; border-radius: 10px; background: #e8f5ec; color: #1d7a3a; font-size: 14px; font-weight: 600; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.pcw-guide__done { margin-top: 22px; padding: 12px 14px; border-radius: 10px; background: #e8f5ec; color: #1d7a3a; font-size: calc(14px * var(--font-scale)); font-weight: 600; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .pcw-guide__done p { margin: 0; }
-.pcw-guide__done-sub { font-size: 12px; font-weight: 400; line-height: 1.6; color: #1d7a3a; }
-.pcw-guide__hint { margin: 10px 0 0; font-size: 12px; line-height: 1.7; color: #7e858f; }
+.pcw-guide__done-sub { font-size: calc(12px * var(--font-scale)); font-weight: 400; line-height: 1.6; color: #1d7a3a; }
+.pcw-guide__hint { margin: 10px 0 0; font-size: calc(12px * var(--font-scale)); line-height: 1.7; color: #7e858f; }
 .pcw-guide__steps { margin-top: 22px; padding: 16px 18px; border: 1px solid #e5e5e5; border-radius: 12px; background: #f7f7f7; }
-.pcw-guide__steps h3 { margin: 0 0 8px; font-size: 14px; font-weight: 600; color: #111318; }
-.pcw-guide__steps ol { margin: 0; padding-left: 20px; font-size: 13px; line-height: 1.9; color: #3d434c; }
-.pcw-guide__why { margin: 16px 0 0; font-size: 12px; line-height: 1.7; color: #7e858f; }
+.pcw-guide__steps h3 { margin: 0 0 8px; font-size: calc(14px * var(--font-scale)); font-weight: 600; color: #111318; }
+.pcw-guide__steps ol { margin: 0; padding-left: 20px; font-size: calc(13px * var(--font-scale)); line-height: 1.9; color: #3d434c; }
+.pcw-guide__why { margin: 16px 0 0; font-size: calc(12px * var(--font-scale)); line-height: 1.7; color: #7e858f; }
 .pcw-guide__alt { margin-top: 18px; }
 .pcw-guide__alt .install__link { padding-left: 0; }
 
 @media (max-width: 1023px) {
   .pcw__brand { width:220px; padding:32px 24px; }
-  .pcw__brand h1 { font-size:28px; }
+  .pcw__brand h1 { font-size: calc(28px * var(--font-scale)); }
   .pcw__brand .pcw__manifesto:nth-of-type(n+4), .pcw__brand .pcw__rule, .pcw__brand .pcw__brand-note { display:none; }
   .pcw__main { padding:48px 24px 24px; }
   .pcw__cards { gap:16px; margin-top:28px; }
@@ -449,8 +449,8 @@ function goInstallGuide() { router.replace('/install?mode=desktop') }
 }
 @media (max-width: 1023px) {
   .pcw-brand__left { width: 34%; max-width: 340px; padding: 32px 24px 24px; }
-  .pcw-brand__h1 { font-size: 26px; }
-  .pcw-brand__angry, .pcw-brand__shout { font-size: 12px; }
+  .pcw-brand__h1 { font-size: calc(26px * var(--font-scale)); }
+  .pcw-brand__angry, .pcw-brand__shout { font-size: calc(12px * var(--font-scale)); }
   .pcw-brand__right { padding: 28px 20px 24px; }
 }
 @media (max-width: 760px) {
@@ -458,12 +458,12 @@ function goInstallGuide() { router.replace('/install?mode=desktop') }
   .pcw-brand__right { padding: 20px 16px; }
   .pcw__brand { display:none; }
   .pcw__main { padding:32px 16px 20px; }
-  .pcw__main h2 { font-size:22px; }
+  .pcw__main h2 { font-size: calc(22px * var(--font-scale)); }
   .pcw__cards { grid-template-columns:1fr; gap:14px; margin-top:22px; max-width:400px; }
 }
 .pcw--simple { justify-content: center; }
 .pcw--simple .pcw__main { justify-content: center; padding-top: 32px; }
-.pcw--simple .pcw__sub { margin: 10px 0 22px; color: var(--text-secondary); font-size: 14px; text-align: center; }</style>
+.pcw--simple .pcw__sub { margin: 10px 0 22px; color: var(--text-secondary); font-size: calc(14px * var(--font-scale)); text-align: center; }</style>
 
 
 

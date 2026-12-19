@@ -270,7 +270,7 @@ async function doConfirm() {
 .nc-meet-setup__inboxrow { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: var(--space-4); padding: 12px var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); color: var(--text); font-size: var(--font-sm); font-family: inherit; text-align: left; cursor: pointer; }
 .nc-meet-setup__inboxrow-label { flex: 1; min-width: 0; }
 .nc-meet-setup__inboxrow .nc-meet-badge { position: static; }
-.nc-meet-badge { position: absolute; top: 4px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--primary); color: var(--on-primary); font-size: 10px; line-height: 16px; text-align: center; }
+.nc-meet-badge { position: absolute; top: 4px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--primary); color: var(--on-primary); font-size: calc(10px * var(--font-scale)); line-height: 16px; text-align: center; }
 .nc-meet-setup__expired { flex: none; margin: var(--space-3) var(--space-4) 0; padding: var(--space-3); border-radius: var(--radius-sm); background: #fff8e5; color: #7a5b00; font-size: var(--font-sm); }
 .nc-meet-setup__expired-sub { display: block; margin-top: 4px; color: var(--text-tertiary); font-size: var(--font-xs); }
 .nc-meet-setup__body { padding: 0 var(--space-4) var(--space-8); }
@@ -286,7 +286,7 @@ async function doConfirm() {
 .nc-meet-setup__bio { min-height: 72px; margin-top: var(--space-2); resize: none; }
 .nc-meet-setup__tags { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-3) 0; }
 .nc-meet-setup__tag { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px; background: var(--primary-soft); color: var(--primary); font-size: var(--font-xs); }
-.nc-meet-setup__tag button { border: 0; background: transparent; color: var(--primary); font-size: 14px; line-height: 1; cursor: pointer; }
+.nc-meet-setup__tag button { border: 0; background: transparent; color: var(--primary); font-size: calc(14px * var(--font-scale)); line-height: 1; cursor: pointer; }
 .nc-meet-setup__link { display: block; margin: var(--space-3) auto 0; border: 0; background: transparent; color: var(--text-secondary); font-size: var(--font-sm); cursor: pointer; }
 .nc-meet-setup__link--danger { color: var(--danger); }
 .nc-btn--muted { opacity: .55; }

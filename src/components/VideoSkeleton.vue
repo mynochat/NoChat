@@ -38,16 +38,16 @@ const mb = computed(() => (Math.max(0, props.bytes) / (1024 * 1024)).toFixed(1))
 .vsk-badge {
   position: absolute; left: 12px; bottom: 12px;
   padding: 3px 8px; border-radius: var(--radius-pill);
-  background: rgba(0, 0, 0, .55); color: #fff; font-size: 12px;
+  background: rgba(0, 0, 0, .55); color: #fff; font-size: calc(12px * var(--font-scale));
 }
 .vsk-body { padding: 12px; }
 .vsk-bar { height: 4px; border-radius: var(--radius-pill); background: var(--surface-tint); overflow: hidden; }
 .vsk-bar__fill { display: block; height: 100%; background: var(--primary); border-radius: var(--radius-pill); transition: width .2s ease; }
-.vsk-count { margin: 8px 0 10px; font-size: 12px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.vsk-count { margin: 8px 0 10px; font-size: calc(12px * var(--font-scale)); color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .vsk-lines { display: flex; flex-direction: column; gap: 6px; }
 .vsk-line { display: block; height: 10px; border-radius: var(--radius-xs); background: var(--surface-tint); width: 82%; }
 .vsk-line--short { width: 56%; }
-.vsk-note { margin: 10px 0 0; font-size: 12px; color: var(--text-tertiary); }
+.vsk-note { margin: 10px 0 0; font-size: calc(12px * var(--font-scale)); color: var(--text-tertiary); }
 
 .vsk-pulse { animation: vsk-pulse 1.4s ease-in-out infinite; }
 @keyframes vsk-pulse {

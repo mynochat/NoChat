@@ -195,8 +195,8 @@ function restart() {
 }
 .uf__badge--ok { background: var(--success-soft); color: var(--success); }
 .uf__badge--fail { background: var(--danger-soft); color: var(--danger); }
-.uf__title { margin: 0; font-size: 18px; line-height: 24px; font-weight: 700; color: var(--text); }
-.uf__sub { margin: var(--space-2) 0 0; font-size: 13px; line-height: 20px; color: var(--text-secondary); }
+.uf__title { margin: 0; font-size: calc(18px * var(--font-scale)); line-height: 24px; font-weight: 700; color: var(--text); }
+.uf__sub { margin: var(--space-2) 0 0; font-size: calc(13px * var(--font-scale)); line-height: 20px; color: var(--text-secondary); }
 .uf__sub--strong { color: var(--text); font-weight: 600; }
 .uf__flow {
   display: flex;
@@ -210,7 +210,7 @@ function restart() {
   border-radius: var(--radius-pill);
   background: var(--surface-tint);
   color: var(--text-tertiary);
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale));
   font-weight: 600;
 }
 .uf__ver--new { background: var(--primary-soft); color: var(--primary); }
@@ -225,10 +225,10 @@ function restart() {
   text-align: left;
 }
 .uf__panel--fail { background: var(--danger-soft); border-color: var(--danger-border); }
-.uf__panel-title { margin: 0; font-size: 13px; font-weight: 600; color: var(--text); }
-.uf__panel-note { margin: var(--space-1) 0 0; font-size: 12px; line-height: 18px; color: var(--text-secondary); }
-.uf__list { margin: var(--space-2) 0 0; padding-left: 18px; font-size: 12px; line-height: 20px; color: var(--text-secondary); }
-.uf__downloading { margin: var(--space-3) 0 0; font-size: 13px; color: var(--primary); font-weight: 600; }
+.uf__panel-title { margin: 0; font-size: calc(13px * var(--font-scale)); font-weight: 600; color: var(--text); }
+.uf__panel-note { margin: var(--space-1) 0 0; font-size: calc(12px * var(--font-scale)); line-height: 18px; color: var(--text-secondary); }
+.uf__list { margin: var(--space-2) 0 0; padding-left: 18px; font-size: calc(12px * var(--font-scale)); line-height: 20px; color: var(--text-secondary); }
+.uf__downloading { margin: var(--space-3) 0 0; font-size: calc(13px * var(--font-scale)); color: var(--primary); font-weight: 600; }
 .uf__steps { width: 100%; margin: var(--space-4) 0 0; padding: 0; list-style: none; }
 .uf__step {
   display: flex;
@@ -238,7 +238,7 @@ function restart() {
   padding: 0 var(--space-2);
   border-radius: var(--radius-sm);
   color: var(--text-tertiary);
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale));
 }
 .uf__step.is-active { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
 .uf__step.is-done { color: var(--text-secondary); }
@@ -251,13 +251,13 @@ function restart() {
   flex: none;
   border-radius: 50%;
   background: var(--surface-tint);
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale));
   font-weight: 700;
 }
 .uf__step.is-active .uf__step-idx { background: var(--primary); color: var(--on-primary); }
 .uf__step.is-done .uf__step-idx { background: var(--success-soft); color: var(--success); }
 .uf__step-name { min-width: 0; }
-.uf__progress { margin: var(--space-3) 0 0; font-size: 12px; color: var(--text-tertiary); }
+.uf__progress { margin: var(--space-3) 0 0; font-size: calc(12px * var(--font-scale)); color: var(--text-tertiary); }
 .uf__actions { width: 100%; margin-top: var(--space-4); display: flex; flex-direction: column; gap: var(--space-2); }
 .uf__primary { min-height: 48px; border-radius: var(--radius-md); }
 </style>

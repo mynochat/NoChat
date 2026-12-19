@@ -163,15 +163,15 @@ function openVideo(q: string): void {
   overflow: hidden;
   background: var(--surface-tint);
   color: var(--text-secondary);
-  font-size: 26px;
+  font-size: calc(26px * var(--font-scale));
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
 .va-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .va-profile__meta { flex: 1; min-width: 0; padding-top: 8px; }
-.va-name { font-size: 18px; font-weight: 600; line-height: 24px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.va-nc { margin-top: 3px; font-size: 12px; line-height: 16px; color: var(--text-tertiary); }
+.va-name { font-size: calc(18px * var(--font-scale)); font-weight: 600; line-height: 24px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.va-nc { margin-top: 3px; font-size: calc(12px * var(--font-scale)); line-height: 16px; color: var(--text-tertiary); }
 .va-follow {
   flex: none;
   margin-top: 12px;
@@ -182,7 +182,7 @@ function openVideo(q: string): void {
   border-radius: 6px;
   background: var(--primary);
   color: var(--on-primary);
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale));
   cursor: pointer;
 }
 .va-follow.is-on { background: var(--surface); color: var(--primary); }
@@ -195,11 +195,11 @@ function openVideo(q: string): void {
   border-top: 1px solid var(--row-line);
   border-bottom: 1px solid var(--row-line);
 }
-.va-stat { font-size: 12px; color: var(--text-tertiary); }
-.va-stat b { margin-right: 4px; font-size: 15px; font-weight: 600; color: var(--text); }
+.va-stat { font-size: calc(12px * var(--font-scale)); color: var(--text-tertiary); }
+.va-stat b { margin-right: 4px; font-size: calc(15px * var(--font-scale)); font-weight: 600; color: var(--text); }
 .va-stat__line { width: 1px; height: 12px; background: var(--row-line); }
 
-.va-empty { padding: 56px 0; text-align: center; font-size: 13px; color: var(--text-tertiary); }
+.va-empty { padding: 56px 0; text-align: center; font-size: calc(13px * var(--font-scale)); color: var(--text-tertiary); }
 
 .va-grid {
   display: grid;
@@ -247,13 +247,13 @@ function openVideo(q: string): void {
   border-radius: 3px;
   background: rgba(11, 13, 16, 0.65);
   color: #fff;
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale));
   line-height: 14px;
 }
 .va-title {
   display: block;
   margin: 5px 4px 0;
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale));
   line-height: 16px;
   color: var(--text);
   white-space: nowrap;

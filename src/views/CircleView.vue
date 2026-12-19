@@ -570,10 +570,10 @@ onMounted(async () => {
 .c-cover { height: 210px; position: relative; background: var(--brand-deep-bg); } /* #1063：不要 overflow:hidden，否则压在封面右下、下探 -24px 的头像会被裁掉 */
 .c-cover__art, .c-cover__img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .c-cover__img { object-fit: cover; }
-.c-cover__change { position: absolute; top: 10px; right: 12px; z-index: 2; display: inline-flex; align-items: center; gap: 4px; padding: 5px 9px; border: 0; border-radius: 999px; background: rgba(0, 0, 0, .34); color: #fff; font-size: 12px; font-family: inherit; line-height: 1; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.c-cover__change { position: absolute; top: 10px; right: 12px; z-index: 2; display: inline-flex; align-items: center; gap: 4px; padding: 5px 9px; border: 0; border-radius: 999px; background: rgba(0, 0, 0, .34); color: #fff; font-size: calc(12px * var(--font-scale)); font-family: inherit; line-height: 1; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .c-cover__change:active { background: rgba(0, 0, 0, .5); }
 .c-cover__me { position: absolute; z-index: 3; right: 14px; bottom: -24px; display: flex; align-items: flex-end; gap: 8px; }
-.c-cover__name { margin-bottom: 30px; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #fff; font-size: 15px; font-weight: 600; line-height: 1.1; text-shadow: 0 1px 4px rgba(0, 0, 0, .38); }
+.c-cover__name { margin-bottom: 30px; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #fff; font-size: calc(15px * var(--font-scale)); font-weight: 600; line-height: 1.1; text-shadow: 0 1px 4px rgba(0, 0, 0, .38); }
 .c-cover__me img {
   width: 62px; height: 62px; display: block;
   border: 3px solid var(--surface); border-radius: var(--radius-xs);
@@ -594,8 +594,8 @@ onMounted(async () => {
 .c-favatar img, .c-favatar svg { width: 44px; height: 44px; display: block; object-fit: cover; }
 
 .c-fbody { flex: 1; min-width: 0; }
-.c-fname { color: var(--link); font-size: 15px; font-weight: 600; }
-.c-ftext { font-size: 15px; color: var(--text); line-height: 1.6; margin: 5px 0 8px; }
+.c-fname { color: var(--link); font-size: calc(15px * var(--font-scale)); font-weight: 600; }
+.c-ftext { font-size: calc(15px * var(--font-scale)); color: var(--text); line-height: 1.6; margin: 5px 0 8px; }
 
 .c-fimgs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; max-width: 240px; }
 .c-fimg { display: block; }
@@ -618,7 +618,7 @@ onMounted(async () => {
 .c-likes {
   margin-top: 8px; padding: 8px 10px; border-radius: var(--radius-xs);
   background: var(--primary-soft); color: var(--link);
-  font-size: 14px; line-height: 1.6;
+  font-size: calc(14px * var(--font-scale)); line-height: 1.6;
 }
 
 /* 画布 .empty-hint / .eh-title / .eh-sub（#circle-empty 里是 padding-top:56px） */
@@ -628,7 +628,7 @@ onMounted(async () => {
 }
 .c-empty svg { margin-bottom: 16px; color: var(--text-tertiary); }
 .c-empty__title { font-size: var(--font-md); font-weight: 600; color: var(--text-secondary); margin-bottom: 8px; }
-.c-empty__sub { font-size: 14px; color: var(--text-tertiary); line-height: 1.7; }
+.c-empty__sub { font-size: calc(14px * var(--font-scale)); color: var(--text-tertiary); line-height: 1.7; }
 .c-empty__btn { max-width: 260px; margin-top: var(--space-5); }
 
 .nc-circle-card { border: 1px solid var(--border); border-radius: 12px; }
@@ -639,11 +639,11 @@ onMounted(async () => {
 .c-feedtop__acts .c-feedtop__cam { position: static; }
 .c-videos { display: flex; flex-direction: column; gap: 10px; padding: 12px 12px 0; }
 .c-mytools { display: flex; gap: 6px; margin: 2px 0 4px; }
-.c-mytools button { padding: 2px 8px; border: 0; border-radius: 6px; background: var(--surface-tint, #f2f3f5); color: var(--text-secondary); font-size: 12px; font-family: inherit; cursor: pointer; }
+.c-mytools button { padding: 2px 8px; border: 0; border-radius: 6px; background: var(--surface-tint, #f2f3f5); color: var(--text-secondary); font-size: calc(12px * var(--font-scale)); font-family: inherit; cursor: pointer; }
 .c-mytools button:active { background: var(--primary-soft); color: var(--primary-deep); }
-.c-editbox { width: 100%; min-height: 74px; margin: 4px 0 6px; padding: 8px 10px; box-sizing: border-box; border: 1px solid var(--primary); border-radius: 8px; background: var(--surface); color: var(--text); font-family: inherit; font-size: 15px; line-height: 1.5; outline: none; resize: vertical; }
+.c-editbox { width: 100%; min-height: 74px; margin: 4px 0 6px; padding: 8px 10px; box-sizing: border-box; border: 1px solid var(--primary); border-radius: 8px; background: var(--surface); color: var(--text); font-family: inherit; font-size: calc(15px * var(--font-scale)); line-height: 1.5; outline: none; resize: vertical; }
 .c-editacts { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 4px; }
-.c-editbtn { padding: 5px 12px; border: 1px solid var(--border, #e2e2e7); border-radius: 8px; background: var(--surface); color: var(--text-secondary); font-size: 13px; font-family: inherit; cursor: pointer; }
+.c-editbtn { padding: 5px 12px; border: 1px solid var(--border, #e2e2e7); border-radius: 8px; background: var(--surface); color: var(--text-secondary); font-size: calc(13px * var(--font-scale)); font-family: inherit; cursor: pointer; }
 .c-editbtn--primary { border-color: transparent; background: var(--primary); color: #fff; }.c-feed-page { position: relative; }
-.c-fab { position: absolute; right: 14px; bottom: calc(64px + var(--safe-bottom, 0px)); z-index: 4; padding: 9px 16px; border: 0; border-radius: 999px; background: var(--primary, #2f6fed); color: #fff; font-size: 14px; font-weight: 600; font-family: inherit; box-shadow: 0 6px 18px rgba(47,111,237,.32); cursor: pointer; }
+.c-fab { position: absolute; right: 14px; bottom: calc(64px + var(--safe-bottom, 0px)); z-index: 4; padding: 9px 16px; border: 0; border-radius: 999px; background: var(--primary, #2f6fed); color: #fff; font-size: calc(14px * var(--font-scale)); font-weight: 600; font-family: inherit; box-shadow: 0 6px 18px rgba(47,111,237,.32); cursor: pointer; }
 </style>

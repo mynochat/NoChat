@@ -251,8 +251,8 @@ onMounted(() => store.refresh())
 .nc-result { text-align: center; padding: 46px 20px; }
 .nc-result__ico { width: 64px; height: 64px; margin: 0 auto 16px; display: block; color: var(--primary); }
 .nc-result__ico--ok { color: var(--success); }
-.nc-result__title { font-size: 18px; font-weight: 600; color: var(--text); }
-.nc-result__sub { margin-top: 8px; font-size: 14px; line-height: 1.7; color: var(--text-secondary); }
+.nc-result__title { font-size: calc(18px * var(--font-scale)); font-weight: 600; color: var(--text); }
+.nc-result__sub { margin-top: 8px; font-size: calc(14px * var(--font-scale)); line-height: 1.7; color: var(--text-secondary); }
 
 /* 画布 #friend-pending-self：申请状态用暖色墨（canvas --amber-text） */
 .nc-fp__waiting { color: var(--ember-ink); }
