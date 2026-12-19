@@ -40,9 +40,9 @@ export default defineConfig({
       strategies: 'injectManifest',
       srcDir: 'src',
       filename: 'sw.ts',
-      // manifest 换全新文件名：破 Chromium 已装 PWA 对旧 manifest 的缓存，
+      // manifest 换全新文件名（v8）：破 Chromium/iOS 对旧 manifest 与旧大图图标的缓存，
       // 让系统重新读取图标地址（否则桌面一直显示旧 logo）。
-      manifestFilename: 'nc-manifest-v7.webmanifest',
+      manifestFilename: 'nc-manifest-v8.webmanifest',
       // 2026-12-15：只要矢量 logo 进 precache（13KB gzip）；安装用 PNG（512/180）与 maskable
       // 仍在 dist 里供 manifest / apple-touch-icon 使用，但不进预缓存（省 ~390KB 首次预缓存）。
       includeAssets: ['nc-logo-vector.svg'],
@@ -73,7 +73,7 @@ export default defineConfig({
         // nochat-seed.html 是离线种子分发文件，不是运行时资源，不进 precache。
         // （此前用 maximumFileSizeToCacheInBytes 提限放它进 precache，injectManifest 后改为直接排除。）
         // 安装用大 PNG（512/180）不进预缓存：只有装到桌面/加主屏时按需取，不拖慢首屏 logo。
-        globIgnores: ['**/nochat-seed.html', '**/nc-round-v5.png', '**/nc-maskable-v5.png'] // nc-touch-180（压到 ~11KB）保留预缓存：iOS 分享加主屏秒出图标
+        globIgnores: ['**/nochat-seed.html', '**/nc-round-v5.png', '**/nc-maskable-v5.png'] // nc-touch-180（压到 ~5KB）保留预缓存：iOS 分享加主屏秒出图标
       }
     })
   ],

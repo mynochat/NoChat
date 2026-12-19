@@ -77,12 +77,22 @@ describe('Logo 全站矢量守卫（2026-12-15 老板反馈「logo 加载极慢�
   })
 
 
-  it('iOS 加主屏 180 PNG 压缩到极小并纳入 SW 预缓存（避免分享面板先出 N 占位）；512/maskable 仍不预缓存', () => {
+  it('iOS 加主屏只声明一张极小 180 PNG 并预缓存；512/maskable 也压缩到 32KB 内且不预缓存', () => {
     const c = read('vite.config.ts')
+    const html = read('index.html')
     expect(c).toContain("includeAssets: ['nc-logo-vector.svg']")
     expect(c).toContain("globIgnores: ['**/nochat-seed.html', '**/nc-round-v5.png', '**/nc-maskable-v5.png']")
-    expect(statSync('public/nc-touch-180.png').size).toBeLessThan(20 * 1024)
-    expect(read('index.html')).toContain('rel="preload" as="image" type="image/png" href="./nc-touch-180.png"')
+    // 5KB 级 180 图标：即使 20KB/s 的慢网也在 1 秒内可加载
+    expect(statSync('public/nc-touch-180.png').size).toBeLessThan(8 * 1024)
+    expect(html).toContain('rel="preload" as="image" type="image/png" href="./nc-touch-180.png"')
+    // 只保留一个 180×180 apple-touch-icon，禁止再声明 192/512 让 Safari 抓大图
+    expect((html.match(/rel="apple-touch-icon"/g) || []).length).toBe(1)
+    expect(html).toMatch(/<link rel="apple-touch-icon" sizes="180x180" href="\.\/nc-touch-180\.png"/)
+    expect(html).not.toMatch(/rel="apple-touch-icon"[^>]*sizes="(?:192x192|512x512)"/)
+    expect(html).not.toMatch(/apple-touch-icon-precomposed/)
+    // manifest 的 512 图标也已压小，避免 iOS/安卓安装时拉旧的大图
+    expect(statSync('public/nc-round-v5.png').size).toBeLessThan(32 * 1024)
+    expect(statSync('public/nc-maskable-v5.png').size).toBeLessThan(32 * 1024)
   })
 })
 

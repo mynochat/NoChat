@@ -9,12 +9,10 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="NoChat" />
     <meta name="format-detection" content="telephone=no" />
-    <!-- iOS 添加到主屏：PNG 已压到 ~11KB 并预加载，避免分享面板先显示首字母占位「N」 -->
+    <!-- iOS 添加到主屏：只保留一张 180×180 小图（约 5KB）并预加载；
+         不再声明 192/512 的 apple-touch-icon，避免 Safari 优先抓取大图导致分享面板卡 10 秒 -->
     <link rel="preload" as="image" type="image/png" href="./nc-touch-180.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="./nc-touch-180.png" />
-    <link rel="apple-touch-icon-precomposed" sizes="180x180" href="./nc-touch-180.png" />
-    <link rel="apple-touch-icon" sizes="192x192" href="./nc-round-192.png" />
-    <link rel="apple-touch-icon" sizes="512x512" href="./nc-round-v5.png" />
     <link rel="icon" type="image/svg+xml" href="./nc-logo-vector.svg" />
     <!-- 首屏 logo 矢量预加载：SVG gzip 12.8KB 一份全尺寸复用，替代原 27KB 缩略图+175KB 原图两次请求（老板反馈「logo 加载很久」） -->
     <link rel="preload" as="image" type="image/svg+xml" href="./nc-logo-vector.svg" />

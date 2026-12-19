@@ -67,13 +67,13 @@ describe('PWA 安装元数据与缓存修复静态守卫', () => {
     expect(html).toMatch(/apple-mobile-web-app-title/)
     expect(html).toMatch(/nc-touch-180\.png/)
   })
-  it('PWA 启动标记与 v7 manifest：已安装应用不再进入安装页', () => {
+  it('PWA 启动标记与 v8 manifest：已安装应用不再进入安装页', () => {
     const router = read('src/router.ts')
     const view = read('src/views/InstallView.vue')
     const cfg = read('vite.config.ts')
     expect(router).toMatch(/search\)\.get\('pwa'\) === '1'/)
     expect(view).toMatch(/URLSearchParams\(window\.location\.search\)\.get\('pwa'\) === '1'/)
-    expect(cfg).toMatch(/nc-manifest-v7\.webmanifest/)
+    expect(cfg).toMatch(/nc-manifest-v8\.webmanifest/)
     expect(cfg).toMatch(/start_url: '\.\/\?pwa=1'/)
   })
 
