@@ -5,7 +5,6 @@ import { useRouter } from 'vue-router'
 import { useAppStore } from '../stores/app'
 import { getProfile } from '../core/db'
 import { VERSION } from '../core/update'
-import { isP2PRelayEnabled, setP2PRelayEnabled } from '../core/p2p-relay-poc'
 import { relay } from '../core/relay'
 import { useI18n } from '../i18n/composables/useI18n'
 import { areaShort } from '../core/meet-area'
@@ -49,13 +48,6 @@ async function togglePush() {
   try { await store.setPushAuto(!pushOn.value) } finally { pushBusy.value = false }
 }
 
-const p2pOn = ref(true)
-async function loadP2P() { p2pOn.value = await isP2PRelayEnabled() }
-async function toggleP2P() {
-  p2pOn.value = !p2pOn.value
-  await setP2PRelayEnabled(p2pOn.value)
-}
-
 const relayStatusText = computed(() => {
   const { online, total } = relayCounts.value
   const s = relayStatus.value
@@ -95,7 +87,6 @@ function loadMyProfile() {
 }
 onMounted(() => {
   refreshNotifyState()
-  void loadP2P()
   autoEnableNotify()
   loadMyProfile()
   relayTimer = setInterval(() => { relayStatus.value = relay.getStatus(); relayCounts.value = relay.getStatusCounts() }, 2000)
@@ -187,21 +178,6 @@ onActivated(() => { loadMyProfile(); void store.meetRefresh() })
         <div v-if="isPhone" class="nc-cell" role="button" tabindex="0" @click="router.push('/add-friend/scan')">
           <span class="nc-cell__label">{{ t('friend.scan.title') }}</span>
           <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
-        </div>
-        <div class="nc-cell" role="button" tabindex="0" @click="router.push('/settings/appearance')">
-          <span class="nc-cell__label">{{ t('me.theme.title') }}</span>
-          <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
-        </div>
-        <div class="nc-cell" role="button" tabindex="0" @click="router.push('/settings/language')">
-          <span class="nc-cell__label">{{ t('settings.language') }}</span>
-          <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
-        </div>
-        <!-- P0-2：通话 TURN 中继 -->
-        <!-- P3：用户互助转话站（opt-in，救命备份） -->
-        <div class="nc-cell nc-push-cell">
-          <span class="nc-cell__label">{{ t('me.p2p.title') }}</span>
-          <span class="nc-cell__value">{{ p2pOn ? t('me.p2p.on') : t('me.p2p.off') }}</span>
-          <button class="nc-push-switch" :class="{ 'is-on': p2pOn }" :aria-label="t('me.p2p.title')" @click="toggleP2P"><span class="nc-push-switch__dot"></span></button>
         </div>
         <div class="nc-cell" role="button" tabindex="0" @click="router.push('/settings/network')">
           <span class="nc-cell__label">{{ t('settings.relayStation') }}</span>

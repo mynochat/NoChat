@@ -377,6 +377,11 @@ export async function delRelay(url: string) {
   await writeRelayVault(list.filter(x => x.url !== url))
 }
 
+/** 批量写回转话站库（一次加密/一次事务，启动迁移用，避免逐条写导致首屏卡顿）。 */
+export async function setRelayVault(list: RelayConfig[]): Promise<void> {
+  await writeRelayVault(list)
+}
+
 /** UI 只读：已配置转话站条数（不解密暴露地址）。 */
 export async function relayVaultCount(): Promise<number> {
   return (await listRelays()).filter(r => r.enabled).length

@@ -1,4 +1,4 @@
-// P3 用户即 P2P 转话站（PoC，#1055 老板裁定：默认开启，用户可手动关闭）。
+// P3 用户即 P2P 转话站（老板 2026-12-19 裁决：聊天自由服务的基础义务，强制默认开启，用户不可关闭）。
 //
 // 定位：第四层"救命备份"。不做公共 TURN 基础设施，不做 domain fronting。
 // 硬伤（必须写进 UI）：
@@ -8,18 +8,18 @@
 //
 // 本模块只做"本机自检"：loopback 建两条 PeerConnection + DataChannel，
 // 验证当前网络/浏览器能否完成 ICE + 数据通道。跨设备成功率需真机群测（≥60% 才准生产化）。
-import { getKV, setKV } from './db'
 import { DEFAULT_STUN } from './call-turn'
 
-const OPTIN_KEY = 'p2p-relay-optin'
-
+/**
+ * 用户互助转话站属于“我为人人，人人为我”的核心机制：
+ * 在线设备既是接收点，也是分发点和转话点。任何历史关闭值都不再生效。
+ */
 export async function isP2PRelayEnabled(): Promise<boolean> {
-  // #1055：未设置过时默认开启；只有用户显式关过（false）才是关。
-  const saved = await getKV<boolean>(OPTIN_KEY)
-  return saved !== false
+  return true
 }
-export async function setP2PRelayEnabled(on: boolean): Promise<void> {
-  await setKV(OPTIN_KEY, !!on)
+/** 兼容旧调用；开关已隐藏，写入不再改变强制开启状态。 */
+export async function setP2PRelayEnabled(_on: boolean): Promise<void> {
+  return
 }
 
 export interface P2PRelayPoCResult {

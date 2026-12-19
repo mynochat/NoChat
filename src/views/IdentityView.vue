@@ -76,7 +76,14 @@ function inputCode() { router.push('/identity/input') }
 .identity {
   flex: 1; display: flex; flex-direction: column; align-items: center;
   /* 画布 y150 减去设计稿状态栏 44 = 106 */
-  padding: 106px 24px 24px; background: var(--bg); text-align: center;
+  padding: 106px 24px 24px; text-align: center;
+  /* 身份入口是浅色画布：低版本 iPhone 跟随系统深色会看不清按钮，强制浅色语义色。 */
+  color-scheme: light;
+  background: #f7f7f9; color: #111318;
+  --text: #111318; --text-secondary: #5f6772; --text-tertiary: #7e858f;
+  --primary: #2f6fed; --on-primary: #ffffff; --surface: #ffffff;
+  --surface-tint: #ededed; --bg-subtle: #f7f7f9; --list-bg: #f7f7f9;
+  --border: #e5e9f2; --row-line: #e5e9f2;
 }
 
 .identity__logo { width: 70px; height: 70px; border-radius: 16px; flex: none; }
@@ -97,7 +104,8 @@ function inputCode() { router.push('/identity/input') }
 .identity__main {
   width: calc(100% - 16px); min-height: 48px; margin-top: 74px;
   display: flex; align-items: center; justify-content: center;
-  background: var(--primary); color: var(--on-primary);
+  background: #2f6fed; color: #ffffff;
+  -webkit-appearance: none; appearance: none;
   border: none; border-radius: 12px;
   font-size: calc(16px * var(--font-scale)); font-weight: 600; font-family: inherit; cursor: pointer;
 }
@@ -106,7 +114,8 @@ function inputCode() { router.push('/identity/input') }
 .identity__sub {
   width: calc(100% - 16px); min-height: 48px; margin-top: 10px;
   display: flex; align-items: center; justify-content: center;
-  background: #ededed; color: var(--text);
+  background: #ededed; color: #111318;
+  -webkit-appearance: none; appearance: none;
   border: none; border-radius: 12px;
   font-size: calc(16px * var(--font-scale)); font-weight: 600; font-family: inherit; cursor: pointer;
 }

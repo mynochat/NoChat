@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import NcIcon from '../components/NcIcon.vue'
 // 外观设置 · 二级页（老板反馈问题12/14：外观三选项进二级页，不能在「我」一级铺一大块）。
-// 字体大小已迁往独立滑块页 /settings/font（老板 2026-12-12：微信式 7 档实时预览），
-// 本页只留主题三选，点击即生效、纯本地。
+// 本页只保留主题三选；语言、字号设置统一在「我 → 设置」中管理。
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { getThemePref, setThemePref, type ThemePref } from '../core/theme'
@@ -41,13 +40,6 @@ onMounted(() => {
         <button v-for="o in themeOptions" :key="o.value"
           class="nc-choice" :class="{ 'nc-choice--on': themePref === o.value }"
           @click="chooseTheme(o.value)">{{ o.label }}</button>
-      </div>
-      <div class="nc-section-label">字体</div>
-      <div class="nc-cellgrp">
-        <div class="nc-cell" role="button" tabindex="0" @click="router.push('/settings/font')">
-          <span>字体大小</span>
-          <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
-        </div>
       </div>
     </div>
   </section>

@@ -242,8 +242,8 @@ function goInstallGuide() { router.replace('/install?mode=desktop') }
               <button class="pcw-brand__cta" :disabled="busy" @click="onDesktopInstall">
                 {{ busy ? '正在唤起安装…' : (guide.installable ? '安装 NoChat 到这台电脑' : '改用 Chrome / Edge 安装') }}
               </button>
-              <a class="pcw-brand__download" :href="windowsDownloadUrl" download>下载 Windows 安装包（.exe）</a>
-              <a class="pcw-brand__download-alt" :href="windowsFastDownloadUrl" rel="noopener">Gitee 高速镜像（如可用）</a>
+              <a class="pcw-brand__download" :href="windowsFastDownloadUrl" rel="noopener">下载 Windows 安装包（高速镜像 .exe）</a>
+              <a class="pcw-brand__download-alt" :href="windowsDownloadUrl" download>GitHub 备用下载</a>
 
               <button v-if="guide.canOneTap && !showSteps" class="install__link pcw-brand__more" @click="showSteps = true">没弹出安装界面？看手动安装步骤</button>
               <p v-if="note" class="pcw-guide__hint">{{ note }}</p>
@@ -321,7 +321,14 @@ function goInstallGuide() { router.replace('/install?mode=desktop') }
 <style scoped>
 .install {
   flex: 1; display: flex; flex-direction: column; align-items: center;
-  padding: 96px 24px 32px; background: var(--bg); text-align: center;
+  padding: 96px 24px 32px; text-align: center;
+  /* 安装/欢迎入口固定浅色，避免低版本 iPhone 系统深色导致按钮白字丢失。 */
+  color-scheme: light;
+  background: #f7f7f9; color: #111318;
+  --text: #111318; --text-secondary: #5f6772; --text-tertiary: #7e858f;
+  --primary: #2f6fed; --on-primary: #ffffff; --surface: #ffffff;
+  --surface-tint: #ededed; --bg-subtle: #f7f7f9; --list-bg: #f7f7f9;
+  --border: #e5e9f2; --row-line: #e5e9f2;
 }
 .install--desktop { position: fixed; inset: 0; padding: 0; display: block; overflow: auto; background: #fff; text-align: left; z-index: 40; }
 .install--desktop .pcw { height: 100%; min-height: 100%; }
@@ -334,7 +341,7 @@ function goInstallGuide() { router.replace('/install?mode=desktop') }
   background: var(--primary); color: var(--on-primary); border: none; border-radius: 12px;
   font-size: calc(16px * var(--font-scale)); font-weight: 600; font-family: inherit; cursor: pointer;
 }
-.install__main--done { background: #ededed; color: var(--text); }
+.install__main--done { background: #ededed; color: #111318; }
 .install__hint { margin: 14px 0 0; max-width: 300px; font-size: calc(12px * var(--font-scale)); line-height: 18px; color: var(--text-tertiary); }
 .install__steps { width: 100%; margin-top: 24px; padding: 14px 16px; text-align: left; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
 .install__steps-title { margin: 0 0 8px; font-size: calc(14px * var(--font-scale)); font-weight: 600; color: var(--text); }
@@ -350,7 +357,7 @@ function goInstallGuide() { router.replace('/install?mode=desktop') }
 .install__note-ico { flex: none; color: var(--primary); margin-top: 1px; }
 .install__note-body { display: flex; flex-direction: column; gap: 3px; font-size: calc(12px * var(--font-scale)); line-height: 16px; color: var(--text-secondary); }
 .install__links { margin-top: auto; padding-top: 28px; display: flex; align-items: center; gap: 8px; font-size: calc(13px * var(--font-scale)); color: var(--text-tertiary); }
-.install__link { background: none; border: none; padding: 6px; font-size: calc(13px * var(--font-scale)); color: var(--primary); font-family: inherit; cursor: pointer; }
+.install__link { background: none; border: none; padding: 6px; font-size: calc(13px * var(--font-scale)); color: #2f6fed; font-family: inherit; cursor: pointer; -webkit-appearance: none; appearance: none; }
 .install__sep { color: var(--text-tertiary); }
 
 /* PC 欢迎页，按 FigCraft NC-329 / 平板 NC-317 自适应 */

@@ -132,6 +132,11 @@ onMounted(() => {
           <span class="nc-cell__value">{{ localeLabel }}</span>
           <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
         </div>
+        <div class="nc-cell" role="button" tabindex="0" @click="router.push('/settings/appearance')">
+          <NcIcon class="nc-cell__ico" name="settings" :size="20" />
+          <span class="nc-cell__label">{{ t('aria.appearance') }}</span>
+          <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
+        </div>
         <div class="nc-cell" role="button" tabindex="0" @click="router.push('/settings/font')">
           <NcIcon class="nc-cell__ico" name="file" :size="20" />
           <span class="nc-cell__label">{{ t('settings.fontSize') }}</span>

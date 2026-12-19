@@ -7,7 +7,6 @@ import { useAppStore } from '../stores/app'
 import { relay } from '../core/relay'
 import type { RelayStatus } from '../core/relay'
 import { getRelayCount } from '../core/relay-vault'
-import { isP2PRelayEnabled, setP2PRelayEnabled } from '../core/p2p-relay-poc'
 import { useI18n } from '../i18n/composables/useI18n'
 
 const router = useRouter()
@@ -17,7 +16,6 @@ const { t } = useI18n()
 const status = ref<RelayStatus>(relay.getStatus())
 const counts = ref(relay.getStatusCounts())
 const relayCount = ref(0)
-const p2pOn = ref(true)
 let timer: ReturnType<typeof setInterval> | null = null
 
 const statusDot = computed(() => {
@@ -37,16 +35,11 @@ function refresh() {
   status.value = relay.getStatus()
   counts.value = relay.getStatusCounts()
   void getRelayCount().then(n => { relayCount.value = n })
-  void isP2PRelayEnabled().then(v => { p2pOn.value = v })
 }
 function retry() {
   relay.reconnect()
   store.configureRelay()
   setTimeout(refresh, 300)
-}
-async function toggleP2P() {
-  p2pOn.value = !p2pOn.value
-  await setP2PRelayEnabled(p2pOn.value)
 }
 onMounted(() => {
   refresh()
@@ -73,13 +66,6 @@ onUnmounted(() => { if (timer) clearInterval(timer) })
         <div class="nc-cell">
           <span class="nc-cell__label">{{ t('network.count.label') }}</span>
           <span class="nc-cell__value">{{ t('network.count.value', { n: relayCount }) }}</span>
-        </div>
-        <div class="nc-cell nc-cell--switch">
-          <span class="nc-cell__label">{{ t('me.p2p.title') }}</span>
-          <label class="nc-switch" @click.stop>
-            <input type="checkbox" :checked="p2pOn" @change="toggleP2P" />
-            <span class="nc-switch__track"></span>
-          </label>
         </div>
       </div>
       <button class="nc-btn nc-btn--secondary nc-btn--block" @click="retry">{{ t('network.reconnect') }}</button>

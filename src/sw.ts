@@ -27,18 +27,17 @@ self.addEventListener('activate', (event) => {
 // Vite PWA 注入的 precache 清单
 precacheAndRoute(self.__WB_MANIFEST)
 
-// SPA 导航回退：在线一律先取网络（no-store），离线才用预缓存 index.html。
-// 2026-12-14 老板实测：旧 SW 缓存优先会把旧 index.html 喂给浏览器，删掉 PWA 后
-// 用浏览器打开仍跑旧落地逻辑（直接跳创建身份）。导航必须网络优先。
+// SPA 导航：已装 PWA 冷启动必须零等待。
+// 首屏壳与 index.html 已由新 SW 预缓存；直接返回缓存，后台再检查 sw.js 更新。
+// 新版本激活后页面会自动静默刷新，因此缓存导航不会把用户留在旧包。
 const fallbackIndex = createHandlerBoundToURL('index.html')
-const networkFirstNavigation = async ({ request, event }: any) => {
+const instantNavigation = async ({ event }: any) => {
   try {
-    const res = await fetch(request, { cache: 'no-store' })
-    if (res && res.ok) return res
-  } catch { /* 离线回退 */ }
+    event?.waitUntil?.(self.registration.update().catch(() => undefined))
+  } catch { /* 老浏览器无 waitUntil */ }
   return fallbackIndex({ event } as never)
 }
-registerRoute(new NavigationRoute(networkFirstNavigation))
+registerRoute(new NavigationRoute(instantNavigation))
 
 // ---------- 推送 payload 结构（网关发出） ----------
 interface PushPayload {

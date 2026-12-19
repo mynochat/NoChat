@@ -1,7 +1,7 @@
 {
-  "version": "0.8.4",
+  "version": "0.8.5",
   "protocol": 1,
-  "notes": "0.8.4：PWA 静默自动更新、全应用字体统一缩放、消息提醒/离线提醒/互助转话站与全部默认转话站默认开启并自动连接，隐藏开发者说明。",
+  "notes": "0.8.5：修复 PWA 弱网冷启动白屏、启动阻塞与低版本 iPhone 身份入口按钮文字丢失。",
   "downloads": [
     "https://mynochat.github.io/NoChat/"
   ],

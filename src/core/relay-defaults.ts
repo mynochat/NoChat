@@ -1,6 +1,6 @@
 // 启动时自动配置并连接全部默认转话站：不依赖用户手动设置。
 import { defaultRelays } from './config'
-import { listRelays, putRelay } from './db'
+import { listRelays, setRelayVault } from './db'
 
 /**
  * 确保默认转话站池全部启用且存在。
@@ -12,18 +12,25 @@ export async function ensureDefaultRelaysEnabled(): Promise<void> {
   if (!defaults.length) return
   const current = await listRelays()
   const byUrl = new Map(current.map(r => [r.url, r]))
+  const next: Array<{ url: string; enabled: boolean }> = []
   let changed = false
-  for (const d of defaults) {
-    const cur = byUrl.get(d.url)
-    if (!cur) {
-      await putRelay({ url: d.url, enabled: true })
+  for (const cur of current) {
+    const d = byUrl.get(cur.url)
+    if (d && cur.enabled === false) {
+      next.push({ url: cur.url, enabled: true })
       changed = true
-    } else if (cur.enabled === false) {
-      await putRelay({ url: cur.url, enabled: true })
+    } else {
+      next.push({ url: cur.url, enabled: cur.enabled !== false })
+    }
+  }
+  const seen = new Set(next.map(r => r.url))
+  for (const d of defaults) {
+    if (!seen.has(d.url)) {
+      next.push({ url: d.url, enabled: true })
       changed = true
     }
   }
-  if (changed) return
+  if (changed) await setRelayVault(next)
 }
 
 /** 返回所有已启用转话站；启动自动连接用。 */

@@ -2,13 +2,13 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { clearAll } from '../core/db'
 import { isP2PRelayEnabled, setP2PRelayEnabled, runP2PRelayPoC } from '../core/p2p-relay-poc'
 
-describe('P3 用户互助转话站 PoC', () => {
+describe('用户互助转话站（强制开启）', () => {
   beforeEach(async () => { await clearAll() })
 
-  it('#1055 默认开启；可手动关闭/再开启', async () => {
+  it('默认开启，用户不可关闭；历史关闭值不再生效', async () => {
     expect(await isP2PRelayEnabled()).toBe(true)
     await setP2PRelayEnabled(false)
-    expect(await isP2PRelayEnabled()).toBe(false)
+    expect(await isP2PRelayEnabled()).toBe(true)
     await setP2PRelayEnabled(true)
     expect(await isP2PRelayEnabled()).toBe(true)
   })

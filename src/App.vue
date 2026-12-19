@@ -1,21 +1,24 @@
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted, defineAsyncComponent } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAppStore } from './stores/app'
 import { setRecoveryConfirmed } from './core/db'
-import { startVersionBeaconLoop } from './core/version-beacon'
 import { applyTheme, watchSystemTheme } from './core/theme'
 import { applyFontScale } from './core/font-size'
 import { deviceType } from './core/device'
 import { correctEntryAfterInit } from './router'
 import { DEFAULT_ORIGIN, LEGACY_ORIGIN } from './core/config'
 import { useI18n } from './i18n/composables/useI18n'
-import {
-  onIncoming, onEnded, acceptIncoming, rejectIncoming, endCall, getState, prewarmIce,
-  type IncomingCall,
-} from './core/call'
-import { callkeepAvailable, onCallAnswered, onCallRejected } from './core/callkeep'
-import AppMainLayout from './layouts/AppMainLayout.vue'
+import type { IncomingCall } from './core/call'
+
+// 首屏只挂载启动壳；三端布局壳在进入后异步加载，避免阻塞首帧。
+const AppMainLayout = defineAsyncComponent(() => import('./layouts/AppMainLayout.vue'))
+
+// 通话/版本播报不是首屏必需，进入后按需动态加载。
+type CallApi = typeof import('./core/call')
+let callApi: CallApi | null = null
+let callRuntimePromise: Promise<void> | null = null
+let disposeCallkeep: (() => void) | null = null
 
 const store = useAppStore()
 const router = useRouter()
@@ -133,7 +136,7 @@ async function doAcceptCall() {
   clearRinging()
   const fromPub = incoming.value.fromPub
   const video = incoming.value.video
-  const ok = await acceptIncoming()
+  const ok = await (callApi ? callApi.acceptIncoming() : false)
   incoming.value = null
   incomingBusy.value = false
   if (ok) router.replace({ path: `/call/${fromPub}`, query: video ? { video: '1', incoming: '1' } : { incoming: '1' } })
@@ -141,7 +144,7 @@ async function doAcceptCall() {
 }
 function doRejectCall() {
   clearRinging()
-  rejectIncoming()
+  callApi?.rejectIncoming()
   incoming.value = null
 }
 /** 对方在来电界面挂断/拒接：清浮层并提示 */
@@ -159,6 +162,41 @@ let stopBeacon: (() => void) | null = null
 let stopThemeWatch: (() => void) | null = null
 let offIncoming: (() => void) | null = null
 let offCallEnded: (() => void) | null = null
+
+async function ensureCallRuntime(): Promise<void> {
+  if (callRuntimePromise) return callRuntimePromise
+  callRuntimePromise = (async () => {
+    const [call, callkeep] = await Promise.all([import('./core/call'), import('./core/callkeep')])
+    callApi = call
+    const binding = await callkeep.bindCallkeepActions({
+      onAnswered: async () => {
+        const ok = await call.acceptIncoming()
+        if (ok) router.replace({ path: '/call/' + (incoming.value?.fromPub || ''), query: incoming.value?.video ? { video: '1', incoming: '1' } : { incoming: '1' } })
+      },
+      onRejected: () => { call.rejectIncoming() },
+    })
+    disposeCallkeep = () => binding.dispose()
+    offIncoming = call.onIncoming((c) => {
+      if (call.getState() === 'connecting' || call.getState() === 'connected') return
+      incoming.value = c
+      clearRinging()
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') {
+        try {
+          desktopBridge()?.notify?.({
+            body: c.video ? '你有一条 NoChat 视频通话邀请' : '你有一条 NoChat 语音通话邀请',
+            path: '/messages'
+          })
+        } catch { /* 通知失败不阻断来电浮层 */ }
+      }
+      incomingRingingTimer.id = window.setTimeout(() => {
+        if (incoming.value?.sid === c.sid) { call.rejectIncoming(); incoming.value = null }
+      }, 30000)
+    })
+    offCallEnded = call.onEnded(onCallEnded)
+    window.setTimeout(() => { try { call.prewarmIce() } catch { /* 预热失败不影响通话 */ } }, 350)
+  })()
+  return callRuntimePromise
+}
 
 const tutorial = [
   { title: '关于身份码', body: '这 12 个词是你的 NoChat 身份凭证。更换设备或重装应用时，用它恢复身份。' },
@@ -238,15 +276,8 @@ function replaceEntry(target: string, extraQuery: Record<string, string | null |
 
 onMounted(async () => {
   window.addEventListener('nochat:book-call', onBookCall as EventListener)
-  // 层 2：安卓壳——系统级来电界面的接听/拒接动作，直接驱动 WebRTC。
-  if (callkeepAvailable()) {
-    void onCallAnswered(async () => {
-      // 用户在系统界面点了接听：走标准接听（acceptIncoming 会停原生铃声）。
-      const ok = await acceptIncoming()
-      if (ok) router.replace({ path: '/call/' + (incoming.value?.fromPub || ''), query: incoming.value?.video ? { video: '1', incoming: '1' } : { incoming: '1' } })
-    })
-    void onCallRejected(() => { rejectIncoming() })
-  }
+  // 通话模块延后加载，不阻塞首屏。
+  void ensureCallRuntime()
   navigator.serviceWorker?.addEventListener('message', onPushMessage as unknown as EventListener)
   const desktop = desktopBridge()
   if (desktop?.onNotificationClick) {
@@ -285,30 +316,10 @@ onMounted(async () => {
       void store.pushSubscribe()
     }
   } catch { /* 忽略 */ }
-  // V080-pc-03：预热移到首屏后，避免启动关键路径阻塞；监听在首帧后挂载仍能接来电
-  window.setTimeout(() => prewarmIce(), 350)
   document.addEventListener('keydown', onRoleButtonKey)
   applyTheme()
   applyFontScale()
   stopThemeWatch = watchSystemTheme()
-  // 通话来电：注册一次，收到 offer 弹浮层；对方取消则清浮层
-  offIncoming = onIncoming((c) => {
-    if (getState() === 'connecting' || getState() === 'connected') return // 通话中忽略新来电
-    incoming.value = c
-    clearRinging()
-    if (typeof document !== 'undefined' && document.visibilityState !== 'visible') {
-      try {
-        desktopBridge()?.notify?.({
-          body: c.video ? '你有一条 NoChat 视频通话邀请' : '你有一条 NoChat 语音通话邀请',
-          path: '/messages'
-        })
-      } catch { /* 通知失败不阻断来电浮层 */ }
-    }
-    incomingRingingTimer.id = window.setTimeout(() => {
-      if (incoming.value?.sid === c.sid) { rejectIncoming(); incoming.value = null }
-    }, 30000) // 30 秒未接自动拒接
-  })
-  offCallEnded = onEnded(onCallEnded)
   // 收到直连文件就自动保存一次，注册一次即可
   store.onDirectFile((blob, meta) => {
     const url = URL.createObjectURL(blob)
@@ -358,7 +369,9 @@ onMounted(async () => {
       // #1061：上线广播走后台、不阻塞启动——它内部要等 relay 连接（最长 3s+），之前被 await 导致蓝色启动屏久留
       void store.announceDevice().catch(() => { /* 中继还没连上，不影响本机使用 */ })
       // 我是活着的种子：定期广播版本，让离线种子/老版本能从用户网发现我有新版
-      stopBeacon = startVersionBeaconLoop(() => window.location.href)
+      void import('./core/version-beacon').then(({ startVersionBeaconLoop }) => {
+        stopBeacon = startVersionBeaconLoop(() => window.location.href)
+      }).catch(() => { /* 版本播报失败不影响使用 */ })
     }
   } finally {
     booting.value = false
@@ -372,7 +385,7 @@ onUnmounted(() => {
   navigator.serviceWorker?.removeEventListener('message', onPushMessage as unknown as EventListener)
   offDesktopNotify?.(); offDesktopNotify = null
   desktopBridge()?.setCallActive?.(false)
-  stopBeacon?.(); stopThemeWatch?.(); offIncoming?.(); offCallEnded?.(); clearRinging()
+  stopBeacon?.(); stopThemeWatch?.(); disposeCallkeep?.(); offIncoming?.(); offCallEnded?.(); clearRinging()
   document.removeEventListener('keydown', onRoleButtonKey)
 })
 
