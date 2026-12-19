@@ -242,8 +242,8 @@ function goInstallGuide() { router.replace('/install?mode=desktop') }
               <button class="pcw-brand__cta" :disabled="busy" @click="onDesktopInstall">
                 {{ busy ? '正在唤起安装…' : (guide.installable ? '安装 NoChat 到这台电脑' : '改用 Chrome / Edge 安装') }}
               </button>
-              <a class="pcw-brand__download" :href="windowsFastDownloadUrl" rel="noopener">下载 Windows 安装包（高速镜像 .exe）</a>
-              <a class="pcw-brand__download-alt" :href="windowsDownloadUrl" download>GitHub 备用下载</a>
+              <a class="pcw-brand__download" :href="windowsDownloadUrl" download>下载 Windows 安装包（.exe）</a>
+              <a class="pcw-brand__download-alt" :href="windowsFastDownloadUrl" rel="noopener">Gitee 高速镜像（如可用）</a>
 
               <button v-if="guide.canOneTap && !showSteps" class="install__link pcw-brand__more" @click="showSteps = true">没弹出安装界面？看手动安装步骤</button>
               <p v-if="note" class="pcw-guide__hint">{{ note }}</p>
