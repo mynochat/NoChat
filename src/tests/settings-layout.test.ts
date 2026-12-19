@@ -15,6 +15,7 @@ describe('设置入口拍平', () => {
     const s = read('src/views/SettingsView.vue')
     expect(s).toContain("defineProps<{ embedded?: boolean }>()")
     expect(s).toContain('v-if="!props.embedded"')
+    expect(s).toContain(`:class=\"props.embedded ? 's-body s-body--embedded' : 'nc-page__body nc-page__scroll s-body'\"`)
     expect(s).toContain("router.push('/settings/language')")
     expect(s).toContain("router.push('/settings/font')")
     expect(s).toContain("router.push('/settings/appearance')")

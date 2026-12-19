@@ -132,7 +132,7 @@ onUnmounted(() => { if (relayTimer) clearInterval(relayTimer) })
 </script>
 
 <template>
-  <section class="nc-page nc-page--form" :class="{ 'nc-page--embedded': props.embedded }">
+  <section :class="props.embedded ? 'nc-page--embedded' : 'nc-page nc-page--form'">
     <header v-if="!props.embedded" class="nc-header nc-header--center">
       <button class="nc-icon-btn" :aria-label="t('aria.back')" @click="router.back()">
         <NcIcon name="arrow-left" :size="20" />
@@ -141,7 +141,7 @@ onUnmounted(() => { if (relayTimer) clearInterval(relayTimer) })
       <span class="nc-header__spacer"></span>
     </header>
 
-    <div class="nc-page__body nc-page__scroll s-body" :class="{ 's-body--embedded': props.embedded }">
+    <div :class="props.embedded ? 's-body s-body--embedded' : 'nc-page__body nc-page__scroll s-body'">
       <div class="nc-cellgrp">
         <div class="nc-cell" role="button" tabindex="0" @click="router.push('/settings/language')">
           <NcIcon class="nc-cell__ico" name="message-square" :size="20" />
@@ -272,8 +272,8 @@ onUnmounted(() => { if (relayTimer) clearInterval(relayTimer) })
 
 <style scoped>
 .s-body { padding: 16px; }
-.nc-page--embedded { padding: 0; background: transparent; }
-.s-body--embedded { padding: 0; overflow: visible; }
+.nc-page--embedded { display: block; background: transparent; }
+.s-body--embedded { padding: 0; overflow: visible; -webkit-overflow-scrolling: auto; }
 .nc-header { min-height: 48px; background: var(--surface); border-bottom: 1px solid var(--row-line); }
 .nc-header__title { font-size: calc(17px * var(--font-scale)); font-weight: 600; color: var(--text); }
 .nc-icon-btn { min-width: 44px; min-height: 44px; color: var(--text); }

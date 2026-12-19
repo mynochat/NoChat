@@ -79,7 +79,15 @@ export default defineConfig({
   ],
   // 低版本 iOS 兼容（2026-12-12）：es2022 会保留类静态块/顶层 await 等语法，iOS 15 及
   // 以下的 Safari 直接白屏。es2018 覆盖 iOS Safari 12+（?. 与 ?? 由 esbuild 转译掉）。
-  build: { target: 'es2018' },
+  build: {
+    target: 'es2018',
+    rollupOptions: {
+      output: {
+        // Vue 运行时单独成块：版本升级只换业务包，老用户的 Vue 缓存可复用。
+        manualChunks: { 'vendor-vue': ['vue', 'vue-router', 'pinia'] }
+      }
+    }
+  },
   test: {
     environment: 'node',
     setupFiles: ['./src/tests/setup.ts'],

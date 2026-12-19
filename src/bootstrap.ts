@@ -16,8 +16,8 @@ createApp(App).use(createPinia()).use(router).use(i18n).mount('#app')
 
 // PWA 静默自动更新：后台检查 sw.js，进入/回前台/恢复网络时也会查；新 SW 接管后空闲自动刷新。
 // 动态 import 后 load 可能已触发；readyState=complete 时立即执行。
-const startAutoUpdate = () => {
-  void purgeOnFreshBrowserSession().then(() => { void installPwaAutoUpdate() })
-}
-if (document.readyState === 'complete') startAutoUpdate()
-else window.addEventListener('load', startAutoUpdate, { once: true })
+// SW 不等 load：首包慢时也要尽快接管缓存，下一次打开直接离线秒开。
+void installPwaAutoUpdate()
+const purgeAfterLoad = () => { void purgeOnFreshBrowserSession() }
+if (document.readyState === 'complete') purgeAfterLoad()
+else window.addEventListener('load', purgeAfterLoad, { once: true })

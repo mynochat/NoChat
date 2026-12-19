@@ -17,6 +17,13 @@ describe('PWA 冷启动门禁', () => {
     expect(sw).toContain('NAV_NETWORK_TIMEOUT_MS = 800')
     expect(sw).toContain('return fallbackIndex({ event } as never)')
   })
+  it('SW 在第一帧前注册，不等首包/load 事件', () => {
+    const idx=read('index.html')
+    expect(idx).toContain('navigator.serviceWorker.register("./sw.js"')
+    const boot=read('src/bootstrap.ts')
+    expect(boot).toContain('void installPwaAutoUpdate()')
+    expect(boot.indexOf('void installPwaAutoUpdate()')).toBeLessThan(boot.indexOf('purgeAfterLoad'))
+  })
   it('启动不等待 runCacheGuard', () => {
     expect(read('src/bootstrap.ts')).not.toContain('runCacheGuard')
   })
