@@ -1454,4 +1454,9 @@ export const zhTW = {
   'me.profile.copyHint': '點擊號碼即可複製',
   'tip.chat.direct.title': '直連傳檔',
   'tip.chat.direct.body': '同一 WiFi 下裝置直連傳輸，不經過伺服器；需先在「我 → 裝置」配對另一台裝置',
+
+  'meet.setup.useLocation': "使用當前位置",
+  'meet.setup.locating': "定位中…",
+  'meet.setup.locateOk': "已定位",
+  'meet.setup.locateFail': "定位失敗，請手動選擇",
 } satisfies Record<MessageKey, string>

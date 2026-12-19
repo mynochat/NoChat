@@ -85,7 +85,7 @@ describe('PWA 安装元数据与缓存修复静态守卫', () => {
   })
   it('SW 导航零等待返回缓存首屏；更新链接仍兼容旧入口', () => {
     const sw = read('src/sw.ts')
-    expect(sw).toMatch(/self\.registration\.update\(\)/)
+    expect(sw).toMatch(/NAV_NETWORK_TIMEOUT_MS = 800/)
     expect(sw).toMatch(/return fallbackIndex\(\{ event \} as never\)/)
     expect(read('src/core/update.ts')).toMatch(/from=update/)
     expect(read('src/core/cache-guard.ts')).toMatch(/from=update/)

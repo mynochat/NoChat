@@ -217,7 +217,7 @@ export const ROUTE_SPECS: RouteSpec[] = [
 
   // ---- 50–59 设备 / 设置 / 隐私 / 邀请 / 清数据 ----
   { name: 'devices', path: '/devices', shell: 'M', component: () => import('./views/DevicesView.vue') },
-  { name: 'settings', path: '/settings', shell: 'M', component: () => import('./views/SettingsView.vue') },
+  { name: 'settings', path: '/settings', shell: 'M', redirectTo: '/me' },
   { name: 'settings-language', path: '/settings/language', shell: 'M', component: () => import('./views/SettingsLanguageView.vue') },
   // 02 篇组件名是 NcNumberView，第二波实际交付的是 NcEditView（同一屏：编辑态 + 保存成功态）
   { name: 'settings-nc', path: '/settings/nc', shell: 'M', component: () => import('./views/NcEditView.vue') },

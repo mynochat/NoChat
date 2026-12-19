@@ -1529,4 +1529,9 @@ export const en = {
   'me.profile.copyHint': 'Tap the number to copy',
   'tip.chat.direct.title': 'Direct transfer',
   'tip.chat.direct.body': 'Devices on the same Wi-Fi transfer directly, without a server; pair another device under Me → Devices first.',
+
+  'meet.setup.useLocation': "Use my location",
+  'meet.setup.locating': "Locating…",
+  'meet.setup.locateOk': "Location set",
+  'meet.setup.locateFail': "Locate failed, choose manually",
 } satisfies Record<MessageKey, string>

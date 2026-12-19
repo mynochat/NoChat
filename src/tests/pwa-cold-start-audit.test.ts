@@ -14,7 +14,7 @@ describe('PWA 冷启动门禁', () => {
   it('SW 导航零等待返回缓存首屏', () => {
     const sw=read('src/sw.ts')
     expect(sw).toContain('const instantNavigation = async')
-    expect(sw).toContain('self.registration.update()')
+    expect(sw).toContain('NAV_NETWORK_TIMEOUT_MS = 800')
     expect(sw).toContain('return fallbackIndex({ event } as never)')
   })
   it('启动不等待 runCacheGuard', () => {

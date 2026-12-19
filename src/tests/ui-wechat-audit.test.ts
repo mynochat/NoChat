@@ -22,10 +22,10 @@ describe('微信式三端导航与层级', () => {
     expect(s).toContain('nc-rail-btn__badge')
   })
 
-  it('设置入口唯一：我 → 设置；语言/字体/外观只在设置页', () => {
+  it('设置入口拍平：我页直接承载全部设置，无二级设置折叠', () => {
     const me = read('src/views/MeView.vue')
-    expect(me).not.toContain("router.push('/settings/appearance')")
-    expect(me).not.toContain("router.push('/settings/language')")
+    expect(me).toContain('<SettingsView :embedded="true"')
+    expect(me).not.toContain("router.push('/settings')")
     expect(me).not.toContain('me.p2p.title')
     const set = read('src/views/SettingsView.vue')
     expect(set).toContain("router.push('/settings/language')")

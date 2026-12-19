@@ -319,5 +319,10 @@ export const ja = {
   "privacy.byNC": "Add me by NC number",
   "friend.nc.formatHint": "NC numbers are 6-20 characters · check and re-enter",
   "tip.chat.direct.title": "直接ファイル転送",
-  "tip.chat.direct.body": "同じ Wi-Fi の端末同士で直接転送し、サーバーを通りません。先に「自分 → デバイス」で別の端末をペアリングしてください。"
+  "tip.chat.direct.body": "同じ Wi-Fi の端末同士で直接転送し、サーバーを通りません。先に「自分 → デバイス」で別の端末をペアリングしてください。",
+
+  'meet.setup.useLocation': "現在地を使う",
+  'meet.setup.locating': "位置情報取得中…",
+  'meet.setup.locateOk': "位置を設定しました",
+  'meet.setup.locateFail': "取得失敗。手動で選択してください",
 } as const

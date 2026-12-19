@@ -418,7 +418,9 @@ svg { display: block; flex: none; }
 /* 一级页顶栏：54 高、18/600 居中、右侧图标 23 */
 .nc-header--top { min-height: 54px; justify-content: center; }
 .nc-header--top .nc-header__title { flex: none; font-size: var(--font-lg); font-weight: 600; text-align: center; }
-.nc-header--top .nc-icon-btn { position: absolute; right: 8px; }
+.nc-header--top > .nc-icon-btn { position: absolute; right: 8px; }
+.nc-header--top .nc-header__actions { display: flex; align-items: center; gap: 2px; margin-left: auto; }
+.nc-header--top .nc-header__actions .nc-icon-btn { position: static; right: auto; width: 44px; height: 44px; min-width: 44px; padding: 0; }
 .nc-header--top .nc-icon-btn svg { width: 23px; height: 23px; }
 .nc-header--center .nc-header__title { text-align: center; }
 .nc-header__spacer { width: 26px; flex: none; }

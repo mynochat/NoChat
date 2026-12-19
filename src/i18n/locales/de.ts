@@ -315,5 +315,10 @@ export const de = {
   "group.leave.desc2": "and the chat history stays on this device.",
   "friend.nc.formatHint": "NC numbers are 6-20 characters · check and re-enter",
   "tip.chat.direct.title": "Direkte Dateiübertragung",
-  "tip.chat.direct.body": "Geräte im selben WLAN übertragen direkt, ohne Server; koppele zuerst ein anderes Gerät unter Ich → Geräte."
+  "tip.chat.direct.body": "Geräte im selben WLAN übertragen direkt, ohne Server; koppele zuerst ein anderes Gerät unter Ich → Geräte.",
+
+  'meet.setup.useLocation': "Meinen Standort nutzen",
+  'meet.setup.locating': "Standort wird ermittelt…",
+  'meet.setup.locateOk': "Standort gesetzt",
+  'meet.setup.locateFail': "Fehlgeschlagen, bitte manuell wählen",
 } as const

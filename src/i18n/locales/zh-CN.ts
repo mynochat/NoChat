@@ -1451,5 +1451,10 @@ export const zhCN = {
   'me.profile.copyHint': '点击号码即可复制',
   'tip.chat.direct.title': '直连传文件',
   'tip.chat.direct.body': '同一 WiFi 下设备直连传输，不经过服务器；需先在「我 → 设备」配对另一台设备',
+
+  'meet.setup.useLocation': "使用当前位置",
+  'meet.setup.locating': "定位中…",
+  'meet.setup.locateOk': "已定位",
+  'meet.setup.locateFail': "定位失败，请手动选择",
 } as const
 

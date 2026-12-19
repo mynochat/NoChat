@@ -59,7 +59,7 @@ watch(() => route.path, p => { if (p === '/me' || p.startsWith('/profile')) void
         <NcIcon name="qr-code" :size="18" /><span class="nc-pane-row__label">我的二维码</span><NcIcon name="chevron-right" :size="16" class="nc-pane__chev" />
       </button>
       <button type="button" class="nc-pane-row" @click="go('/me/phrase')">
-        <NcIcon name="key-round" :size="18" /><span class="nc-pane-row__label">我的身份码</span><NcIcon name="chevron-right" :size="16" class="nc-pane__chev" />
+        <NcIcon name="id-card" :size="18" /><span class="nc-pane-row__label">我的身份码</span><NcIcon name="chevron-right" :size="16" class="nc-pane__chev" />
       </button>
 
       <div class="nc-pane__sec">朋友</div>
@@ -72,12 +72,32 @@ watch(() => route.path, p => { if (p === '/me' || p.startsWith('/profile')) void
         <NcIcon name="plus" :size="18" /><span class="nc-pane-row__label">添加朋友</span><NcIcon name="chevron-right" :size="16" class="nc-pane__chev" />
       </button>
 
-      <div class="nc-pane__sec">账号与设备</div>
-      <button type="button" class="nc-pane-row" @click="go('/settings')">
-        <NcIcon name="settings" :size="18" /><span class="nc-pane-row__label">设置</span><NcIcon name="chevron-right" :size="16" class="nc-pane__chev" />
+      <div class="nc-pane__sec">设置</div>
+      <button type="button" class="nc-pane-row" @click="go('/settings/language')">
+        <NcIcon name="message-square" :size="18" /><span class="nc-pane-row__label">语言</span><NcIcon name="chevron-right" :size="16" class="nc-pane__chev" />
       </button>
+      <button type="button" class="nc-pane-row" @click="go('/settings/font')">
+        <NcIcon name="file" :size="18" /><span class="nc-pane-row__label">字体大小</span><NcIcon name="chevron-right" :size="16" class="nc-pane__chev" />
+      </button>
+      <button type="button" class="nc-pane-row" @click="go('/settings/appearance')">
+        <NcIcon name="settings" :size="18" /><span class="nc-pane-row__label">外观</span><NcIcon name="chevron-right" :size="16" class="nc-pane__chev" />
+      </button>
+      <button type="button" class="nc-pane-row" @click="go('/settings/network')">
+        <NcIcon name="signal" :size="18" /><span class="nc-pane-row__label">网络与转话站</span><NcIcon name="chevron-right" :size="16" class="nc-pane__chev" />
+      </button>
+      <button type="button" class="nc-pane-row" @click="go('/privacy')">
+        <NcIcon name="shield" :size="18" /><span class="nc-pane-row__label">隐私</span><NcIcon name="chevron-right" :size="16" class="nc-pane__chev" />
+      </button>
+      <button type="button" class="nc-pane-row" @click="go('/account/security')">
+        <NcIcon name="lock" :size="18" /><span class="nc-pane-row__label">账号与安全</span><NcIcon name="chevron-right" :size="16" class="nc-pane__chev" />
+      </button>
+
+      <div class="nc-pane__sec">账号与设备</div>
       <button type="button" class="nc-pane-row" @click="go('/devices')">
-        <NcIcon name="shield-check" :size="18" /><span class="nc-pane-row__label">设备与安全</span><NcIcon name="chevron-right" :size="16" class="nc-pane__chev" />
+        <NcIcon name="phone-device" :size="18" /><span class="nc-pane-row__label">设备与安全</span><NcIcon name="chevron-right" :size="16" class="nc-pane__chev" />
+      </button>
+      <button type="button" class="nc-pane-row" @click="go('/settings/clear-data')">
+        <NcIcon name="trash" :size="18" /><span class="nc-pane-row__label">清除数据</span><NcIcon name="chevron-right" :size="16" class="nc-pane__chev" />
       </button>
     </div>
   </div>

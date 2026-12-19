@@ -70,7 +70,7 @@ describe('i18n · 默认语言与 10 语种语言包', () => {
         expect(report.locales[which].missing, which + ' missing').toEqual([])
       }
     }
-    expect(Object.keys(zhCN)).toHaveLength(1368)
+    expect(Object.keys(zhCN)).toHaveLength(1372)
     expect(checkI18nIntegrity()).toEqual([])
   })
 

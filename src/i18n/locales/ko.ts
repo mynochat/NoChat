@@ -320,5 +320,10 @@ export const ko = {
   "privacy.byNC": "Add me by NC number",
   "friend.nc.formatHint": "NC numbers are 6-20 characters · check and re-enter",
   "tip.chat.direct.title": "직접 파일 전송",
-  "tip.chat.direct.body": "같은 Wi-Fi의 기기끼리 서버 없이 직접 전송합니다. 먼저 나 → 기기에서 다른 기기를 페어링하세요."
+  "tip.chat.direct.body": "같은 Wi-Fi의 기기끼리 서버 없이 직접 전송합니다. 먼저 나 → 기기에서 다른 기기를 페어링하세요.",
+
+  'meet.setup.useLocation': "현재 위치 사용",
+  'meet.setup.locating': "위치 확인 중…",
+  'meet.setup.locateOk': "위치 설정됨",
+  'meet.setup.locateFail': "위치 실패, 수동 선택",
 } as const

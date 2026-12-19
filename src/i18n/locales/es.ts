@@ -319,5 +319,10 @@ export const es = {
   "privacy.byNC": "Add me by NC number",
   "friend.nc.formatHint": "NC numbers are 6-20 characters · check and re-enter",
   "tip.chat.direct.title": "Transferencia directa de archivos",
-  "tip.chat.direct.body": "Los dispositivos en la misma Wi-Fi transfieren directamente, sin servidor; empareja otro dispositivo en Yo → Dispositivos."
+  "tip.chat.direct.body": "Los dispositivos en la misma Wi-Fi transfieren directamente, sin servidor; empareja otro dispositivo en Yo → Dispositivos.",
+
+  'meet.setup.useLocation': "Usar mi ubicación",
+  'meet.setup.locating': "Ubicando…",
+  'meet.setup.locateOk': "Ubicación lista",
+  'meet.setup.locateFail': "Falló, elige manualmente",
 } as const

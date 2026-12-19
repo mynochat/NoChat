@@ -1,10 +1,11 @@
 <script setup lang="ts">
-// 遇见 · 交友设置（E-C / v1.1）：区域只允许预设下拉，绝不读 GPS；名片字段只到区县。
+// 遇见 · 交友设置：自动读取设备定位并映射为预设四级区域；只保存粗略地区，不保存精确坐标。
 import NcIcon from '../components/NcIcon.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '../stores/app'
 import { COUNTRIES, provinceOptionsFor, cityOptionsFor, districtOptionsFor, areaOf4, splitArea4 } from '../core/meet-regions'
+import { locateCurrentArea } from '../core/meet-location'
 import { useI18n } from '../i18n/composables/useI18n'
 
 const router = useRouter()
@@ -24,7 +25,7 @@ const tagDraft = ref('')
 const toast = ref('')
 const busy = ref(false)
 const avatarInput = ref<HTMLInputElement | null>(null)
-const privacyOpen = ref(false)
+const locating = ref(false)
 const confirmAction = ref<'' | 'revoke' | 'close'>('')
 
 const status = computed(() => store.meetStatus)
@@ -59,7 +60,7 @@ onMounted(async () => {
     bio.value = card.bio
     tags.value = [...card.tags]
   }
-  privacyOpen.value = !(await store.meetPrivacySeen())
+  if (!store.meetArea) void useMyLocation()
 })
 
 function pickCountry() {
@@ -73,9 +74,21 @@ function pickProvince() {
 }
 function pickCity() { district.value = '' }
 
-function acceptPrivacy() {
-  privacyOpen.value = false
-  void store.markMeetPrivacySeen()
+async function useMyLocation() {
+  if (locating.value) return
+  locating.value = true
+  try {
+    const located = await locateCurrentArea()
+    country.value = located.country
+    province.value = located.province
+    city.value = located.city
+    district.value = located.district
+    flash(t('meet.setup.locateOk'))
+  } catch {
+    flash(t('meet.setup.locateFail'))
+  } finally {
+    locating.value = false
+  }
 }
 
 function addTag() {
@@ -172,7 +185,12 @@ async function doConfirm() {
         <NcIcon name="chevron-right" :size="14" />
       </button>
       <section class="nc-meet-setup__block">
-        <h2 class="nc-meet-setup__h"><NcIcon name="location" :size="16" />{{ t('meet.setup.location') }}</h2>
+        <div class="nc-meet-setup__loc-head">
+          <h2 class="nc-meet-setup__h"><NcIcon name="location" :size="16" />{{ t('meet.setup.location') }}</h2>
+          <button type="button" class="nc-meet-setup__locate" :disabled="locating" @click="useMyLocation">
+            <NcIcon name="location" :size="16" />{{ locating ? t('meet.setup.locating') : t('meet.setup.useLocation') }}
+          </button>
+        </div>
         <div class="nc-meet-setup__selects">
           <select v-model="country" class="nc-input" aria-label="国家" @change="pickCountry">
             <option value="">国家</option>
@@ -238,18 +256,6 @@ async function doConfirm() {
       </section>
     </div>
 
-    <div v-if="privacyOpen" class="nc-modal-scrim">
-      <div class="nc-modal">
-        <h2 class="nc-modal__title">{{ t('meet.setup.privacyTitle') }}</h2>
-        <ul class="nc-meet-privacy">
-          <li><NcIcon name="check" :size="16" /><span>{{ t('meet.setup.privacy1') }}</span></li>
-          <li><NcIcon name="check" :size="16" /><span>{{ t('meet.setup.privacy2') }}</span></li>
-          <li><NcIcon name="check" :size="16" /><span>{{ t('meet.setup.privacy3') }}</span></li>
-        </ul>
-        <button class="nc-btn nc-btn--primary nc-btn--block" @click="acceptPrivacy">{{ t('meet.setup.privacyOk') }}</button>
-      </div>
-    </div>
-
     <div v-if="confirmAction" class="nc-modal-scrim" @click.self="confirmAction = ''">
       <div class="nc-modal">
         <p class="nc-modal__text">{{ confirmAction === 'revoke' ? t('meet.setup.revokeConfirm') : t('meet.setup.closeConfirm') }}</p>
@@ -274,6 +280,9 @@ async function doConfirm() {
 .nc-meet-setup__body { padding: 0 var(--space-4) var(--space-8); }
 .nc-meet-setup__block { margin-top: var(--space-5); }
 .nc-meet-setup__h { display: flex; align-items: center; gap: 6px; margin: 0 0 var(--space-3); color: var(--text-secondary); font-size: var(--font-sm); font-weight: 500; }
+.nc-meet-setup__loc-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.nc-meet-setup__locate { display:inline-flex; align-items:center; gap:4px; min-height:36px; padding:0 10px; border:1px solid var(--primary); border-radius:8px; background:var(--surface); color:var(--primary); font-size:var(--font-xs); cursor:pointer; }
+.nc-meet-setup__locate:disabled { opacity:.5; }
 .nc-meet-setup__selects { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--space-2); }
 .nc-meet-setup__avatar-row { display: flex; align-items: center; gap: var(--space-4); margin-bottom: var(--space-3); }
 .nc-meet-setup__avatar { position: relative; width: 72px; height: 72px; border: 1px solid var(--border); border-radius: 16px; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; background: var(--surface-tint); color: var(--text-tertiary); cursor: pointer; }

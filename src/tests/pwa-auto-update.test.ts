@@ -32,13 +32,12 @@ describe('PWA 静默自动更新', () => {
     expect(post).toHaveBeenCalledWith(SW_SKIP_WAITING_MESSAGE)
   })
 
-  it('Service Worker 导航直接返回预缓存首屏壳，后台检查更新', () => {
+  it('Service Worker 导航短超时回退缓存，避免旧缓存引用已下线 JS', () => {
     const sw = read('src/sw.ts')
     expect(sw).toContain('const instantNavigation = async')
-    expect(sw).toContain('self.registration.update()')
+    expect(sw).toContain('NAV_NETWORK_TIMEOUT_MS = 800')
+    expect(sw).toContain('Promise.race([network, timeout])')
     expect(sw).toContain('return fallbackIndex({ event } as never)')
-    expect(sw).not.toContain('NAV_NETWORK_TIMEOUT_MS')
-    expect(sw).not.toContain('Promise.race([network, timeout])')
   })
 
   it('入口启用静默更新，桌面壳仍走原生更新', () => {

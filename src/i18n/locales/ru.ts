@@ -320,5 +320,10 @@ export const ru = {
   "privacy.byNC": "Add me by NC number",
   "friend.nc.formatHint": "NC numbers are 6-20 characters · check and re-enter",
   "tip.chat.direct.title": "Прямая передача файлов",
-  "tip.chat.direct.body": "Устройства в одной Wi-Fi сети передают напрямую, без сервера; сначала сопрягите другое устройство в разделе Я → Устройства."
+  "tip.chat.direct.body": "Устройства в одной Wi-Fi сети передают напрямую, без сервера; сначала сопрягите другое устройство в разделе Я → Устройства.",
+
+  'meet.setup.useLocation': "Использовать моё местоположение",
+  'meet.setup.locating': "Определение…",
+  'meet.setup.locateOk': "Местоположение задано",
+  'meet.setup.locateFail': "Не удалось, выберите вручную",
 } as const

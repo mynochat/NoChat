@@ -31,10 +31,27 @@ precacheAndRoute(self.__WB_MANIFEST)
 // 首屏壳与 index.html 已由新 SW 预缓存；直接返回缓存，后台再检查 sw.js 更新。
 // 新版本激活后页面会自动静默刷新，因此缓存导航不会把用户留在旧包。
 const fallbackIndex = createHandlerBoundToURL('index.html')
-const instantNavigation = async ({ event }: any) => {
+// 已装 PWA 冷启动：先取网络版 index.html（短超时），避免旧缓存 index 指向已下线的旧 JS；
+// 离线或弱网立即回退预缓存首屏壳。绝不无限等待网络。
+const NAV_NETWORK_TIMEOUT_MS = 800
+const instantNavigation = async ({ request, event }: any) => {
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<null>(resolve => {
+    timer = setTimeout(() => {
+      try { controller?.abort() } catch { /* noop */ }
+      resolve(null)
+    }, NAV_NETWORK_TIMEOUT_MS)
+  })
+  const network = fetch(request, { cache: 'no-store', signal: controller?.signal as AbortSignal | undefined })
+    .then(res => (res && res.ok ? res : null))
+    .catch(() => null)
   try {
-    event?.waitUntil?.(self.registration.update().catch(() => undefined))
-  } catch { /* 老浏览器无 waitUntil */ }
+    const res = await Promise.race([network, timeout])
+    if (res) return res
+  } finally {
+    if (timer) clearTimeout(timer)
+  }
   return fallbackIndex({ event } as never)
 }
 registerRoute(new NavigationRoute(instantNavigation))
