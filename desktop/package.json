@@ -1,7 +1,7 @@
 {
   "name": "nochat-desktop",
   "productName": "NoChat",
-  "version": "0.8.9",
+  "version": "0.8.10",
   "private": true,
   "description": "NoChat Windows 桌面端（本地打包、托盘常驻、离线打开）",
   "main": "main.cjs",

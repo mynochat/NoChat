@@ -9,6 +9,8 @@
 /// <reference lib="webworker" />
 import { precacheAndRoute, createHandlerBoundToURL, cleanupOutdatedCaches } from 'workbox-precaching'
 import { registerRoute, NavigationRoute } from 'workbox-routing'
+import { CacheFirst } from 'workbox-strategies'
+import { CacheableResponsePlugin } from 'workbox-cacheable-response'
 
 declare const self: ServiceWorkerGlobalScope
 
@@ -55,6 +57,15 @@ const instantNavigation = async ({ request, event }: any) => {
   return fallbackIndex({ event } as never)
 }
 registerRoute(new NavigationRoute(instantNavigation))
+
+// 业务 chunk 不进预缓存，首次访问后由运行时缓存补齐；之后离线也能打开已访问页面。
+registerRoute(
+  ({ request, sameOrigin }) => sameOrigin && ['script', 'style', 'image', 'font'].includes(request.destination),
+  new CacheFirst({
+    cacheName: 'nochat-runtime',
+    plugins: [new CacheableResponsePlugin({ statuses: [0, 200] })]
+  })
+)
 
 // ---------- 推送 payload 结构（网关发出） ----------
 interface PushPayload {

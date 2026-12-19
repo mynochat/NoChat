@@ -69,7 +69,28 @@ export default defineConfig({
       },
       // injectManifest 模式：预缓存清单选项挂在 injectManifest 键（不是 workbox）。
       injectManifest: {
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        // 只预缓存秒开必需资源：SW 安装快，首次联网后立刻具备离线冷启动能力。
+        // 其余业务 chunk 由 SW 运行时按需缓存，不拖慢 SW 安装。
+        globPatterns: [
+          'index.html',
+          'assets/index-*.js',
+          'assets/vendor-vue-*.js',
+          'assets/bootstrap-*.js',
+          'assets/bootstrap-*.css',
+          'assets/Identity*.js',
+          'assets/Identity*.css',
+          'assets/MessagesView-*.js',
+          'assets/MessagesView-*.css',
+          'assets/AppMainLayout-*.js',
+          'assets/AppMainLayout-*.css',
+          'assets/PCMainView-*.js',
+          'assets/TabletChatView-*.js',
+          'assets/update-*.js',
+          'nc-logo-vector.svg',
+          'nc-touch-180.png',
+          'nc-manifest-v8.webmanifest',
+          'version.json'
+        ],
         // nochat-seed.html 是离线种子分发文件，不是运行时资源，不进 precache。
         // （此前用 maximumFileSizeToCacheInBytes 提限放它进 precache，injectManifest 后改为直接排除。）
         // 安装用大 PNG（512/180）不进预缓存：只有装到桌面/加主屏时按需取，不拖慢首屏 logo。
