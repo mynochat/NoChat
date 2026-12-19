@@ -1,5 +1,6 @@
 // 把当前版本的 Windows 安装包、blockmap 与 latest.yml 放到 dist/downloads/，
-// 供 GitHub Pages 上的品牌页下载按钮和 electron-updater 自动更新源共同使用。
+// 供 GitHub Pages 品牌页备用下载和 electron-updater 自动更新源使用；
+// latest.yml 里的安装包地址改写为 Gitee 国内高速镜像（绝对 URL），自动更新也从高速镜像下载。
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -40,4 +41,17 @@ for (const name of wanted) {
   fs.copyFileSync(src, dest)
   console.log('STAGED', name, fs.statSync(dest).size)
 }
+// latest.yml 本身留在 GitHub Pages（小文件、读取快），但安装包地址指向 Gitee Release 高速下载。
+const mirrorBase = (process.env.NOCHAT_GITEE_MIRROR || 'https://gitee.com/dkj8/nochat-app/releases/download').replace(/\/+$/, '')
+const fileName = `NoChat-${pkg.version}-Setup-x64.exe`
+const fastUrl = `${mirrorBase}/v${pkg.version}/${fileName}`
+const latestPath = path.join(outDir, 'latest.yml')
+let latest = fs.readFileSync(latestPath, 'utf8')
+latest = latest.replace(/^(\s*- url: ).*$/m, `$1${fastUrl}`).replace(/^path: .*$/m, `path: ${fastUrl}`)
+if (!latest.includes(fastUrl)) {
+  console.error('latest.yml 未找到安装包 url 行，无法改写高速镜像地址')
+  process.exit(1)
+}
+fs.writeFileSync(latestPath, latest, 'utf8')
+console.log('REWRITE latest.yml ->', fastUrl)
 console.log('DONE ->', outDir)

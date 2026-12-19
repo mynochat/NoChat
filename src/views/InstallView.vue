@@ -21,6 +21,9 @@ const route = useRoute()
 const { t } = useI18n()
 const logoSrc = (window as any).__NC_LOGO__ || (import.meta.env.BASE_URL + 'nc-logo-vector.svg')
 const windowsDownloadUrl = `${import.meta.env.BASE_URL}downloads/NoChat-${VERSION}-Setup-x64.exe`
+// 国内高速镜像（Gitee Releases）；fork/自建镜像可通过 window.__NC_WINDOWS_MIRROR__ 覆盖。
+const windowsMirrorBase = (window as any).__NC_WINDOWS_MIRROR__ || 'https://gitee.com/dkj8/nochat-app/releases/download'
+const windowsFastDownloadUrl = `${windowsMirrorBase}/v${VERSION}/NoChat-${VERSION}-Setup-x64.exe`
 
 const installed = ref(false)
 const standalone = ref(false)
@@ -239,7 +242,8 @@ function goInstallGuide() { router.replace('/install?mode=desktop') }
               <button class="pcw-brand__cta" :disabled="busy" @click="onDesktopInstall">
                 {{ busy ? '正在唤起安装…' : (guide.installable ? '安装 NoChat 到这台电脑' : '改用 Chrome / Edge 安装') }}
               </button>
-              <a class="pcw-brand__download" :href="windowsDownloadUrl" download>下载 Windows 安装包（.exe）</a>
+              <a class="pcw-brand__download" :href="windowsFastDownloadUrl" rel="noopener">下载 Windows 安装包（高速镜像 .exe）</a>
+              <a class="pcw-brand__download-alt" :href="windowsDownloadUrl" download>GitHub 备用下载</a>
 
               <button v-if="guide.canOneTap && !showSteps" class="install__link pcw-brand__more" @click="showSteps = true">没弹出安装界面？看手动安装步骤</button>
               <p v-if="note" class="pcw-guide__hint">{{ note }}</p>
@@ -402,6 +406,8 @@ function goInstallGuide() { router.replace('/install?mode=desktop') }
 .pcw-brand__cta:disabled { opacity:.6; cursor:default; }
 .pcw-brand__download { margin-top: 10px; width: 100%; max-width: 420px; height: 42px; display:flex; align-items:center; justify-content:center; border:1px solid #2f6fed; border-radius:12px; color:#2f6fed; text-decoration:none; font-size:14px; font-weight:600; background:#fff; }
 .pcw-brand__download:hover { background:#f2f7ff; }
+.pcw-brand__download-alt { margin-top: 8px; font-size: 12px; color:#7e858f; }
+.pcw-brand__download-alt:hover { color:#2f6fed; }
 .pcw-brand__cta-sub { margin: 8px 0 0; font-size: 12px; color:#7e858f; }
 .pcw-brand__skip { margin-top: 16px; border:0; background:none; color:#2f6fed; font:inherit; font-size:13px; cursor:pointer; }
 .pcw-brand__more { padding: 6px 0; font-size:12px; }

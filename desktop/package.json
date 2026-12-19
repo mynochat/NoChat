@@ -10,8 +10,7 @@
     "smoke": "electron . --smoke",
     "check": "node --check main.cjs",
     "dist:win": "electron-builder --win nsis --x64 --publish never",
-    "stage:win": "node scripts/stage-dist.mjs",
-    "release:win": "npm run dist:win && npm run stage:win"
+    "stage:win": "node scripts/stage-dist.mjs"
   },
   "devDependencies": {
     "electron": "33.4.11",

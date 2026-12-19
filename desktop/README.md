@@ -10,9 +10,16 @@
 - 选择「退出 NoChat」或关机后进程结束，此时没有云端推送服务，重新打开程序后才会继续接收。
 - 默认从安装包内的 `app-dist` 目录加载前端，进入已安装态；本地回环服务只监听 `127.0.0.1`。
 
+## 下载镜像
+
+- 品牌页主按钮指向 Gitee 国内高速镜像：`https://gitee.com/dkj8/nochat-app/releases/download/v<版本>/NoChat-<版本>-Setup-x64.exe`。
+- GitHub Pages 保留同名 GitHub 备用下载：`https://mynochat.github.io/NoChat/downloads/NoChat-<版本>-Setup-x64.exe`。
+- 2026-12-19 实测 0.8.3 安装包：GitHub Pages 单连接约 90–110 KB/s；Gitee 镜像整包约 40 秒（约 2.0 MB/s），且整包 SHA-256 校验一致。
+
 ## 自动升级（无需重新安装）
 
 - 桌面版使用 `electron-updater` 的通用静态源，启动 8 秒后检查一次，之后每 30 分钟检查 `https://mynochat.github.io/NoChat/downloads/latest.yml`。
+- `latest.yml` 是小文件，留在 GitHub Pages；其中安装包地址由 `stage:win` 改写为 Gitee 镜像的绝对 URL，因此自动更新也从高速镜像下载。
 - 发现新版本后自动在后台下载并校验，无需用户再打开下载页或运行安装包。
 - 以下任一情况会自动静默安装新版本并重启：
   1. 窗口已隐藏到托盘且当前不在通话中（约 1 分钟内自动执行）；
@@ -38,17 +45,20 @@ npm start
 # 仓库根目录
 pnpm build
 cd desktop
-npm run release:win
+npm run dist:win
 ```
 
 - `dist:win`：生成 NSIS x64 安装包、blockmap 和 `latest.yml`。
-- `stage:win`：把 `NoChat-<版本>-Setup-x64.exe`、`.blockmap`、`latest.yml` 复制到根目录 `dist/downloads/`，供品牌页下载按钮和自动更新源使用。
+- 先把 `release/NoChat-<版本>-Setup-x64.exe` 与同名 `.exe.blockmap` 上传到 Gitee 仓库 `dkj8/nochat-app` 的 `v<版本>` Release，文件名保持不变。
+- 再执行 `npm run stage:win`：把 `.exe`、`.blockmap`、`latest.yml` 复制到根目录 `dist/downloads/`，并把 `latest.yml` 里的安装包 URL 改写为 Gitee 高速镜像绝对地址。
 - 产物：`desktop/release/NoChat-<版本>-Setup-x64.exe`。
 - 当前安装包未做商业代码签名；Windows SmartScreen 可能提示“未知发布者”，选择“更多信息 → 仍要运行”即可。正式分发前建议配置代码签名证书。
 
 ## 发布新版时的自动更新流程
 
 1. 同步提升根目录与 `desktop/package.json` 的版本号，运行 `node scripts/sync-version.mjs`。
-2. 在根目录执行 `pnpm build`，进入 `desktop/` 执行 `npm run release:win`。
-3. 把根目录 `dist/` 推到 `mc/gh-dist`。
-4. 已安装桌面版会自动读取 `downloads/latest.yml`，后台下载、静默安装并重启，用户无需再次安装。
+2. 在根目录执行 `pnpm build`，进入 `desktop/` 执行 `npm run dist:win`。
+3. 把安装包和同名 `.blockmap` 上传到 Gitee `dkj8/nochat-app` 的 `v<版本>` Release（可使用品牌页高速下载同款地址规则）。
+4. 执行 `npm run stage:win` 生成 `dist/downloads/latest.yml`（安装包地址已指向 Gitee），再把 `dist/` 推到 `mc/gh-dist`。
+5. 已安装桌面版会自动读取 `downloads/latest.yml`，从 Gitee 后台下载、静默安装并重启，用户无需再次安装。
+
