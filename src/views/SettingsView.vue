@@ -273,7 +273,7 @@ onUnmounted(() => { if (relayTimer) clearInterval(relayTimer) })
 <style scoped>
 .s-body { padding: 16px; }
 .nc-page--embedded { display: block; background: transparent; }
-.s-body--embedded { padding: 0; overflow: visible; -webkit-overflow-scrolling: auto; }
+.s-body--embedded { padding: 0; overflow: visible; height: auto; max-height: none; -webkit-overflow-scrolling: auto; }
 .nc-header { min-height: 48px; background: var(--surface); border-bottom: 1px solid var(--row-line); }
 .nc-header__title { font-size: calc(17px * var(--font-scale)); font-weight: 600; color: var(--text); }
 .nc-icon-btn { min-width: 44px; min-height: 44px; color: var(--text); }

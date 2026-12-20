@@ -4,7 +4,7 @@
 // 主源挂了（账号被封/下架）就静默试下一个，全挂则当「无更新」，绝不影响使用。
 
 // 与画布 about-nc 屏「NoChat v0.4.0」对齐（画布是唯一视觉验收源）
-export const VERSION = '0.8.11'
+export const VERSION = '0.8.12'
 
 // 主真源：mynochat 账号（2026-12-11 老板令）。dongkunjian 只是候选之一，不再是唯一命脉。
 export const REPO = 'mynochat/NoChat'
@@ -90,4 +90,3 @@ export function compareVersion(a: string, b: string): number {
   }
   return 0
 }
-

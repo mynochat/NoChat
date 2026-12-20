@@ -141,7 +141,7 @@
 }
 
 * { box-sizing: border-box; }
-html, body, #app { height: 100%; margin: 0; padding: 0; }
+html, body, #app { height: 100%; margin: 0; padding: 0; overflow: hidden; }
 html { -webkit-text-size-adjust: 100%; touch-action: manipulation; }
 body {
   font-family: var(--font-family);
@@ -402,7 +402,7 @@ svg { display: block; flex: none; }
 .nc-page--chat { background: var(--chat-bg); }
 .nc-page--form { background: var(--form-bg); }
 .nc-requests { background: var(--list-bg); }
-.nc-page__body { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.nc-page__body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch; }
 .nc-page__scroll { padding-bottom: var(--space-6); }
 /* 画布口径：二级页 .navbar 高 50 / padding 0 14 / gap 10 / 标题 16-600 居中；
    一级页 .topbar 高 54 / 标题 18-600 居中（用 --top 修饰符）。 */

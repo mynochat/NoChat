@@ -24,11 +24,11 @@ describe('全 SVG 图标门禁', () => {
     expect(bad, `仍有裸 SVG：${bad.join(', ')}`).toEqual([])
   })
 
-  it('图标基座统一 24 视框 / currentColor / 1.8 描边', () => {
+  it('图标基座统一 24 视框 / currentColor / 1.5 描边', () => {
     const icon = read('src/components/NcIcon.vue')
     expect(icon).toContain('viewBox="0 0 24 24"')
     expect(icon).toContain('stroke="currentColor"')
-    expect(icon).toContain('stroke-width="1.8"')
+    expect(icon).toContain('stroke-width="1.5"')
     expect(read('src/styles/theme.css')).not.toContain('.nc-tab--active .nc-tab__icon { fill:')
   })
 

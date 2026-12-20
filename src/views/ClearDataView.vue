@@ -86,7 +86,7 @@ onUnmounted(() => { words.value = [] })
       <!-- 第 3 步：清除成功（设计稿 NC-277 清除成功态） -->
       <template v-if="step === 3">
         <div class="nc-clear-done">
-          <div class="nc-clear-done__ico">✓</div>
+          <div class="nc-clear-done__ico"><NcIcon name="check" :size="30" /></div>
           <h2 class="nc-dev-lead">{{ t('clear.doneTitle') }}</h2>
           <p class="nc-hint nc-u-hint-flush">{{ t('clear.doneDesc') }}</p>
         </div>

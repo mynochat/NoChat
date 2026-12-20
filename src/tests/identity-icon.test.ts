@@ -7,7 +7,7 @@ describe('身份码图标', () => {
   it('使用证件卡 SVG，不再使用抽象钥匙图标', () => {
     const icons = read('src/components/NcIcon.vue')
     expect(icons).toContain("'id-card':")
-    expect(icons).toMatch(/'id-card':\s*\[[^\]]*M4 5h16v14H4z/)
+    expect(icons).toMatch(/'id-card':\s*\[[^\]]*M6 4h12a2 2 0 0 1 2 2v12/)
 
     const me = read('src/views/MeView.vue')
     const nav = read('src/layouts/MeNavList.vue')
