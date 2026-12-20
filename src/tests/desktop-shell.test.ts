@@ -6,12 +6,13 @@ const read = (p: string) => readFileSync(p, 'utf8')
 describe('Windows 桌面安装包与自动升级守卫', () => {
   it('品牌页提供 Windows 安装包下载入口', () => {
     const v = read('src/views/InstallView.vue')
-    expect(v).toMatch(/downloads\/NoChat-\$\{VERSION\}-Setup-x64\.exe/)
     expect(v).toMatch(/gitee\.com\/dkj8\/nochat-app\/releases\/download/)
     expect(v).toMatch(/下载 Windows 安装包（高速镜像 \.exe）/)
-    expect(v).toMatch(/GitHub 备用下载/)
+    expect(v).not.toMatch(/GitHub 备用下载/)
     const stage = read('desktop/scripts/stage-dist.mjs')
     expect(stage).toMatch(/gitee\.com\/dkj8\/nochat-app\/releases\/download/)
+    expect(stage).toMatch(/const latestPath = path\.join\(outDir, 'latest\.yml'\)/)
+    expect(stage).not.toMatch(/fs\.copyFileSync\([^\n]*Setup-x64/)
     expect(stage).toMatch(/latest\.yml/)
   })
 
