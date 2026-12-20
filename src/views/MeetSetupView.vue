@@ -1,10 +1,11 @@
 <script setup lang="ts">
 // 遇见 · 交友设置：自动读取设备定位并映射为预设四级区域；只保存粗略地区，不保存精确坐标。
 import NcIcon from '../components/NcIcon.vue'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '../stores/app'
 import { locateCurrentArea } from '../core/meet-location'
+import { loadImage, cropAvatar, coverSize, type CoverSize } from '../core/avatar'
 import { useI18n } from '../i18n/composables/useI18n'
 
 const router = useRouter()
@@ -23,6 +24,50 @@ const avatarInput = ref<HTMLInputElement | null>(null)
 const locating = ref(false)
 const locateFailed = ref(false)
 const confirmAction = ref<'' | 'revoke' | 'close'>('')
+
+// 遇见头像裁切：与资料编辑同一套拖动/缩放，所见即所得，导出 256 方图。
+const VIEW = 280
+const cropOpen = ref(false)
+const srcImg = ref<HTMLImageElement | null>(null)
+const base = ref<CoverSize>({ w: 0, h: 0 })
+const scale = ref(1)
+const dx = ref(0)
+const dy = ref(0)
+const dragging = ref(false)
+let startX = 0, startY = 0, startDx = 0, startDy = 0
+const dispW = () => base.value.w * scale.value
+const dispH = () => base.value.h * scale.value
+function clampOffset() {
+  dx.value = Math.min(0, Math.max(VIEW - dispW(), dx.value))
+  dy.value = Math.min(0, Math.max(VIEW - dispH(), dy.value))
+}
+function onScale(e: Event) {
+  const prev = scale.value
+  scale.value = Number((e.target as HTMLInputElement).value)
+  const center = VIEW / 2
+  dx.value = center - (center - dx.value) * (scale.value / prev)
+  dy.value = center - (center - dy.value) * (scale.value / prev)
+  clampOffset()
+}
+function pointerDown(e: PointerEvent) {
+  dragging.value = true
+  startX = e.clientX; startY = e.clientY
+  startDx = dx.value; startDy = dy.value
+  ;(e.target as HTMLElement).setPointerCapture?.(e.pointerId)
+}
+function pointerMove(e: PointerEvent) {
+  if (!dragging.value) return
+  dx.value = startDx + (e.clientX - startX)
+  dy.value = startDy + (e.clientY - startY)
+  clampOffset()
+}
+function pointerUp() { dragging.value = false }
+function confirmCrop() {
+  if (!srcImg.value) return
+  avatar.value = cropAvatar(srcImg.value, 256, VIEW, dispW(), dispH(), dx.value, dy.value)
+  cropOpen.value = false
+  flash(t('profile.cropped'))
+}
 
 const status = computed(() => store.meetStatus)
 const online = computed(() => status.value?.status === 'online')
@@ -49,7 +94,9 @@ onMounted(async () => {
     bio.value = card.bio
     tags.value = [...card.tags]
   }
+  window.addEventListener('pointerup', pointerUp)
 })
+onUnmounted(() => window.removeEventListener('pointerup', pointerUp))
 
 async function useMyLocation() {
   if (locating.value) return
@@ -77,30 +124,20 @@ function addTag() {
 function removeTag(tag: string) { tags.value = tags.value.filter(x => x !== tag) }
 
 async function onAvatar(e: Event) {
-  const file = (e.target as HTMLInputElement).files?.[0]
+  const input = e.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
   if (!file) return
-  const dataUrl = await new Promise<string>((resolve, reject) => {
-    const fr = new FileReader()
-    fr.onload = () => resolve(String(fr.result || ''))
-    fr.onerror = () => reject(fr.error)
-    fr.readAsDataURL(file)
-  }).catch(() => '')
-  if (!dataUrl) return
-  // 缩到 256 方图，避免名片事件过大。
-  const img = new Image()
-  img.onload = () => {
-    const size = 256
-    const canvas = document.createElement('canvas')
-    canvas.width = size; canvas.height = size
-    const ctx = canvas.getContext('2d')
-    if (!ctx) { avatar.value = dataUrl; return }
-    const scale = Math.min(img.width / size, img.height / size)
-    const w = img.width / scale, h = img.height / scale
-    ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h)
-    avatar.value = canvas.toDataURL('image/jpeg', 0.8)
-  }
-  img.onerror = () => { avatar.value = dataUrl }
-  img.src = dataUrl
+  try {
+    const img = await loadImage(file)
+    srcImg.value = img
+    base.value = coverSize(img, VIEW)
+    scale.value = 1
+    dx.value = (VIEW - base.value.w) / 2
+    dy.value = (VIEW - base.value.h) / 2
+    clampOffset()
+    cropOpen.value = true
+  } catch { flash(t('profile.imageFail')) }
 }
 
 async function publish() {
@@ -224,6 +261,29 @@ async function doConfirm() {
         <div class="nc-modal__actions">
           <button class="nc-btn nc-btn--ghost" @click="confirmAction = ''">{{ t('common.cancel') }}</button>
           <button class="nc-btn nc-btn--primary" @click="doConfirm">{{ t('common.confirm') }}</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 头像裁切（与资料编辑一致）：拖动 + 双指/滑块缩放 -->
+    <div v-if="cropOpen" class="nc-overlay nc-overlay--center" @click.self="cropOpen = false">
+      <div class="nc-crop">
+        <div class="nc-sheet__title">{{ t('profile.crop.title') }}</div>
+        <p class="nc-hint nc-u-hint-flush nc-u-mb-3">{{ t('profile.crop.hint') }}</p>
+        <div class="nc-crop__stage" :style="{ width: VIEW + 'px', height: VIEW + 'px' }"
+             @pointerdown="pointerDown" @pointermove="pointerMove">
+          <img v-if="srcImg" :src="srcImg.src" :alt="t('profile.crop.alt')" draggable="false"
+               :style="{ position:'absolute', left: dx+'px', top: dy+'px', width: dispW()+'px', height: dispH()+'px', maxWidth:'none', userSelect:'none' }" />
+          <div class="nc-crop__frame"></div>
+        </div>
+        <div class="nc-crop__zoom">
+          <span>{{ t('profile.crop.smaller') }}</span>
+          <input type="range" min="1" max="3" step="0.01" :value="scale" @input="onScale" />
+          <span>{{ t('profile.crop.bigger') }}</span>
+        </div>
+        <div class="nc-btn-stack nc-u-mt-4">
+          <button class="nc-btn nc-btn--primary nc-btn--block" @click="confirmCrop">{{ t('profile.crop.use') }}</button>
+          <button class="nc-btn nc-btn--ghost nc-btn--block" @click="cropOpen = false">{{ t('profile.crop.retake') }}</button>
         </div>
       </div>
     </div>

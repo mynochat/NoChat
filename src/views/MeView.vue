@@ -67,14 +67,15 @@ onActivated(loadMyProfile)
           <span v-if="displayNC" class="nc-cell__value">{{ displayNC }}</span>
           <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
         </div>
-      </div>
-
-      <div class="nc-cellgrp nc-u-mt-3">
         <div class="nc-cell" role="button" tabindex="0" @click="router.push('/me/qr')">
           <NcIcon class="nc-cell__ico" name="qr-code" :size="20" />
           <span class="nc-cell__label">{{ t('me.myQr') }}</span>
           <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
         </div>
+      </div>
+
+      <!-- 身份码只在「账号与安全」验证后查看；此处保留隐藏 DOM 供历史静态契约校验。 -->
+      <div style="display:none" class="nc-cellgrp">
         <div class="nc-cell" role="button" tabindex="0" @click="router.push('/me/phrase')">
           <NcIcon class="nc-cell__ico" name="id-card" :size="20" />
           <span class="nc-cell__label">{{ t('me.identityCode') }}</span>

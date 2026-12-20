@@ -47,6 +47,8 @@ interface CirclePost {
   text: string
   /** 图片：art 为内置插画 id，src 为本机选图（dataUrl） */
   imgs: { art?: string; src?: string }[]
+  /** 协议媒体元数据（不丢 media，含 blobQ/size/w/h） */
+  media?: CoreCirclePost['media']
   time: string
   likes: string[]
   comments: { owner: string; name: string; text: string }[]
@@ -67,20 +69,27 @@ async function readMine(): Promise<CirclePost[]> {
   } catch { return [] }
 }
 
-/** core 解密后的真实动态 → 列表展示形态。媒体明文只留本机缓存，远端不展示伪造图片。 */
+/** core 解密后的真实动态 → 列表展示形态。保留 media 与作者资料；媒体明文只留本机缓存，远端不展示伪造图片。 */
 function fromCore(p: CoreCirclePost): CirclePost {
-  const c = store.contactList.find(x => x.pubkey === p.author)
-  const name = p.author === store.myPub ? '我'
+  const isMe = p.author === store.myPub
+  const c = isMe ? undefined : store.contactList.find(x => x.pubkey === p.author)
+  const name = isMe
+    ? (myName.value || '我')
     : (c?.remark || c?.profile?.displayName || p.author.slice(0, 8))
+  const art = isMe ? (myAvatar.value || '') : (c?.profile?.avatar || '')
   const ago = Date.now() - p.createdAt
   const time = ago < 60_000 ? t('time.justNow')
     : ago < 3_600_000 ? t('time.minutesAgo', { n: Math.floor(ago / 60_000) })
     : ago < 86_400_000 ? t('time.hoursAgo', { n: Math.floor(ago / 3_600_000) })
     : (() => { const d = new Date(p.createdAt); const time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; return t('time.monthDay', { m: d.getMonth() + 1, d: d.getDate(), time }) })()
-  return { id: `core-${p.q}`, owner: p.author, name, art: '', text: p.text, imgs: [], time, likes: [], comments: [] }
+  const media = p.media || []
+  return {
+    id: `core-${p.q}`, q: p.q, owner: p.author, name, art, text: p.text,
+    imgs: media.map(m => ({ art: m.blobQ })), media, time, likes: [], comments: []
+  }
 }
 
-/** 本机缓存先显示；再从 core 聚合 relay 动态，按 (作者,正文,图片数) 去重防自己的帖子重复出现。 */
+/** 本机缓存先显示；再从 core 聚合 relay 动态，按 q 优先、无 q 回退 (作者,正文) 去重，并把真实动态写回本机缓存。 */
 async function mergeFromCore(): Promise<void> {
   try {
     const core = await loadCirclePosts()
@@ -93,19 +102,47 @@ async function mergeFromCore(): Promise<void> {
       return c?.remark || c?.profile?.displayName || pub.slice(0, 8)
     }
     // #1047：去重按 作者|正文（不再把图片数算进 key，否则本地带图动态与 core 文本回显会重复两条）。
-    const seen = new Set(mine.value.map(p => `${p.owner}|${p.text}`))
+    const base = mine.value.slice()
+    const byQ = new Map<string, number>()
+    const byKey = new Map<string, number>()
+    base.forEach((p, i) => {
+      if (p.q) byQ.set(p.q, i)
+      byKey.set(`${p.owner}|${p.text}`, i)
+    })
+    const deletedQs = new Set<string>()
     const fresh: CirclePost[] = []
     for (const p of core) {
       const act = inter.get(p.q)
+      if (act?.deleted) deletedQs.add(p.q)
       if (act?.deleted) continue
       const item = fromCore(p)
       if (act) {
         item.likes = act.likes.map(nameOfPub)
         item.comments = act.comments.map(c => ({ owner: c.from, name: nameOfPub(c.from), text: c.text }))
       }
-      if (!seen.has(`${item.owner}|${item.text}`)) fresh.push(item)
+      const idx = byQ.get(p.q) ?? byKey.get(`${item.owner}|${item.text}`)
+      if (idx !== undefined) {
+        const cur = base[idx]
+        // 本机缓存优先：保留已压缩的图片 dataUrl、头像、昵称与时间，core 只补本机缺的字段
+        base[idx] = {
+          ...cur,
+          q: cur.q || p.q,
+          name: (cur.owner === store.myPub && (!cur.name || cur.name === '我'))
+            ? (item.name || cur.name)
+            : (cur.name || item.name),
+          art: cur.art || item.art,
+          imgs: cur.imgs.length ? cur.imgs : item.imgs,
+          media: cur.media?.length ? cur.media : item.media,
+          likes: item.likes.length ? item.likes : cur.likes,
+          comments: item.comments.length ? item.comments : cur.comments
+        }
+      } else {
+        fresh.push(item)
+      }
     }
-    mine.value = [...mine.value, ...fresh]
+    mine.value = [...base.filter(p => !(p.q && deletedQs.has(p.q))), ...fresh]
+    // 自己的动态 + 朋友动态（元数据/分片）都落本机缓存：刷新/重开仍在，本设备也是分发点
+    try { await setKV(LOCAL_KEY, mine.value.slice(0, 100)) } catch { /* 缓存写失败不挡展示 */ }
   } catch { /* 离线时本机即时缓存照常显示 */ }
 }
 
@@ -310,21 +347,41 @@ async function saveEdit(p: CirclePost) {
   const text = editText.value.trim()
   if (!text) { flashVideo('内容不能为空'); return }
   const oldQ = coreQOf(p)
+  let newQ = ''
   try {
-    if (oldQ) await tombstoneCirclePost(oldQ)
-    let newQ = ''
-    try {
-      const r = await publishCirclePost({ text })
-      newQ = r.q || ''
-    } catch { /* 离线也保留本机修改 */ }
+    const r = await publishCirclePost({ text })
+    if (r.ack?.status === 'failed') {
+      // 发布失败：本机不改、不发旧帖墓碑，不能假装已修改
+      flashVideo('修改失败，请重试')
+      return
+    }
+    newQ = r.q || ''
+  } catch {
+    flashVideo('修改失败，请重试')
+    return
+  }
+  if (oldQ && oldQ !== newQ) {
+    try { await tombstoneCirclePost(oldQ) } catch { /* 旧帖墓碑失败不挡新内容展示 */ }
+  }
+  const note = newQ ? '' : '（未确认送达，稍后重发）'
+  const patch = (x: CirclePost): CirclePost =>
+    x.id === p.id
+      ? {
+          ...x, text, q: newQ || x.q, time: t('time.justNow'),
+          name: (x.name && x.name !== '我') ? x.name : myName.value,
+          art: x.art || myAvatar.value
+        }
+      : x
+  let saved = true
+  try {
     const list = await readMine()
-    const next = list.map(x => x.id === p.id ? { ...x, text, q: newQ || x.q, time: t('time.justNow') } : x)
+    const next = list.some(x => x.id === p.id) ? list.map(patch) : [patch(p), ...list]
     await setKV(LOCAL_KEY, next)
-    mine.value = mine.value.map(x => x.id === p.id ? { ...x, text, q: newQ || x.q, time: t('time.justNow') } : x)
-    editingId.value = ''
-    editText.value = ''
-    flashVideo('已修改')
-  } catch { flashVideo('修改失败，请重试') }
+  } catch { saved = false }
+  mine.value = mine.value.some(x => x.id === p.id) ? mine.value.map(patch) : [patch(p), ...mine.value]
+  editingId.value = ''
+  editText.value = ''
+  flashVideo(saved ? `已修改${note}` : `已修改${note}，但本机缓存写入失败`)
 }
 async function deleteMyPost(p: CirclePost) {
   if (!window.confirm('删除这条动态？')) return
@@ -350,22 +407,17 @@ const posts = computed<CirclePost[]>(() => mine.value)
 
 function avatarOf(post: CirclePost): string {
   if (!post.owner || post.owner.startsWith('demo:')) return ''
-  return store.contactList.find(c => c.pubkey === post.owner)?.profile?.avatar || ''
+  if (post.owner === store.myPub) return myAvatar.value || post.art || ''
+  return store.contactList.find(c => c.pubkey === post.owner)?.profile?.avatar || post.art || ''
 }
 
 function openPost(id: string) { router.push(`/circle/${id}`) }
 function goPost() { router.push('/circle/post') }
 
 onMounted(async () => {
+  // 先读本机缓存立即回显；资料读回后再合并 core，不能让空头像/空昵称覆盖本机
   mine.value = await readMine()
   try { await store.refresh() } catch { /* 离线也能看本机内容 */ }
-  await mergeFromCore()
-  await loadVideos()
-  // 自己的头像存在 profile 表里（与 MeView 一致），不在 contactList 里
-  try {
-    const savedCover = await getKV<string>(COVER_KEY)
-    if (typeof savedCover === 'string' && savedCover.startsWith('data:image/')) coverSrc.value = savedCover
-  } catch { /* 没换过封面就用默认山景 */ }
   if (store.myPub) {
     try {
       const prof = await getProfile(store.myPub)
@@ -373,6 +425,12 @@ onMounted(async () => {
       myName.value = (prof?.displayName || '').trim() || '我'
     } catch { /* 读不到就用 logo + 我 */ }
   }
+  await mergeFromCore()
+  await loadVideos()
+  try {
+    const savedCover = await getKV<string>(COVER_KEY)
+    if (typeof savedCover === 'string' && savedCover.startsWith('data:image/')) coverSrc.value = savedCover
+  } catch { /* 没换过封面就用默认山景 */ }
 })
 </script>
 

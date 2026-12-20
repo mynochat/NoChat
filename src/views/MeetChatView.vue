@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // 遇见 · 临时对话（E-F / v1.1）：最后一条消息起 7 天；名片 24h 到期不影响对话。
 import NcIcon from '../components/NcIcon.vue'
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAppStore } from '../stores/app'
 import { compressImageToBudget } from '../core/image'
@@ -26,6 +26,14 @@ const confirmAction = ref<'' | 'end' | 'forget'>('')
 const listEl = ref<HTMLElement | null>(null)
 const showEmoji = ref(false)
 const imageInput = ref<HTMLInputElement | null>(null)
+const inputEl = ref<HTMLTextAreaElement | null>(null)
+const INPUT_MIN_HEIGHT = 40
+const INPUT_MAX_HEIGHT = 120
+const sending = ref(false)
+const followBottom = ref(true)
+let composing = false
+let lastCompositionEnd = 0
+let toastTimer: ReturnType<typeof setTimeout> | null = null
 // MEET-35：图片发送进度（本地压缩 % + 投递中），失败气泡可点「重试」。
 const imgPercent = ref(0)
 const imgPhase = ref<'' | 'compress' | 'upload'>('')
@@ -41,15 +49,77 @@ const gone = computed(() => !loading.value && !chat.value && !!profile.value && 
 
 function flash(msg: string) {
   toast.value = msg
-  setTimeout(() => { if (toast.value === msg) toast.value = '' }, 3000)
+  if (toastTimer) clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => { if (toast.value === msg) toast.value = '' }, 3000)
 }
 function timeOf(ts: number): string {
   const d = new Date(ts)
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 }
-async function scrollBottom() {
+/** 输入框随内容自动增高（40px → 120px），超过上限后才允许内部滚动，滚动条始终隐藏 */
+function autoResize() {
+  const el = inputEl.value
+  if (!el) return
+  el.style.height = 'auto'
+  const needed = el.scrollHeight > 0 ? el.scrollHeight + 2 : INPUT_MIN_HEIGHT
+  const next = Math.min(INPUT_MAX_HEIGHT, Math.max(INPUT_MIN_HEIGHT, needed))
+  el.style.height = `${next}px`
+  el.style.overflowY = needed > INPUT_MAX_HEIGHT ? 'auto' : 'hidden'
+}
+
+function onCompositionStart() { composing = true }
+function onCompositionEnd() {
+  composing = false
+  lastCompositionEnd = Date.now()
+  void nextTick(autoResize)
+}
+
+/** 微信手感：Enter 发送、Shift+Enter 换行；输入法组合期（含 Safari 的 229）只确认候选词 */
+function onInputKeydown(e: KeyboardEvent) {
+  if (e.key !== 'Enter') return
+  if (e.isComposing || composing || e.keyCode === 229 || Date.now() - lastCompositionEnd < 80) return
+  if (e.shiftKey) return
+  e.preventDefault()
+  void send()
+}
+
+function onDraftInput(e?: Event) {
+  const el = e?.target as HTMLTextAreaElement | null
+  const value = el && typeof el.value === 'string' ? el.value : draft.value
+  if (value.trim()) showEmoji.value = false
+  autoResize()
+}
+
+watch(draft, () => { void nextTick(autoResize) })
+
+function onListScroll() {
+  const el = listEl.value
+  if (!el) return
+  followBottom.value = el.scrollHeight - el.scrollTop - el.clientHeight < 60
+}
+
+/** 只有用户处在“跟随最新消息”位置时才滚动；自己发送或切换会话时强制滚到底部 */
+async function scrollBottom(force = false) {
   await nextTick()
-  if (listEl.value) listEl.value.scrollTop = listEl.value.scrollHeight
+  if (force) followBottom.value = true
+  const el = listEl.value
+  if (el && followBottom.value) el.scrollTop = el.scrollHeight
+}
+
+function focusInput() {
+  const el = inputEl.value
+  if (!el) return
+  try {
+    el.focus()
+    el.setSelectionRange(el.value.length, el.value.length)
+  } catch { /* 某些环境不支持选区 */ }
+}
+
+/** 发送失败时只在草稿仍为空的情况下回填，避免覆盖用户刚输入的新内容 */
+function restoreDraft(text: string) {
+  if (draft.value) return
+  draft.value = text
+  void nextTick(() => { autoResize(); focusInput() })
 }
 
 onMounted(async () => {
@@ -57,7 +127,17 @@ onMounted(async () => {
   profile.value = (await store.meetProfile(tempPub.value)) || null
   await store.meetMarkChatSeen(tempPub.value)
   loading.value = false
-  await scrollBottom()
+  await scrollBottom(true)
+})
+
+watch(
+  () => (chat.value?.messages || []).map(m => m.id).join(','),
+  () => { void scrollBottom() },
+)
+watch(tempPub, () => { followBottom.value = true })
+
+onUnmounted(() => {
+  if (toastTimer) clearTimeout(toastTimer)
 })
 
 function openProfile() {
@@ -66,37 +146,46 @@ function openProfile() {
 
 async function send() {
   const text = draft.value.trim()
-  if (!text || busy.value) return
-  busy.value = true
+  if (!text || busy.value || sending.value) return
+  sending.value = true
+  draft.value = ''
+  showEmoji.value = false
+  void nextTick(autoResize)
   try {
     const msg = await store.meetSendMessage(tempPub.value, text, { type: 'text' })
-    if (!msg) { flash(t('meet.chat.sendFail')); return }
-    draft.value = ''
-    showEmoji.value = false
-    await scrollBottom()
+    if (!msg) {
+      flash(t('meet.chat.sendFail'))
+      restoreDraft(text)
+      return
+    }
+    await scrollBottom(true)
     if (msg.status === 'failed') flash(t('meet.chat.sendFail'))
-  } catch { flash(t('meet.chat.sendFail')) }
-  finally { busy.value = false }
+  } catch {
+    flash(t('meet.chat.sendFail'))
+    restoreDraft(text)
+  } finally {
+    sending.value = false
+  }
 }
 
 async function sendEmoji(emoji: string) {
-  if (busy.value) return
-  busy.value = true
+  if (busy.value || sending.value) return
+  sending.value = true
   showEmoji.value = false
   try {
     const msg = await store.meetSendMessage(tempPub.value, emoji, { type: 'emoji' })
     if (!msg) { flash(t('meet.chat.sendFail')); return }
-    await scrollBottom()
+    await scrollBottom(true)
     if (msg.status === 'failed') flash(t('meet.chat.sendFail'))
   } catch { flash(t('meet.chat.sendFail')) }
-  finally { busy.value = false }
+  finally { sending.value = false }
 }
 
 async function onImage(e: Event) {
   const input = e.target as HTMLInputElement
   const file = input.files?.[0]
   input.value = ''
-  if (!file || busy.value) return
+  if (!file || busy.value || sending.value) return
   busy.value = true
   imgPercent.value = 0
   imgPhase.value = 'compress'
@@ -115,7 +204,7 @@ async function onImage(e: Event) {
     })
     imgPercent.value = 100
     if (!msg) { flash(t('meet.chat.sendFail')); return }
-    await scrollBottom()
+    await scrollBottom(true)
     if (msg.status === 'failed') flash('发送失败，可点气泡上的重试')
   } catch { flash(t('meet.chat.sendFail')) }
   finally { busy.value = false; imgPhase.value = ''; imgPercent.value = 0 }
@@ -131,7 +220,7 @@ async function retry(msgId: string) {
     if (r === 'sent') flash('已重新发送')
     else if (r === 'missing') flash('这条消息没有待重试记录')
     else flash('还是发不出去，检查一下网络')
-    await scrollBottom()
+    await scrollBottom(true)
   } catch { flash(t('meet.chat.sendFail')) }
   finally { retrying.value = '' }
 }
@@ -187,7 +276,7 @@ async function doConfirm() {
     </div>
 
     <template v-else>
-      <div ref="listEl" class="nc-meet-chat__messages">
+      <div ref="listEl" class="nc-meet-chat__messages" @scroll.passive="onListScroll">
         <div v-if="!chat?.messages.length" class="nc-meet-chat__empty">{{ t('meet.chat.empty') }}</div>
         <div
           v-for="m in chat?.messages || []"
@@ -226,8 +315,19 @@ async function doConfirm() {
             <NcIcon name="image" :size="24" />
             <input ref="imageInput" type="file" accept="image/*" class="nc-u-hidden" @change="onImage" />
           </label>
-          <input v-model="draft" class="nc-input" maxlength="500" :placeholder="t('meet.chat.placeholder')" @keyup.enter="send" />
-          <button class="nc-btn nc-btn--primary" :disabled="busy || !draft.trim()" @click="send">{{ t('meet.chat.send') }}</button>
+          <textarea
+            ref="inputEl"
+            v-model="draft"
+            class="nc-input nc-meet-chat__input"
+            rows="1"
+            maxlength="500"
+            :placeholder="t('meet.chat.placeholder')"
+            @input="onDraftInput"
+            @keydown="onInputKeydown"
+            @compositionstart="onCompositionStart"
+            @compositionend="onCompositionEnd"
+          ></textarea>
+          <button class="nc-btn nc-btn--primary" :disabled="busy || sending || !draft.trim()" @click="send">{{ t('meet.chat.send') }}</button>
         </div>
         <div v-if="showEmoji" class="nc-meet-chat__emoji">
           <button v-for="e in EMOJIS" :key="e" type="button" @click="sendEmoji(e)">{{ e }}</button>
@@ -286,8 +386,18 @@ async function doConfirm() {
 .nc-meet-chat__progress-label { flex: none; color: var(--text-tertiary); font-size: var(--font-xs); }
 .nc-meet-chat__progress-track { flex: 1; height: 3px; border-radius: 2px; background: var(--surface-tint); overflow: hidden; }
 .nc-meet-chat__progress-track i { display: block; height: 100%; background: var(--primary); transition: width .15s linear; }
-.nc-meet-chat__row { display: flex; align-items: center; gap: var(--space-2); }
-.nc-meet-chat__row .nc-input { flex: 1; min-width: 0; }
+.nc-meet-chat__row { display: flex; align-items: flex-end; gap: var(--space-2); }
+.nc-meet-chat__row .nc-meet-chat__input {
+  flex: 1; min-width: 0; height: 40px; min-height: 40px; max-height: 120px;
+  padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--surface); color: var(--text); resize: none;
+  font-family: inherit; font-size: calc(15px * var(--font-scale)); line-height: 1.4;
+  outline: none; box-sizing: border-box; overflow-y: hidden;
+  -webkit-appearance: none; appearance: none; scrollbar-width: none; -ms-overflow-style: none;
+  transition: border-color .15s ease, background .15s ease;
+}
+.nc-meet-chat__input::-webkit-scrollbar { display: none; width: 0; height: 0; }
+.nc-meet-chat__input:focus { border-color: var(--border-strong); background: var(--surface); outline: none; }
 .nc-meet-chat__emoji { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; margin-top: var(--space-2); padding: var(--space-2); border: 1px solid var(--row-line); border-radius: var(--radius-sm); background: var(--surface-tint); }
 .nc-meet-chat__emoji button { min-height: 36px; border: 0; border-radius: var(--radius-sm); background: transparent; font-size: calc(20px * var(--font-scale)); cursor: pointer; }
 .nc-meet-chat__emoji button:active { background: var(--surface); }

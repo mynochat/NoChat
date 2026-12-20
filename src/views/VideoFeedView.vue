@@ -4,10 +4,16 @@
 import NcIcon from '../components/NcIcon.vue'
 import ShareSheet from '../components/ShareSheet.vue'
 import VideoCommentsSheet from '../components/VideoCommentsSheet.vue'
+import VideoPickerSheet from '../components/VideoPickerSheet.vue'
+import VideoTooLargeDialog from '../components/VideoTooLargeDialog.vue'
 import { nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAppStore } from '../stores/app'
-import { fetchPublicVideos, publishCircleVideoLink, type CircleVideo } from '../core/circle-video'
+import {
+  fetchPublicVideos, publishCircleVideo, readLocalVideos, getLocalVideoBlob,
+  VIDEO_MAX_BYTES, type CircleVideo
+} from '../core/circle-video'
+import { captureVideoCover } from '../core/video-cover'
 import { listFollows, toggleFollow } from '../core/video-follows'
 import { setCircleLike, listPublicVideoComments } from '../core/circle'
 import { getKV, setKV } from '../core/db'
@@ -39,6 +45,14 @@ const shareOpen = ref(false)
 const shareVideo = ref<CircleVideo | null>(null)
 const commentsOpen = ref(false)
 const commentQ = ref('')
+const pickerVisible = ref(false)
+const pickerMode = ref<'menu' | 'gallery'>('menu')
+const tooLarge = ref<{ fileName: string; sizeBytes: number } | null>(null)
+const pendingPublish = ref<{ blob: Blob; durationSec: number } | null>(null)
+const captionDraft = ref('')
+const captionOpen = ref(false)
+const publishing = ref(false)
+const videoCovers = ref<Record<string, string>>({})
 
 const itemEls = new Map<string, HTMLElement>()
 const videoEls = new Map<string, HTMLVideoElement>()
@@ -49,6 +63,8 @@ let burstTimer: ReturnType<typeof setTimeout> | null = null
 let toastTimer: ReturnType<typeof setTimeout> | null = null
 let lastTapAt = 0
 let lastTapQ = ''
+const localUrlCache = new Map<string, string>()
+let loadSeq = 0
 
 const shown = ref<CircleVideo[]>([])
 
@@ -81,22 +97,84 @@ function plainCaption(caption: string): string {
 }
 
 // ---------- 数据 ----------
+function localUrlFor(q: string, blob: Blob): string {
+  const hit = localUrlCache.get(q)
+  if (hit) return hit
+  const url = URL.createObjectURL(blob)
+  localUrlCache.set(q, url)
+  return url
+}
+
+/** 本机已发布的公开视频优先回显：直接读本地 blob，不等转话站往返。 */
+async function loadLocalPublicVideos(): Promise<CircleVideo[]> {
+  let rows: CircleVideo[] = []
+  try { rows = await readLocalVideos() } catch { rows = [] }
+  const out: CircleVideo[] = []
+  for (const v of rows) {
+    if (v.visibility !== 'public') continue
+    const entry: CircleVideo = { ...v, cachedFrom: 'self' }
+    if (!entry.localUrl) {
+      try {
+        const blob = await getLocalVideoBlob(v.q)
+        if (blob && blob.size > 0) entry.localUrl = localUrlFor(v.q, blob)
+      } catch { /* 本地缓存读不出时退回远端 */ }
+    }
+    if (entry.localUrl || entry.remoteUrl) out.push(entry)
+  }
+  return out.sort((a, b) => b.createdAt - a.createdAt)
+}
+
 async function load() {
+  const seq = ++loadSeq
   loading.value = true
+  let local: CircleVideo[] = []
   try {
     follows.value = await listFollows()
     try { const saved = await getKV<string>('video:feed-sort'); if (saved === 'hot' || saved === 'latest') sortMode.value = saved } catch { /* 默认最新 */ }
-    try { videos.value = await fetchPublicVideos({ ttlMs: 3000 }) }
-    catch { videos.value = [] }
-  } finally {
+    local = await loadLocalPublicVideos()
+  } catch { /* 本地状态失败不阻塞远端 */ }
+  if (seq !== loadSeq) return
+  if (local.length) {
+    videos.value = local
+    refreshShown()
     loading.value = false
+    await nextTick()
+    setupObserver()
+    setCurrent(0)
+    void loadVideoCovers(seq)
   }
+  let remote: CircleVideo[] = []
+  try {
+    remote = await fetchPublicVideos({ ttlMs: 3000 })
+  } catch { remote = [] }
+  if (seq !== loadSeq) return
+  // 本机优先：同一 q 已有本地副本时保留本地 object URL，不被远端结果覆盖。
+  const merged = new Map<string, CircleVideo>()
+  for (const v of local) merged.set(v.q, v)
+  for (const v of remote) if (!merged.has(v.q)) merged.set(v.q, v)
+  videos.value = Array.from(merged.values()).sort((a, b) => b.createdAt - a.createdAt)
+  loading.value = false
   refreshShown()
   await Promise.all([loadLikeStats(), loadCommentCounts()])
+  if (seq !== loadSeq) return
   if (sortMode.value === 'hot') refreshShown()
   await nextTick()
   setupObserver()
   await jumpToQuery()
+  void loadVideoCovers(seq)
+}
+
+/** 抓取首帧封面做 poster；失败返回空串，不影响播放。 */
+async function loadVideoCovers(seq: number) {
+  for (const v of shown.value) {
+    if (seq !== loadSeq) return
+    const src = v.localUrl || v.remoteUrl || ''
+    if (!src || videoCovers.value[v.q]) continue
+    try {
+      const cover = await captureVideoCover(src)
+      if (cover && seq === loadSeq) videoCovers.value = { ...videoCovers.value, [v.q]: cover }
+    } catch { /* 无封面就用视频首帧 */ }
+  }
 }
 
 async function loadLikeStats() {
@@ -142,16 +220,65 @@ async function jumpToQuery() {
   setCurrent(idx)
 }
 
-async function publish() {
-  const url = window.prompt(t('circle.video.linkPrompt'))
-  if (!url) return
-  if (!/^https?:\/\//i.test(url.trim())) { flash(t('circle.video.linkInvalid')); return }
-  const caption = window.prompt(t('video.feed.captionPrompt')) || ''
+function publish() {
+  pickerMode.value = 'menu'
+  pickerVisible.value = true
+}
+
+function onPicked(blob: Blob, durationSec: number) {
+  pickerVisible.value = false
+  if (!blob || blob.size <= 0) { flash(t('circle.video.failed')); return }
+  if (blob.size > VIDEO_MAX_BYTES) {
+    const file = blob as File
+    tooLarge.value = { fileName: (file && file.name) || '这个视频', sizeBytes: blob.size }
+    return
+  }
+  pendingPublish.value = { blob, durationSec }
+  captionDraft.value = ''
+  captionOpen.value = true
+}
+
+function closeCaption() {
+  if (publishing.value) return
+  captionOpen.value = false
+  pendingPublish.value = null
+  captionDraft.value = ''
+}
+
+async function confirmPublish() {
+  const job = pendingPublish.value
+  if (!job || publishing.value) return
+  publishing.value = true
   try {
-    await publishCircleVideoLink({ url: url.trim(), mime: 'video/mp4', caption, visibility: 'public' })
-    await load()
+    const res = await publishCircleVideo(job.blob, {
+      durationSec: job.durationSec,
+      caption: captionDraft.value.trim(),
+      visibility: 'public'
+    })
+    if (res.video.localUrl) { try { URL.revokeObjectURL(res.video.localUrl) } catch { /* 已释放 */ } }
+    captionOpen.value = false
+    pendingPublish.value = null
+    captionDraft.value = ''
     flash(t('circle.video.posted'))
-  } catch { flash(t('circle.video.failed')) }
+    void load().catch(() => { /* 列表刷新失败不影响已发布结果 */ })
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : ''
+    if (/too large/i.test(msg) || job.blob.size > VIDEO_MAX_BYTES) flash(t('circle.video.tooLarge'))
+    else flash(t('circle.video.failed'))
+  } finally {
+    publishing.value = false
+  }
+}
+
+function replaceTooLarge() {
+  tooLarge.value = null
+  pickerMode.value = 'gallery'
+  pickerVisible.value = true
+}
+
+function trimTooLarge() {
+  tooLarge.value = null
+  flash('请先在相册或剪辑工具里把视频剪到 15 MB 以内')
 }
 
 // ---------- 播放 ----------
@@ -336,11 +463,14 @@ onMounted(async () => {
   await load()
 })
 onBeforeUnmount(() => {
+  loadSeq++
   observer?.disconnect()
   if (tapTimer) clearTimeout(tapTimer)
   if (burstTimer) clearTimeout(burstTimer)
   if (toastTimer) clearTimeout(toastTimer)
   for (const el of videoEls.values()) el.pause()
+  for (const url of localUrlCache.values()) { try { URL.revokeObjectURL(url) } catch { /* 已释放 */ } }
+  localUrlCache.clear()
 })
 </script>
 
@@ -353,7 +483,10 @@ onBeforeUnmount(() => {
       >
         <div class="vf-media" @click="onSurfaceTap(v)">
           <video
-            v-if="v.remoteUrl" :src="v.remoteUrl" :ref="(el) => setVideoEl(v.q, el)"
+            v-if="v.localUrl || v.remoteUrl"
+            :src="v.localUrl || v.remoteUrl"
+            :poster="videoCovers[v.q] || undefined"
+            :ref="(el) => setVideoEl(v.q, el)"
             playsinline loop preload="metadata" :muted="muted"
             @timeupdate="onTime(v, $event)"
           ></video>
@@ -449,6 +582,43 @@ onBeforeUnmount(() => {
       :open="commentsOpen" :q="commentQ"
       @close="commentsOpen = false" @updated="onCommentCount" @toast="flash"
     />
+
+    <VideoPickerSheet
+      v-if="pickerVisible"
+      :initial-mode="pickerMode"
+      :allow-link="false"
+      @publish="onPicked"
+      @close="pickerVisible = false"
+    />
+    <VideoTooLargeDialog
+      v-if="tooLarge"
+      :file-name="tooLarge.fileName"
+      :size-bytes="tooLarge.sizeBytes"
+      @replace="replaceTooLarge"
+      @trim="trimTooLarge"
+      @close="tooLarge = null"
+    />
+    <div v-if="captionOpen" class="vf-caption-scrim" @click.self="closeCaption">
+      <section class="vf-caption" role="dialog" aria-modal="true" :aria-label="t('video.feed.publish')">
+        <div class="vf-caption__head">
+          <span>{{ t('video.feed.publish') }}</span>
+          <button type="button" class="vf-caption__x" :aria-label="t('common.close')" :disabled="publishing" @click="closeCaption">
+            <NcIcon name="x" :size="20" />
+          </button>
+        </div>
+        <textarea
+          v-model="captionDraft" class="vf-caption__input" maxlength="1000" rows="3"
+          :placeholder="t('video.feed.captionPrompt')" :disabled="publishing"
+        ></textarea>
+        <div class="vf-caption__foot">
+          <span class="vf-caption__count">{{ captionDraft.length }}/1000</span>
+          <button type="button" class="vf-caption__btn" :disabled="publishing" @click="closeCaption">{{ t('common.cancel') }}</button>
+          <button type="button" class="vf-caption__btn is-primary" :disabled="publishing" @click="confirmPublish">
+            {{ publishing ? t('common.loading') : t('video.feed.publish') }}
+          </button>
+        </div>
+      </section>
+    </div>
 
     <div v-if="toast" class="vf-toast">{{ toast }}</div>
   </section>
@@ -560,6 +730,38 @@ onBeforeUnmount(() => {
   transform: translateX(-50%); padding: 8px 14px; border-radius: 8px;
   background: var(--toast-bg); color: var(--toast-ink); font-size: calc(13px * var(--font-scale)); white-space: nowrap;
 }
+.vf-caption-scrim {
+  position: fixed; inset: 0; z-index: 75;
+  display: flex; align-items: flex-end; justify-content: center;
+  background: var(--overlay-scrim);
+}
+.vf-caption {
+  width: 100%; max-width: 560px;
+  padding: 12px 16px calc(14px + env(safe-area-inset-bottom));
+  background: var(--surface); color: var(--text);
+  border-top: 1px solid var(--border);
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+}
+.vf-caption__head { display: flex; align-items: center; justify-content: space-between; height: 36px; font-size: calc(15px * var(--font-scale)); font-weight: 600; }
+.vf-caption__x { width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: transparent; color: var(--text-secondary); cursor: pointer; }
+.vf-caption__input {
+  width: 100%; box-sizing: border-box; min-height: 84px; margin-top: 6px; padding: 10px 12px;
+  border: 1px solid var(--border); border-radius: var(--radius-xs);
+  background: var(--surface-tint); color: var(--text);
+  font: inherit; font-size: calc(15px * var(--font-scale)); line-height: 1.5; resize: none;
+}
+.vf-caption__input::placeholder { color: var(--text-tertiary); }
+.vf-caption__foot { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.vf-caption__count { margin-right: auto; font-size: calc(12px * var(--font-scale)); color: var(--text-tertiary); }
+.vf-caption__btn {
+  min-width: 78px; min-height: 40px; padding: 0 14px;
+  border: 1px solid var(--border); border-radius: var(--radius-xs);
+  background: var(--surface); color: var(--text-secondary);
+  font-size: calc(14px * var(--font-scale)); cursor: pointer;
+}
+.vf-caption__btn.is-primary { border-color: var(--primary); background: var(--primary); color: var(--on-primary); font-weight: 600; }
+.vf-caption__btn:disabled { opacity: .55; cursor: default; }
+
 @media (prefers-reduced-motion: reduce) {
   .vf-progress span { transition: none; }
   .vf-burst svg { animation-duration: .01ms; }

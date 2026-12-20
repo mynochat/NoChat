@@ -14,7 +14,7 @@ import NcEmptyState from '../components/NcEmptyState.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '../stores/app'
-import { getKV, getProfile } from '../core/db'
+import { getKV, getProfile, setKV } from '../core/db'
 import { loadCirclePosts, fetchCircleInteractions, type CirclePost as CoreCirclePost } from '../core/circle'
 
 const router = useRouter()
@@ -56,6 +56,7 @@ interface CirclePost {
   art: string
   text: string
   imgs: { art?: string; src?: string }[]
+  media?: CoreCirclePost['media']
   time: string
   likes: string[]
   comments: { owner: string; name: string; text: string }[]
@@ -84,14 +85,19 @@ function timeOf(ts: number): string {
   return `${d.getMonth() + 1}月${d.getDate()}日 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 }
 
-/** core 解密并验签后的真实动态 → 列表展示形态。媒体明文只留本机缓存，远端不展示伪造图片。 */
+/** core 解密并验签后的真实动态 → 列表展示形态。保留 media 与作者信息，媒体明文只留本机缓存。 */
 function fromCore(p: CoreCirclePost): CirclePost {
-  const c = store.contactList.find(x => x.pubkey === p.author)
-  const name = p.author === store.myPub ? '我'
+  const isMe = p.author === store.myPub
+  const c = isMe ? undefined : store.contactList.find(x => x.pubkey === p.author)
+  const name = isMe
+    ? (myName.value || '我')
     : (c?.remark || c?.profile?.displayName || p.author.slice(0, 8))
+  const art = isMe ? (myAvatar.value || '') : (c?.profile?.avatar || '')
+  const media = p.media || []
   return {
-    id: `core-${p.q}`, q: p.q, owner: p.author, name, art: '', text: p.text,
-    imgs: [], time: timeOf(p.createdAt), likes: [], comments: []
+    id: `core-${p.q}`, q: p.q, owner: p.author, name, art, text: p.text,
+    imgs: media.map(m => ({ art: m.blobQ })), media,
+    time: timeOf(p.createdAt), likes: [], comments: []
   }
 }
 
@@ -99,19 +105,37 @@ const localPosts = ref<CirclePost[]>([])
 const corePosts = ref<CirclePost[]>([])
 const scope = ref<'all' | 'mine'>('all')
 const myAvatar = ref('')
+const myName = ref('我')
 
 const meAvatar = computed(() => myAvatar.value || logoSrc)
 
-/** 按 (作者, 正文) 去重：本机即时缓存与 core 回显不重复展示。 */
+/** 按 q 优先、无 q 回退 (作者, 正文) 去重；先到的本机缓存优先，后到的 core 只补空字段。 */
 function mergePosts(list: CirclePost[]): CirclePost[] {
-  const seen = new Set<string>()
+  const byQ = new Map<string, number>()
+  const byKey = new Map<string, number>()
   const out: CirclePost[] = []
   for (const p of list) {
     if (!p || typeof p.text !== 'string') continue
     const key = `${p.owner}|${p.text}`
-    if (seen.has(key)) continue
-    seen.add(key)
-    out.push(p)
+    const idx = p.q && byQ.has(p.q) ? byQ.get(p.q) : byKey.get(key)
+    if (idx !== undefined) {
+      const cur = out[idx]
+      out[idx] = {
+        ...cur,
+        name: cur.name || p.name,
+        art: cur.art || p.art,
+        imgs: cur.imgs?.length ? cur.imgs : p.imgs,
+        media: cur.media?.length ? cur.media : p.media,
+        likes: cur.likes?.length ? cur.likes : p.likes,
+        comments: cur.comments?.length ? cur.comments : p.comments,
+        q: cur.q || p.q
+      }
+      if (out[idx].q) byQ.set(out[idx].q as string, idx)
+      continue
+    }
+    const i = out.push(p) - 1
+    if (p.q) byQ.set(p.q, i)
+    byKey.set(key, i)
   }
   return out
 }
@@ -121,8 +145,9 @@ const minePosts = computed<CirclePost[]>(() => allPosts.value.filter(p => !p.own
 const posts = computed<CirclePost[]>(() => (scope.value === 'mine' ? minePosts.value : allPosts.value))
 
 function avatarOf(post: CirclePost): string {
-  if (!post.owner) return ''
-  return store.contactList.find(c => c.pubkey === post.owner)?.profile?.avatar || ''
+  if (!post.owner || post.owner.startsWith('demo:')) return ''
+  if (post.owner === store.myPub) return myAvatar.value || post.art || ''
+  return store.contactList.find(c => c.pubkey === post.owner)?.profile?.avatar || post.art || ''
 }
 
 function openPost(id: string) { router.push(`/circle/${id}`) }
@@ -145,9 +170,10 @@ async function mergeFromCore(): Promise<void> {
       return c?.remark || c?.profile?.displayName || pub.slice(0, 8)
     }
     const out: CirclePost[] = []
+    const deletedQs = new Set<string>()
     for (const p of core) {
       const act = interactions.get(p.q)
-      if (act?.deleted) continue
+      if (act?.deleted) { deletedQs.add(p.q); continue }
       const item = fromCore(p)
       if (act) {
         item.likes = act.likes.map(nameOfPub)
@@ -156,6 +182,13 @@ async function mergeFromCore(): Promise<void> {
       out.push(item)
     }
     corePosts.value = out
+    // 本机已发 + 朋友动态统一落本机缓存：刷新/重开仍在，本设备也作为分发点缓存
+    const merged = mergePosts([
+      ...localPosts.value.filter(p => !(p.q && deletedQs.has(p.q))),
+      ...out
+    ])
+    localPosts.value = merged
+    try { await setKV(LOCAL_KEY, merged.slice(0, 100)) } catch { /* 配额不足不挡展示 */ }
   } catch {
     corePosts.value = []
     // 离线时本机即时缓存照常显示，不拿示例数据补位
@@ -163,10 +196,14 @@ async function mergeFromCore(): Promise<void> {
 }
 
 onMounted(async () => {
-  try { await store.refresh() } catch { /* 离线也能看本机内容 */ }
   localPosts.value = await readMine()
+  try { await store.refresh() } catch { /* 离线也能看本机内容 */ }
   if (store.myPub) {
-    try { myAvatar.value = (await getProfile(store.myPub))?.avatar || '' } catch { /* 读不到就用 logo */ }
+    try {
+      const prof = await getProfile(store.myPub)
+      myAvatar.value = prof?.avatar || ''
+      myName.value = (prof?.displayName || '').trim() || '我'
+    } catch { /* 读不到就用 logo */ }
   }
   await mergeFromCore()
 })

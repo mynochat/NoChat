@@ -37,6 +37,19 @@ async function copyBrandUrl() {
   }
 }
 
+/** 把 NoChat 分享给好友：优先系统分享，不支持/取消则回落复制链接。 */
+async function shareBrand() {
+  if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+    try {
+      await navigator.share({ title: 'NoChat', url: brandUrl })
+      return
+    } catch (e) {
+      if (e instanceof DOMException && e.name === 'AbortError') return
+    }
+  }
+  await copyBrandUrl()
+}
+
 function flash(msg: string) {
   toast.value = msg
   setTimeout(() => { if (toast.value === msg) toast.value = '' }, 3000)
@@ -105,11 +118,11 @@ onMounted(() => {
       <div class="a-brand">
         <div v-if="brandQr" class="a-brand__qr"><img :src="brandQr" :alt="brandUrl" /></div>
         <div class="a-brand__meta">
-          <div class="a-brand__label">NoChat 品牌页</div>
+          <div class="a-brand__label">{{ t('about.share') }}</div>
           <div class="a-brand__url">{{ brandUrl }}</div>
           <div class="a-brand__acts">
-            <button class="nc-btn nc-btn--secondary nc-btn--sm" @click="copyBrandUrl">{{ copiedUrl ? '已复制' : '复制地址' }}</button>
-            <a class="nc-btn nc-btn--primary nc-btn--sm" :href="brandUrl" target="_blank" rel="noopener">打开品牌页</a>
+            <button class="nc-btn nc-btn--secondary nc-btn--sm" @click="copyBrandUrl">{{ copiedUrl ? t('about.repo.copied') : t('common.copy') }}</button>
+            <button class="nc-btn nc-btn--primary nc-btn--sm" @click="shareBrand">{{ t('about.share') }}</button>
           </div>
         </div>
       </div>

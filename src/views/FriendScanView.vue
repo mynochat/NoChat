@@ -9,7 +9,7 @@
 //      没有说明文字、没有任何按钮。退出只靠系统返回手势 / 返回键。
 //   2) 扫到「设备登录码」（#/add-device?s=<32位hex>&x=<base64url>）→ 先关相机 → 跳 /add-device，
 //      由 AddDeviceView 走它自己的批准流程（本屏不碰设备逻辑，也不改那个文件）。
-//   3) 扫到「好友名片码」（?c=<名片JSON> 或裸 JSON，且带 p.pubkey / p.xpub）→ 发好友请求；
+//   3) 扫到「好友名片码」（?add= 或 ?c=<名片> 链接、NCADD: 口令、裸 JSON，且带 p.pubkey / p.xpub）→ 发好友请求；
 //      成功盖一层对勾 + 一行「已发送好友请求」，1.2s 后返回上一页。
 //   4) 其余任何码（WiFi、网址、纯文本、别人家的码）→ 什么都不做，继续扫，不弹窗不报错不留字。
 //
@@ -22,6 +22,7 @@ import { useQrScanner } from '../core/qrScan'
 import { useAppStore } from '../stores/app'
 import { useI18n } from '../i18n/composables/useI18n'
 import { looksLikeGroupInviteCode, parseGroupInviteCode } from '../core/group'
+import { extractCardFromScan } from '../core/spread'
 import { deviceType } from '../core/device'
 import jsQR from '../core/vendor/jsQR.esm.js'
 import NcIcon from '../components/NcIcon.vue'
@@ -211,22 +212,6 @@ function parseClaim(raw: string): { s: string; x: string } | null {
   return { s, x }
 }
 
-/** 好友名片码：`?c=<encodeURIComponent(名片JSON)>` 链接，或直接是裸 JSON 文本 */
-function extractCard(raw: string): string {
-  const text = String(raw || '').trim()
-  if (!text) return ''
-  const looksLikeLink = /^https?:\/\//i.test(text) || text.startsWith('#') || text.includes('?c=')
-  if (looksLikeLink && text.includes('?')) {
-    const qs = text.slice(text.indexOf('?') + 1).split('#')[0]
-    try {
-      const c = new URLSearchParams(qs).get('c') || ''
-      if (c) return c
-    } catch { /* 不是标准 query，往下按裸 JSON 再试一次 */ }
-  }
-  if (text.startsWith('{')) return text
-  return ''
-}
-
 /**
  * 只做形状判断：名片必须是 { p: { pubkey, xpub, … } }。
  * 形状不对 = 别人家的码 / 网址 / 文本 → 静默继续扫（老板要求：其他什么都没有）。
@@ -409,7 +394,7 @@ async function onCode(raw: string) {
   }
 
   // ③ 好友名片码：加好友（store 内部会 parseCard 验签，本屏不重复实现验签）
-  const card = extractCard(text)
+  const card = extractCardFromScan(text)
   if (card && isCardShape(card)) {
     busy.value = true
     stop()

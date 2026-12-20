@@ -4,8 +4,9 @@
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import NcIcon from './NcIcon.vue'
 
-const props = withDefaults(defineProps<{ initialMode?: 'menu' | 'link' | 'gallery' }>(), {
-  initialMode: 'menu'
+const props = withDefaults(defineProps<{ initialMode?: 'menu' | 'link' | 'gallery'; allowLink?: boolean }>(), {
+  initialMode: 'menu',
+  allowLink: true
 })
 const emit = defineEmits<{
   (e: 'publish', blob: Blob, durationSec: number): void
@@ -14,7 +15,7 @@ const emit = defineEmits<{
 }>()
 
 type Mode = 'menu' | 'link' | 'camera'
-const mode = ref<Mode>(props.initialMode === 'link' ? 'link' : 'menu')
+const mode = ref<Mode>(props.initialMode === 'link' && props.allowLink !== false ? 'link' : 'menu')
 const linkUrl = ref('')
 const linkError = ref('')
 
@@ -64,6 +65,7 @@ function backToMenu(): void {
 }
 
 function openLinkMode(): void {
+  if (!props.allowLink) return
   linkError.value = ''
   mode.value = 'link'
 }
@@ -87,7 +89,8 @@ async function onFileChange(e: Event): Promise<void> {
   const file = input.files?.[0]
   input.value = ''
   if (!file) return
-  const durationSec = await readDuration(file)
+  let durationSec = 0
+  try { durationSec = await readDuration(file) } catch { /* 元数据异常按 0 秒处理，不阻塞发布 */ }
   emit('publish', file, durationSec)
 }
 
@@ -95,13 +98,29 @@ function readDuration(file: File): Promise<number> {
   return new Promise<number>(resolve => {
     const url = URL.createObjectURL(file)
     const el = document.createElement('video')
+    let settled = false
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const cleanup = () => {
+      if (timer) { clearTimeout(timer); timer = null }
+      el.onloadedmetadata = null
+      el.onerror = null
+      try { el.removeAttribute('src'); el.load() } catch { /* 已卸载 */ }
+      URL.revokeObjectURL(url)
+    }
+    const finish = (sec: number) => {
+      if (settled) return
+      settled = true
+      cleanup()
+      resolve(sec)
+    }
+    // 元数据迟迟不返回时也要释放面板；时长按 0 秒提交。
+    timer = setTimeout(() => finish(0), 3000)
     el.preload = 'metadata'
     el.onloadedmetadata = () => {
-      URL.revokeObjectURL(url)
       const d = el.duration
-      resolve(Number.isFinite(d) && d > 0 ? Math.round(d) : 0)
+      finish(Number.isFinite(d) && d > 0 ? Math.round(d) : 0)
     }
-    el.onerror = () => { URL.revokeObjectURL(url); resolve(0) }
+    el.onerror = () => finish(0)
     el.src = url
   })
 }
@@ -246,7 +265,7 @@ function confirmRecorded(): void {
           <NcIcon class="vps-chev" name="chevron-right" :size="16" />
         </button>
 
-        <button class="vps-entry" @click="openLinkMode">
+        <button v-if="allowLink" class="vps-entry" @click="openLinkMode">
           <span class="vps-entry__ico">
             <NcIcon name="link" :size="22" />
           </span>

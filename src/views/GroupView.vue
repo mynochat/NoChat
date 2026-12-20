@@ -16,6 +16,14 @@ const { t, locale } = useI18n()
 const gid = computed(() => String(route.params.gid || ''))
 
 const draft = ref('')
+const inputEl = ref<HTMLTextAreaElement | null>(null)
+let composing = false
+let lastCompositionEnd = 0
+const INPUT_MIN_HEIGHT = 40
+const INPUT_MAX_HEIGHT = 120
+const RECORD_CANCEL_DISTANCE = 56
+const sending = ref(false)
+const followBottom = ref(true)
 const showEmoji = ref(false)
 const showManage = ref(false)
 const showEntries = ref(false) // W3：群聊页四入口菜单（资料/公告/成员/管理）
@@ -31,11 +39,17 @@ const confirmText = computed(() => {
 })
 const recording = ref(false)
 const recordingSeconds = ref(0)
+const recordCancelling = ref(false)
 const listEl = ref<HTMLElement | null>(null)
 let recorder: MediaRecorder | null = null
 let recChunks: Blob[] = []
 let recStart = 0
 let timer: number | undefined
+let recPointerId: number | null = null
+let recPointerY = 0
+let recAbort = false
+let recCancelled = false
+let recStream: MediaStream | null = null
 
 const EMOJIS = ['😀','😂','🥹','😍','🤔','😎','😭','😡','👍','👎','👏','🙏','💪','❤️','✨','🎉','🔥','🌹','☕','🍺','🐶','🐱','🌈','🚀']
 
@@ -155,56 +169,237 @@ function blobToDataUrl(blob: Blob): Promise<string> {
     r.readAsDataURL(blob)
   })
 }
-async function scrollBottom() { await nextTick(); if (listEl.value) listEl.value.scrollTop = listEl.value.scrollHeight }
+/** 输入框随内容自动增高（40px → 120px），超过上限后才允许内部滚动，滚动条始终隐藏 */
+function autoResize() {
+  const el = inputEl.value
+  if (!el) return
+  el.style.height = 'auto'
+  const needed = el.scrollHeight > 0 ? el.scrollHeight + 2 : INPUT_MIN_HEIGHT
+  const next = Math.min(INPUT_MAX_HEIGHT, Math.max(INPUT_MIN_HEIGHT, needed))
+  el.style.height = `${next}px`
+  el.style.overflowY = needed > INPUT_MAX_HEIGHT ? 'auto' : 'hidden'
+}
+
+function onCompositionStart() { composing = true }
+function onCompositionEnd() {
+  composing = false
+  lastCompositionEnd = Date.now()
+  void nextTick(autoResize)
+}
+
+/** 微信手感：Enter 发送、Shift+Enter 换行；输入法组合期（含 Safari 的 229）只确认候选词 */
+function onInputKeydown(e: KeyboardEvent) {
+  if (e.key !== 'Enter') return
+  if (e.isComposing || composing || e.keyCode === 229 || Date.now() - lastCompositionEnd < 80) return
+  if (e.shiftKey) return
+  e.preventDefault()
+  void sendText()
+}
+
+function onDraftInput(e?: Event) {
+  const el = e?.target as HTMLTextAreaElement | null
+  const value = el && typeof el.value === 'string' ? el.value : draft.value
+  if (value.trim()) showEmoji.value = false
+  autoResize()
+}
+
+watch(draft, () => { void nextTick(autoResize) })
+
+function onListScroll() {
+  const el = listEl.value
+  if (!el) return
+  followBottom.value = el.scrollHeight - el.scrollTop - el.clientHeight < 60
+}
+
+/** 只有用户处在“跟随最新消息”位置时才滚动；自己发送或切换会话时强制滚到底部 */
+async function scrollBottom(force = false) {
+  await nextTick()
+  if (force) followBottom.value = true
+  const el = listEl.value
+  if (el && followBottom.value) el.scrollTop = el.scrollHeight
+}
+
+function focusInput() {
+  const el = inputEl.value
+  if (!el) return
+  try {
+    el.focus()
+    el.setSelectionRange(el.value.length, el.value.length)
+  } catch { /* 某些环境不支持选区 */ }
+}
+
+/** 发送失败时只在草稿仍为空的情况下回填，避免覆盖用户刚输入的新内容 */
+function restoreDraft(text: string) {
+  if (draft.value) return
+  draft.value = text
+  void nextTick(() => { autoResize(); focusInput() })
+}
 
 async function sendText() {
   const text = draft.value.trim()
-  if (!text) return
-  draft.value = ''; showEmoji.value = false
-  try { await store.send(gid.value, { type: 'text', text }) } catch { flash(t('group.chat.sendFail')); draft.value = text }
-  scrollBottom()
-}
-async function sendEmoji(e: string) {
+  if (!text || sending.value) return
+  sending.value = true
+  draft.value = ''
   showEmoji.value = false
-  try { await store.send(gid.value, { type: 'emoji', text: e }) } catch { flash(t('group.chat.sendFail')) }
-  scrollBottom()
+  void nextTick(autoResize)
+  try {
+    await store.send(gid.value, { type: 'text', text })
+    await scrollBottom(true)
+  } catch {
+    flash(t('group.chat.sendFail'))
+    restoreDraft(text)
+  } finally {
+    sending.value = false
+  }
 }
+
+async function sendEmoji(e: string) {
+  if (sending.value) return
+  sending.value = true
+  showEmoji.value = false
+  try {
+    await store.send(gid.value, { type: 'emoji', text: e })
+    await scrollBottom(true)
+  } catch {
+    flash(t('group.chat.sendFail'))
+  } finally {
+    sending.value = false
+  }
+}
+
 async function onImage(e: Event) {
   const input = e.target as HTMLInputElement
   const file = input.files?.[0]
   input.value = ''
-  if (!file) return
+  if (!file || sending.value) return
+  sending.value = true
   try {
     const { dataUrl, mime } = await compressImage(file)
     await store.send(gid.value, { type: 'image', media: { mime, dataUrl } })
-  } catch { flash(t('group.chat.imageFail')) }
-  scrollBottom()
+    await scrollBottom(true)
+  } catch {
+    flash(t('group.chat.imageFail'))
+  } finally {
+    sending.value = false
+  }
 }
-async function toggleRecord() {
-  if (recording.value) { recorder?.stop(); return }
-  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') { flash(t('group.chat.record.unsupported')); return }
+
+function stopMicTracks() {
+  if (timer) { window.clearInterval(timer); timer = undefined }
+  if (recStream) {
+    try { recStream.getTracks().forEach(t => t.stop()) } catch { /* 已停止 */ }
+    recStream = null
+  }
+  recording.value = false
+  recordCancelling.value = false
+}
+
+function stopRecord(cancel: boolean) {
+  recCancelled = cancel
+  if (timer) { window.clearInterval(timer); timer = undefined }
+  const r = recorder
+  if (r && r.state !== 'inactive') {
+    try { r.stop() } catch { recorder = null; stopMicTracks() }
+    return
+  }
+  recorder = null
+  stopMicTracks()
+}
+
+function releaseRecPointer(e?: PointerEvent) {
+  if (e) {
+    try { (e.currentTarget as HTMLElement | null)?.releasePointerCapture?.(e.pointerId) } catch { /* 没捕获过 */ }
+  }
+  recPointerId = null
+}
+
+/** 微信式按住说话：按下开始录音，上滑超过阈值进入取消态，松开未取消才发送 */
+async function onRecordPointerDown(e: PointerEvent) {
+  if (sending.value || recording.value || recPointerId !== null) return
+  if (e.button !== undefined && e.button !== 0) return
+  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+    flash(t('group.chat.record.unsupported'))
+    return
+  }
+  e.preventDefault()
+  recPointerId = e.pointerId
+  recPointerY = e.clientY
+  recAbort = false
+  recCancelled = false
+  recordCancelling.value = false
+  recordingSeconds.value = 0
+  try { (e.currentTarget as HTMLElement | null)?.setPointerCapture?.(e.pointerId) } catch { /* 旧浏览器忽略 */ }
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => null)
+  if (!stream) { releaseRecPointer(); flash(t('group.chat.record.micDenied')); return }
+  // 等待授权期间用户已松手/取消：立刻释放麦克风，不开始录音
+  if (recAbort || recPointerId === null) {
+    try { stream.getTracks().forEach(t => t.stop()) } catch { /* 已停止 */ }
+    return
+  }
+  recStream = stream
+  recChunks = []
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
-    recChunks = []
-    recorder = new MediaRecorder(stream)
-    recorder.ondataavailable = ev => { if (ev.data.size > 0) recChunks.push(ev.data) }
-    recorder.onstop = async () => {
-      if (timer) window.clearInterval(timer)
-      stream.getTracks().forEach(t => t.stop())
+    const mr = new MediaRecorder(stream)
+    recorder = mr
+    mr.ondataavailable = ev => { if (ev.data.size > 0) recChunks.push(ev.data) }
+    mr.onstop = async () => {
+      if (timer) { window.clearInterval(timer); timer = undefined }
+      const cancelled = recCancelled
+      recorder = null
+      if (recStream) {
+        try { recStream.getTracks().forEach(t => t.stop()) } catch { /* 已停止 */ }
+        recStream = null
+      }
       recording.value = false
+      recordCancelling.value = false
+      if (cancelled) return
       const durationMs = Math.max(1000, Date.now() - recStart)
-      const blob = new Blob(recChunks, { type: recorder?.mimeType || 'audio/webm' })
+      const blob = new Blob(recChunks, { type: mr.mimeType || 'audio/webm' })
       if (!blob.size) return
       try {
         const dataUrl = await blobToDataUrl(blob)
         await store.send(gid.value, { type: 'voice', media: { mime: blob.type || 'audio/webm', dataUrl, durationMs } })
+        await scrollBottom(true)
       } catch { flash(t('group.chat.record.sendFail')) }
-      scrollBottom()
     }
-    recStart = Date.now(); recordingSeconds.value = 0
-    recorder.start(); recording.value = true
+    recStart = Date.now()
+    mr.start()
+    recording.value = true
     timer = window.setInterval(() => (recordingSeconds.value = Math.floor((Date.now() - recStart) / 1000)), 500)
-  } catch { flash(t('group.chat.record.micDenied')) }
+  } catch {
+    recorder = null
+    stopMicTracks()
+    flash(t('group.chat.record.micDenied'))
+  }
+}
+
+function onRecordPointerMove(e: PointerEvent) {
+  if (recPointerId === null || e.pointerId !== recPointerId) return
+  recordCancelling.value = recPointerY - e.clientY > RECORD_CANCEL_DISTANCE
+}
+
+function onRecordPointerUp(e: PointerEvent) {
+  if (recPointerId === null || e.pointerId !== recPointerId) return
+  releaseRecPointer(e)
+  if (!recorder) { recAbort = true; return }
+  stopRecord(recordCancelling.value)
+}
+
+function onRecordPointerCancel(e: PointerEvent) {
+  if (recPointerId === null || e.pointerId !== recPointerId) return
+  releaseRecPointer(e)
+  recAbort = true
+  recordCancelling.value = true
+  if (recorder) stopRecord(true)
+  else recCancelled = true
+}
+
+function abortRecording() {
+  recAbort = true
+  recPointerId = null
+  recCancelled = true
+  if (recorder) stopRecord(true)
+  stopMicTracks()
 }
 function playVoice(m: Message) {
   if (!m.media?.dataUrl) return
@@ -233,18 +428,23 @@ async function invite(pub: string) {
 
 const invitable = computed(() => store.contactList.filter(c => !group.value?.members.some(m => m.pubkey === c.pubkey)))
 
-watch(() => store.messages.map(m => m.id).join(','), scrollBottom)
+watch(() => store.messages.map(m => m.id).join(','), () => { void scrollBottom() })
 onMounted(async () => {
   await store.refresh()
   const applying = await handleJoinFromScan()
   if (applying) return
   await loadRoles()
   await store.loadMessages(gid.value)
-  scrollBottom()
+  await scrollBottom(true)
+  await nextTick()
+  autoResize()
   // group-leave 兜底路由以 ?sub=leave 跳到本页，自动触发页内退群确认
   if (route.query.sub === 'leave' && gid.value) void leave()
 })
-onUnmounted(() => { if (timer) window.clearInterval(timer); if (recorder?.state === 'recording') recorder.stop() })
+onUnmounted(() => {
+  abortRecording()
+  if (timer) window.clearInterval(timer)
+})
 </script>
 
 <template>
@@ -280,7 +480,7 @@ onUnmounted(() => { if (timer) window.clearInterval(timer); if (recorder?.state 
       </div>
     </header>
 
-    <div ref="listEl" class="nc-chat__messages">
+    <div ref="listEl" class="nc-chat__messages" @scroll.passive="onListScroll">
       <div v-if="chatTimeLabel" class="nc-chat__time">{{ chatTimeLabel }}</div>
       <NcEmptyState
         v-if="!store.messages.length"
@@ -308,7 +508,10 @@ onUnmounted(() => { if (timer) window.clearInterval(timer); if (recorder?.state 
     </div>
 
     <div class="nc-compose">
-      <div v-if="recording" class="nc-compose__recording">{{ t('group.chat.recording', { n: recordingSeconds }) }}</div>
+      <div v-if="recording" class="nc-compose__recording" :class="{ 'is-cancel': recordCancelling }">
+        <template v-if="recordCancelling">{{ t('common.cancel') }}</template>
+        <template v-else>{{ t('chat.holdHint') }} · {{ recordingSeconds }}″</template>
+      </div>
       <div class="nc-compose__row">
         <button class="nc-icon-btn" aria-label="表情" @click="showEmoji = !showEmoji">
           <NcIcon name="smile" :size="26" />
@@ -317,11 +520,17 @@ onUnmounted(() => { if (timer) window.clearInterval(timer); if (recorder?.state 
           <NcIcon name="image" :size="26" />
           <input type="file" accept="image/*" class="nc-u-hidden" @change="onImage" />
         </label>
-        <button class="nc-icon-btn" :class="{ 'nc-u-danger': recording }" aria-label="语音" @click="toggleRecord">
-          <NcIcon name="mic" :size="26" />
+        <button type="button" class="nc-icon-btn nc-compose__voice" :class="{ 'nc-u-danger': recording, 'is-cancel': recordCancelling }"
+          :aria-label="t('chat.holdToTalk')" @pointerdown.prevent="onRecordPointerDown" @pointermove.prevent="onRecordPointerMove"
+          @pointerup.prevent="onRecordPointerUp" @pointercancel="onRecordPointerCancel" @contextmenu.prevent>
+          <NcIcon name="mic" :size="24" />
         </button>
-        <textarea v-model="draft" class="nc-compose__input" rows="1" :placeholder="t('group.chat.placeholder')" @keydown.enter.exact.prevent="sendText" />
-        <button class="nc-btn nc-btn--primary nc-btn--sm" :disabled="!draft.trim()" @click="sendText">{{ t('chat.send') }}</button>
+        <textarea ref="inputEl" v-model="draft" class="nc-compose__input" rows="1" :placeholder="t('group.chat.placeholder')"
+          @input="onDraftInput"
+          @keydown="onInputKeydown"
+          @compositionstart="onCompositionStart"
+          @compositionend="onCompositionEnd" />
+        <button class="nc-compose__send" :disabled="!draft.trim() || sending" @click="sendText">{{ t('chat.send') }}</button>
       </div>
       <div v-if="showEmoji" class="nc-emoji-panel">
         <button v-for="e in EMOJIS" :key="e" @click="sendEmoji(e)">{{ e }}</button>

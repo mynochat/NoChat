@@ -386,7 +386,7 @@ export const zhCN = {
   'me.onlyFriends': '只收好友消息',
   'me.nickname': '昵称',
   'me.avatar': '头像',
-  'me.editProfile': '编辑资料（头像、昵称、签名）',
+  'me.editProfile': '编辑资料',
   'me.ncEntry': '我的 NC号',
   'me.qrSave': '保存图片',
   'me.logout': '退出',
@@ -514,6 +514,7 @@ export const zhCN = {
   'about.check.checking': '正在看…',
   'about.repo': '开源地址',
   'about.repo.copyHint': '点这里复制',
+  'about.share': '把 NoChat 分享给好友',
   'about.download': '去下载 v{version}',
 
   // clear · 清除本机数据（clear.confirmWord 是安全确认词，Phase 2 比较逻辑须引用同一 key）
@@ -533,7 +534,7 @@ export const zhCN = {
   'clear.step2.copyHint': '按顺序抄到纸上。抄完勾选下面的确认，再输入「{confirmWord}」两个字。',
   'clear.step2.copied': '已复制！现在就抄到纸上',
   'clear.step2.offlineHint': '光复制不算收好：抄到纸上或离线存好，别只留在剪贴板里。',
-  'clear.step2.acked': '我已经把这 12 个词抄在纸上了，知道清除后本机记录不能恢复。',
+  'clear.step2.acked': '我知道清除后本机记录不能恢复。',
   'clear.step2.typeHint': '请输入「{confirmWord}」两个字确认',
   'clear.step2.clearing': '正在清除本机数据…',
   'clear.step2.clearAll': '清除本机全部数据',

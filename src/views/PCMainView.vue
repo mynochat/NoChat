@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import NcIcon from '../components/NcIcon.vue'
 import NcEmptyState from '../components/NcEmptyState.vue'
+import AttachmentViewer from '../components/AttachmentViewer.vue'
 // PC · 主界面（画布 #pc-main + #pc-window，01 篇 S37 / §4.1 / §4.5）
 //
 // 画布口径（980×684 → 完整三栏）：
@@ -15,10 +16,12 @@ import NcEmptyState from '../components/NcEmptyState.vue'
 // 资料栏的备注、共同群聊、聊天文件都是真值，没有就整行不渲染——画布里的「阿舟 / 杭州」是示例，不照抄。
 //
 // 窗口按钮只在桌面外壳（Tauri / Electron）里出现；Web 上整条窗口条不渲染，不留空带（§4.5 第 6 条）。
-import { computed, onMounted, ref, watch, nextTick } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '../stores/app'
 import * as db from '../core/db'
+import { compressImage } from '../core/image'
+import { useI18n } from '../i18n/composables/useI18n'
 import type { Message, Contact } from '../core/types'
 
 /** logo 与 App / 欢迎页同一约定：外壳可覆盖，否则用内置圆标 */
@@ -27,6 +30,7 @@ const logoSrc = (window as unknown as { __NC_LOGO__?: string }).__NC_LOGO__
 
 const store = useAppStore()
 const router = useRouter()
+const { t } = useI18n()
 const totalUnread = computed(() => Object.values(store.unread || {}).reduce((n, v) => n + (Number(v) || 0), 0))
 function badgeText(n: number) { return n > 99 ? '99+' : String(n) }
 
@@ -63,6 +67,16 @@ const listEl = ref<HTMLElement | null>(null)
 const lastById = ref<Record<string, Message>>({})
 const myAvatar = ref('')
 let toastTimer: ReturnType<typeof setTimeout> | null = null
+
+const MAX_CHAT_FILE_BYTES = 25 * 1024 * 1024
+const INPUT_MIN_HEIGHT = 40
+const INPUT_MAX_HEIGHT = 120
+const inputEl = ref<HTMLTextAreaElement | null>(null)
+const sending = ref(false)
+const followBottom = ref(true)
+let composing = false
+let lastCompositionEnd = 0
+const viewer = ref<{ dataUrl: string; mime: string; fileName: string; isImage: boolean } | null>(null)
 
 function flash(msg: string) {
   toast.value = msg
@@ -171,33 +185,192 @@ const groups = computed(() => q.value
   ? store.groupList.filter(g => (g.name || '群聊').toLowerCase().includes(q.value))
   : store.groupList)
 
-async function scrollBottom() {
+/** 输入框随内容自动增高（40px → 120px），超过上限后才允许内部滚动，滚动条始终隐藏 */
+function autoResize() {
+  const el = inputEl.value
+  if (!el) return
+  el.style.height = 'auto'
+  const needed = el.scrollHeight > 0 ? el.scrollHeight + 2 : INPUT_MIN_HEIGHT
+  const next = Math.min(INPUT_MAX_HEIGHT, Math.max(INPUT_MIN_HEIGHT, needed))
+  el.style.height = `${next}px`
+  el.style.overflowY = needed > INPUT_MAX_HEIGHT ? 'auto' : 'hidden'
+}
+
+function onCompositionStart() { composing = true }
+function onCompositionEnd() {
+  composing = false
+  lastCompositionEnd = Date.now()
+  void nextTick(autoResize)
+}
+
+/** 微信手感：Enter 发送、Shift+Enter 换行；输入法组合期（含 Safari 的 229）只确认候选词 */
+function onInputKeydown(e: KeyboardEvent) {
+  if (e.key !== 'Enter') return
+  if (e.isComposing || composing || e.keyCode === 229 || Date.now() - lastCompositionEnd < 80) return
+  if (e.shiftKey) return
+  e.preventDefault()
+  void sendText()
+}
+
+function onDraftInput(e?: Event) {
+  const el = e?.target as HTMLTextAreaElement | null
+  const value = el && typeof el.value === 'string' ? el.value : draft.value
+  if (value.trim()) showEmoji.value = false
+  autoResize()
+}
+
+watch(draft, () => { void nextTick(autoResize) })
+
+function onListScroll() {
+  const el = listEl.value
+  if (!el) return
+  followBottom.value = el.scrollHeight - el.scrollTop - el.clientHeight < 60
+}
+
+/** 只有用户处在“跟随最新消息”位置时才滚动；自己发送或切换会话时强制滚到底部 */
+async function scrollBottom(force = false) {
   await nextTick()
-  if (listEl.value) listEl.value.scrollTop = listEl.value.scrollHeight
+  if (force) followBottom.value = true
+  const el = listEl.value
+  if (el && followBottom.value) el.scrollTop = el.scrollHeight
+}
+
+function focusInput() {
+  const el = inputEl.value
+  if (!el) return
+  try {
+    el.focus()
+    el.setSelectionRange(el.value.length, el.value.length)
+  } catch { /* 某些环境不支持选区 */ }
+}
+
+/** 发送失败时只在草稿仍为空的情况下回填，避免覆盖用户刚输入的新内容 */
+function restoreDraft(text: string) {
+  if (draft.value) return
+  draft.value = text
+  void nextTick(() => { autoResize(); focusInput() })
+}
+
+function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader()
+    r.onload = () => resolve(String(r.result))
+    r.onerror = () => reject(new Error('读取失败'))
+    r.readAsDataURL(blob)
+  })
+}
+
+function openAttachment(m: Message) {
+  if (!m.media?.dataUrl) {
+    flash(m.type === 'image' ? t('chat.image.placeholder') : t('chat.file.placeholder'))
+    return
+  }
+  viewer.value = {
+    dataUrl: m.media.dataUrl,
+    mime: m.media.mime || '',
+    fileName: m.media.fileName || '',
+    isImage: m.type === 'image',
+  }
 }
 
 async function select(id: string) {
   convId.value = id
   showEmoji.value = false
+  draft.value = ''
+  followBottom.value = true
+  void nextTick(autoResize)
   try { await store.loadMessages(id) } catch { flash('这段会话暂时读不出来') }
-  scrollBottom()
+  await scrollBottom(true)
 }
 
 async function sendText() {
   const text = draft.value.trim()
-  if (!text || !convId.value) return
+  const id = convId.value
+  if (!text || !id || sending.value) return
+  sending.value = true
   draft.value = ''
   showEmoji.value = false
-  try { await store.send(convId.value, { type: 'text', text }) } catch { draft.value = text; flash('发送失败，请重试') }
-  await loadLast()
-  scrollBottom()
+  void nextTick(autoResize)
+  try {
+    await store.send(id, { type: 'text', text })
+    await scrollBottom(true)
+    await loadLast()
+  } catch {
+    flash(t('chat.send.failed'))
+    restoreDraft(text)
+  } finally {
+    sending.value = false
+  }
 }
 
 async function sendEmoji(e: string) {
+  const id = convId.value
+  if (!id || sending.value) return
+  sending.value = true
   showEmoji.value = false
-  try { await store.send(convId.value, { type: 'emoji', text: e }) } catch { flash('发送失败，请重试') }
-  await loadLast()
-  scrollBottom()
+  try {
+    await store.send(id, { type: 'emoji', text: e })
+    await scrollBottom(true)
+    await loadLast()
+  } catch {
+    flash(t('chat.send.failed'))
+  } finally {
+    sending.value = false
+  }
+}
+
+async function onImage(e: Event) {
+  const input = e.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  const id = convId.value
+  if (!file || !id || sending.value) return
+  sending.value = true
+  try {
+    const { dataUrl, mime } = await compressImage(file)
+    await store.send(id, { type: 'image', media: { mime, dataUrl } })
+    await loadLast()
+    await scrollBottom(true)
+  } catch {
+    flash(t('chat.image.failed'))
+  } finally {
+    sending.value = false
+  }
+}
+
+async function onFiles(e: Event) {
+  const input = e.target as HTMLInputElement
+  const files = Array.from(input.files || [])
+  input.value = ''
+  const id = convId.value
+  if (!files.length || !id || sending.value) return
+  sending.value = true
+  let ok = 0
+  let failed = 0
+  try {
+    for (const file of files) {
+      if (file.size > MAX_CHAT_FILE_BYTES) {
+        failed++
+        flash(t('chat.file.tooLarge', { name: file.name }))
+        continue
+      }
+      try {
+        const dataUrl = await blobToDataUrl(file)
+        await store.send(id, {
+          type: 'file',
+          media: { mime: file.type || 'application/octet-stream', dataUrl, fileName: file.name },
+        } as unknown as Parameters<typeof store.send>[1])
+        ok++
+      } catch { failed++ /* 单个文件失败不影响其他文件 */ }
+    }
+    flash(failed ? t('chat.file.partial', { n: ok, m: failed }) : (ok ? t('chat.file.sent', { n: ok }) : t('chat.file.failed')))
+    if (ok) {
+      await loadLast()
+      await scrollBottom(true)
+    }
+  } finally {
+    sending.value = false
+  }
 }
 
 function playVoice(m: Message) {
@@ -218,10 +391,12 @@ function openProfile() {
 
 function call(kind: 'voice' | 'video') {
   if (isSelf.value) { flash('自己跟自己通话就免了吧'); return }
-  flash(kind === 'voice' ? '语音通话还在路上' : '视频通话还在路上')
+  const id = convId.value
+  if (!id) return
+  router.push(kind === 'video' ? `/call/${id}?video=1` : `/call/${id}`)
 }
 
-watch(() => store.messages.map(m => m.id).join(','), scrollBottom)
+watch(() => store.messages.map(m => m.id).join(','), () => { void scrollBottom() })
 
 onMounted(async () => {
   await store.refresh()
@@ -233,6 +408,11 @@ onMounted(async () => {
     || store.groupList[0]?.id
     || store.SELF_CONV
   await select(first)
+})
+
+onUnmounted(() => {
+  if (toastTimer) clearTimeout(toastTimer)
+  viewer.value = null
 })
 </script>
 
@@ -355,14 +535,14 @@ onMounted(async () => {
             <NcIcon name="bell" :size="20" />
           </button>
           <button class="pc-icon" aria-label="语音通话" @click="call('voice')">
-            <NcIcon name="video" :size="20" />
+            <NcIcon name="phone" :size="20" />
           </button>
           <button class="pc-icon" aria-label="更多" @click="openProfile">
             <NcIcon name="more-horizontal" :size="20" />
           </button>
         </header>
 
-        <div ref="listEl" class="pc-chat__msgs">
+        <div ref="listEl" class="pc-chat__msgs" @scroll.passive="onListScroll">
           <div v-if="chatTimeLabel" class="nc-chat__time">{{ chatTimeLabel }}</div>
 
           <NcEmptyState
@@ -382,20 +562,19 @@ onMounted(async () => {
               <div v-if="m.from !== store.myPub" class="nc-msg__sender">{{ title }}</div>
               <div v-if="m.type === 'text'" class="nc-bubble">{{ m.plaintext }}</div>
               <div v-else-if="m.type === 'emoji'" class="nc-bubble nc-bubble--emoji">{{ m.plaintext }}</div>
-              <div v-else-if="m.type === 'image'" class="nc-bubble nc-bubble--image">
+              <button v-else-if="m.type === 'image'" type="button" class="nc-bubble nc-bubble--image nc-bubble--attachment" @click="openAttachment(m)">
                 <img v-if="m.media?.dataUrl" :src="m.media.dataUrl" alt="图片消息" />
-                <span v-else>[图片]</span>
-              </div>
-              <a v-else-if="m.type === 'file' && m.media?.dataUrl" class="nc-bubble nc-file"
-                :href="m.media.dataUrl" :download="m.media.fileName || '文件'">
+                <span v-else class="nc-attachment-empty">[图片]</span>
+              </button>
+              <button v-else-if="m.type === 'file' && m.media?.dataUrl" type="button" class="nc-bubble nc-file nc-bubble--attachment" @click="openAttachment(m)">
                 <span class="nc-file__icon">
                   <NcIcon name="file" :size="20" />
                 </span>
                 <span class="nc-file__body">
                   <span class="nc-file__name">{{ m.media.fileName || '文件' }}</span>
-                  <span class="nc-file__size">点一下保存</span>
+                  <span class="nc-file__size">点一下查看</span>
                 </span>
-              </a>
+              </button>
               <button v-else-if="m.type === 'voice'" class="nc-bubble nc-voice" @click="playVoice(m)">
                 <span class="nc-voice__play">
                   <NcIcon name="play" :size="16" />
@@ -412,11 +591,26 @@ onMounted(async () => {
             <button class="pc-icon pc-icon--lg" aria-label="表情" @click="showEmoji = !showEmoji">
               <NcIcon name="smile" :size="25" />
             </button>
-            <button class="pc-icon pc-icon--lg" aria-label="文件" @click="router.push('/chat/' + convId)">
-              <NcIcon name="paperclip" :size="25" />
-            </button>
-            <textarea v-model="draft" class="pc-chat__input" rows="1" placeholder="发消息…" @keydown.enter.exact.prevent="sendText"></textarea>
-            <button class="pc-chat__send" :disabled="!draft.trim()" @click="sendText">发送</button>
+            <label class="pc-icon pc-icon--lg nc-u-cursor" aria-label="图片">
+              <NcIcon name="image" :size="24" />
+              <input type="file" accept="image/*" class="nc-u-hidden" @change="onImage" />
+            </label>
+            <label class="pc-icon pc-icon--lg nc-u-cursor" aria-label="文件">
+              <NcIcon name="paperclip" :size="24" />
+              <input type="file" multiple class="nc-u-hidden" @change="onFiles" />
+            </label>
+            <textarea
+              ref="inputEl"
+              v-model="draft"
+              class="pc-chat__input"
+              rows="1"
+              placeholder="发消息…"
+              @input="onDraftInput"
+              @keydown="onInputKeydown"
+              @compositionstart="onCompositionStart"
+              @compositionend="onCompositionEnd"
+            ></textarea>
+            <button class="pc-chat__send" :disabled="!draft.trim() || sending" @click="sendText">发送</button>
           </div>
           <div v-if="showEmoji" class="pc-chat__emoji">
             <button v-for="e in EMOJIS" :key="e" @click="sendEmoji(e)">{{ e }}</button>
@@ -467,6 +661,15 @@ onMounted(async () => {
         </div>
       </aside>
     </div>
+
+    <AttachmentViewer
+      v-if="viewer"
+      :data-url="viewer.dataUrl"
+      :file-name="viewer.fileName"
+      :mime="viewer.mime"
+      :is-image="viewer.isImage"
+      @close="viewer = null"
+    />
 
     <div v-if="toast" class="nc-toast">{{ toast }}</div>
   </section>
@@ -579,23 +782,35 @@ onMounted(async () => {
   padding: 14px 12px 6px; background: var(--chat-bg);
 }
 .pc-chat__tools { flex: 0 0 auto; border-top: 1px solid var(--row-line); background: var(--topbar-bg); }
-.pc-chat__row { display: flex; align-items: center; gap: 10px; padding: 7px 10px; }
+.pc-chat__row { display: flex; align-items: flex-end; gap: 10px; padding: 7px 10px; }
 .pc-chat__input {
-  flex: 1; min-width: 0; height: 36px; max-height: 96px; resize: none;
-  padding: 8px 10px; border: 1px solid var(--row-line); border-radius: 8px;
-  background: var(--surface); color: var(--text); font-size: calc(14px * var(--font-scale)); font-family: inherit;
-  line-height: 1.4; outline: none;
+  flex: 1; min-width: 0; height: 40px; min-height: 40px; max-height: 120px; resize: none;
+  padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--surface); color: var(--text); font-size: calc(15px * var(--font-scale)); font-family: inherit;
+  line-height: 1.4; outline: none; box-sizing: border-box; overflow-y: hidden;
+  -webkit-appearance: none; appearance: none; scrollbar-width: none; -ms-overflow-style: none;
+  transition: border-color .15s ease, background .15s ease;
 }
+.pc-chat__input::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .pc-chat__input::placeholder { color: var(--text-tertiary); }
-.pc-chat__input:focus { border-color: var(--primary); outline: 2px solid var(--primary); outline-offset: 2px; }
+.pc-chat__input:focus { border-color: var(--border-strong); background: var(--surface); }
 .pc-chat__send {
-  flex: 0 0 auto; border: 0; border-radius: 8px; padding: 8px 13px;
-  background: var(--primary); color: var(--on-primary);
-  font-size: calc(14px * var(--font-scale)); font-weight: 600; font-family: inherit; cursor: pointer;
+  flex: 0 0 auto; height: 40px; padding: 0 14px; border: 0; border-radius: 6px;
+  background: var(--success); color: var(--on-primary);
+  font-size: calc(14px * var(--font-scale)); font-weight: 600; font-family: inherit; line-height: 1; cursor: pointer;
   transition: background .14s ease;
+  -webkit-appearance: none; appearance: none;
 }
-.pc-chat__send:hover:not(:disabled) { background: var(--primary-strong); }
+.pc-chat__send:active { opacity: .82; }
 .pc-chat__send:disabled { opacity: .42; cursor: not-allowed; }
+/* 图片/文件消息做成可点按钮：去掉原生按钮外观，保留气泡与文件卡片布局 */
+.nc-bubble--attachment {
+  border: 0; font: inherit; cursor: pointer; text-align: left;
+  -webkit-tap-highlight-color: transparent; appearance: none;
+}
+.nc-bubble--image.nc-bubble--attachment { padding: 0; }
+.nc-file--attachment { max-width: 100%; }
+.nc-attachment-empty { display: inline-block; padding: 10px 14px; }
 .pc-chat__emoji {
   display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px;
   padding: 8px; background: var(--surface); border-top: 1px solid var(--row-line);

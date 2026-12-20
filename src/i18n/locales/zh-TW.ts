@@ -389,7 +389,7 @@ export const zhTW = {
   'me.onlyFriends': '只收好友訊息',
   'me.nickname': '暱稱',
   'me.avatar': '頭像',
-  'me.editProfile': '編輯資料（頭像、暱稱、簽名）',
+  'me.editProfile': '編輯資料',
   'me.ncEntry': '我的 NC 號',
   'me.qrSave': '儲存圖片',
   'me.logout': '退出',
@@ -517,6 +517,7 @@ export const zhTW = {
   'about.check.checking': '正在檢查…',
   'about.repo': '開源網址',
   'about.repo.copyHint': '點這裡複製',
+  'about.share': '把 NoChat 分享給好友',
   'about.download': '去下載 v{version}',
 
   // clear
@@ -536,7 +537,7 @@ export const zhTW = {
   'clear.step2.copyHint': '按順序抄到紙上。抄完勾選下面的確認，再輸入「{confirmWord}」兩個字。',
   'clear.step2.copied': '已複製！現在就抄到紙上',
   'clear.step2.offlineHint': '光複製不算收好：抄到紙上或離線存好，別只留在剪貼簿裡。',
-  'clear.step2.acked': '我已經把這 12 個詞抄在紙上了，知道清除後本機記錄不能恢復。',
+  'clear.step2.acked': '我知道清除後本機記錄不能恢復。',
   'clear.step2.typeHint': '請輸入「{confirmWord}」兩個字確認',
   'clear.step2.clearing': '正在清除…',
   'clear.step2.clearAll': '清除本機全部資料',

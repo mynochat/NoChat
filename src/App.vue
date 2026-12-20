@@ -42,6 +42,22 @@ let onPushOnline: (() => void) | null = null
 let onPushVisible: (() => void) | null = null
 // 手机 = 身份唯一源头；tablet/desktop = 消费者（手机扫码添加设备）
 const isPhone = deviceType() === 'phone'
+// 扫码加好友：?add=<名片> 在「品牌页 → 安装 PWA → 首次打开」链路里要活下来。
+// sessionStorage 只管当前标签页；localStorage 给安装后的首次启动兜底，消费一次即清除。
+const PENDING_ADD_KEY = 'nochat:pending-add'
+function stashPendingAdd(v: string) {
+  if (!v) return
+  try { sessionStorage.setItem(PENDING_ADD_KEY, v) } catch { /* ignore */ }
+  try { localStorage.setItem(PENDING_ADD_KEY, v) } catch { /* ignore */ }
+}
+function takePendingAdd(): string {
+  let v = ''
+  try { v = sessionStorage.getItem(PENDING_ADD_KEY) || '' } catch { /* ignore */ }
+  if (!v) { try { v = localStorage.getItem(PENDING_ADD_KEY) || '' } catch { /* ignore */ } }
+  try { sessionStorage.removeItem(PENDING_ADD_KEY) } catch { /* ignore */ }
+  try { localStorage.removeItem(PENDING_ADD_KEY) } catch { /* ignore */ }
+  return v
+}
 // 首屏 logo 用矢量 SVG（gzip 12.8KB）：一次加载全尺寸复用、任意缩放不失真，
 // 替代原来 nc-round-ui.png(27KB)+nc-round-v5.png(175KB) 两个位图各下各的。
 // 老板反馈「扫码打开/加到桌面后 logo 要加载很久」——矢量只下一份且更小，彻底解决。
@@ -238,10 +254,8 @@ async function enterMain() {
   // 空态里本来就有「去加第一个好友」的大按钮。
   // 唯一例外是扫码进来（URL 带邀请码）的人，直接去把好友加上。
   // 扫「我的二维码」（?add=）进来的新用户：建完身份直接去加好友。
-  let pendingAdd = ''
-  try { pendingAdd = sessionStorage.getItem('nochat:pending-add') || '' } catch { /* ignore */ }
+  const pendingAdd = takePendingAdd()
   if (pendingAdd) {
-    try { sessionStorage.removeItem('nochat:pending-add') } catch { /* ignore */ }
     router.replace({ path: '/add-friend/no', query: { add: pendingAdd } })
     return
   }
@@ -288,7 +302,7 @@ onMounted(async () => {
   // 先存进 sessionStorage：装 PWA / 创建身份 / 重启都不丢，进主壳后直达加好友。
   try {
     const sp = new URLSearchParams(location.search).get('add')
-    if (sp) sessionStorage.setItem('nochat:pending-add', sp)
+    if (sp) stashPendingAdd(sp)
   } catch { /* ignore */ }
   window.addEventListener('nochat:book-call', onBookCall as EventListener)
   // 通话模块延后加载，不阻塞首屏。
@@ -375,11 +389,11 @@ onMounted(async () => {
       replaceEntry(corrected, store.myPub ? {} : route.query)
     }
     // 已有身份的用户扫名片链接（?add=）→ 直达加好友确认页
-    let pendingAdd = ''
-    try { pendingAdd = sessionStorage.getItem('nochat:pending-add') || '' } catch { /* ignore */ }
-    if (store.myPub && !store.deviceRemoved && pendingAdd && route.path !== '/add-friend/no') {
-      try { sessionStorage.removeItem('nochat:pending-add') } catch { /* ignore */ }
-      void router.replace({ path: '/add-friend/no', query: { add: pendingAdd } })
+    if (store.myPub && !store.deviceRemoved) {
+      const pendingAdd = takePendingAdd()
+      if (pendingAdd && route.path !== '/add-friend/no') {
+        void router.replace({ path: '/add-friend/no', query: { add: pendingAdd } })
+      }
     }
     if (store.myPub && !store.recoveryConfirmed) {
       phrase.value = sessionStorage.getItem('nochat_pending_phrase') || ''

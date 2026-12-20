@@ -13,7 +13,7 @@ import { useRouter } from 'vue-router'
 import { useAppStore } from '../stores/app'
 import { useI18n } from '../i18n/composables/useI18n'
 import { publishCirclePost } from '../core/circle'
-import { getKV, setKV } from '../core/db'
+import { getKV, getProfile, setKV } from '../core/db'
 
 const router = useRouter()
 const store = useAppStore()
@@ -26,7 +26,8 @@ const LOCAL_KEY = 'circle-posts-local'
 const MAX_IMAGES = 9
 
 const text = ref('')
-const imgs = ref<string[]>([])
+interface Pic { src: string; size: number; w: number; h: number }
+const imgs = ref<Pic[]>([])
 const busy = ref(false)
 const toast = ref('')
 const fileInput = ref<HTMLInputElement | null>(null)
@@ -67,24 +68,57 @@ async function onPick(e: Event) {
   if (files.length > room) flash(t('circle.post.maxImagesExtra', { n: MAX_IMAGES }))
 }
 
-function shrink(file: File): Promise<string> {
+/** dataURL 解码后的真实字节数（用于压缩目标和 media.size，不能用字符长度冒充）。 */
+function dataUrlBytes(dataUrl: string): number {
+  const i = dataUrl.indexOf(',')
+  const b64 = i >= 0 ? dataUrl.slice(i + 1) : dataUrl
+  const pad = b64.endsWith('==') ? 2 : b64.endsWith('=') ? 1 : 0
+  return Math.max(0, Math.floor((b64.length * 3) / 4) - pad)
+}
+
+/** 任意尺寸图片 → 长边 ≤1080、体积尽量 ≤360KiB 的 JPEG；解码失败抛错，不静默吞掉。 */
+function shrink(file: File): Promise<Pic> {
   return new Promise((resolve, reject) => {
+    if (!/^image\//.test(file.type)) { reject(new Error('非图片文件')); return }
     const reader = new FileReader()
     reader.onerror = () => reject(new Error('读取失败'))
     reader.onload = () => {
       const img = new Image()
       img.onerror = () => reject(new Error('解码失败'))
       img.onload = () => {
-        const max = 1080
-        const scale = Math.min(1, max / Math.max(img.width, img.height))
-        const w = Math.max(1, Math.round(img.width * scale))
-        const h = Math.max(1, Math.round(img.height * scale))
-        const canvas = document.createElement('canvas')
-        canvas.width = w; canvas.height = h
-        const ctx = canvas.getContext('2d')
-        if (!ctx) { reject(new Error('画布不可用')); return }
-        ctx.drawImage(img, 0, 0, w, h)
-        resolve(canvas.toDataURL('image/jpeg', 0.82))
+        try {
+          const MAX_EDGE = 1080
+          const TARGET_BYTES = 360 * 1024
+          const srcW = Math.max(1, img.naturalWidth || img.width)
+          const srcH = Math.max(1, img.naturalHeight || img.height)
+          const baseScale = Math.min(1, MAX_EDGE / Math.max(srcW, srcH))
+          let w = Math.max(1, Math.round(srcW * baseScale))
+          let h = Math.max(1, Math.round(srcH * baseScale))
+          let quality = 0.84
+          let best = ''
+          let bestW = w
+          let bestH = h
+          for (let attempt = 0; attempt < 9; attempt++) {
+            const canvas = document.createElement('canvas')
+            canvas.width = w; canvas.height = h
+            const ctx = canvas.getContext('2d')
+            if (!ctx) { reject(new Error('画布不可用')); return }
+            // JPEG 无透明通道：先铺白底，避免 PNG 透明区变黑
+            ctx.fillStyle = '#ffffff'
+            ctx.fillRect(0, 0, w, h)
+            ctx.drawImage(img, 0, 0, w, h)
+            const out = canvas.toDataURL('image/jpeg', quality)
+            if (!out.startsWith('data:image/')) { reject(new Error('压缩失败')); return }
+            best = out; bestW = w; bestH = h
+            if (dataUrlBytes(out) <= TARGET_BYTES) break
+            if (quality > 0.56) quality = Math.max(0.5, quality - 0.12)
+            else { w = Math.max(1, Math.round(w * 0.82)); h = Math.max(1, Math.round(h * 0.82)) }
+            if (Math.max(w, h) <= 160) break
+          }
+          resolve({ src: best, size: dataUrlBytes(best), w: bestW, h: bestH })
+        } catch {
+          reject(new Error('压缩失败'))
+        }
       }
       img.src = String(reader.result)
     }
@@ -93,11 +127,6 @@ function shrink(file: File): Promise<string> {
 }
 
 function removeImg(i: number) { imgs.value.splice(i, 1) }
-
-function addEmoji() {
-  // 画布只有一个表情图标，点了就把光标处补一个常用表情，不做面板
-  text.value = `${text.value}${text.value && !text.value.endsWith(' ') ? ' ' : ''}🙂`
-}
 
 async function readLocalList(): Promise<unknown[]> {
   try {
@@ -114,12 +143,21 @@ async function readLocalList(): Promise<unknown[]> {
 /** 存进本机列表（IndexedDB）：新动态排在最前，owner 记自己的 pubkey（['o', author]）。 */
 async function saveMine(body: string, pics: string[], q = '') {
   const list = await readLocalList()
+  let name = '我'
+  let art = ''
+  if (store.myPub) {
+    try {
+      const prof = await getProfile(store.myPub)
+      name = (prof?.displayName || '').trim() || '我'
+      art = prof?.avatar || ''
+    } catch { /* 读不到资料就用默认「我」 */ }
+  }
   const post = {
     id: `mine-${Date.now().toString(36)}`,
     q,
     owner: store.myPub,
-    name: '我',
-    art: '',
+    name,
+    art,
     text: body,
     imgs: pics.map(src => ({ src })),
     time: t('time.justNow'),
@@ -139,16 +177,22 @@ async function publish() {
   if (!canPublish.value) { flash(t('circle.post.empty')); return }
   busy.value = true
   const body = text.value.trim()
-  const pics = imgs.value.slice()
+  const pics = imgs.value.map(x => x.src)
+  const media = imgs.value.map(x => ({
+    kind: 'image' as const, mime: 'image/jpeg', size: x.size, w: x.w, h: x.h, blobQ: '', key: ''
+  }))
   let q = ''
   try {
-    const result = await publishCirclePost({ text: body, media: pics.map(src => ({
-      kind: 'image' as const, mime: 'image/jpeg', size: src.length, blobQ: '', key: ''
-    })) })
+    const result = await publishCirclePost({ text: body, media })
+    if (result.ack.status === 'failed') {
+      // 失败：core 已回滚本机动态/分片/钥匙；本页绝不能保存本地展示帖或假装成功跳转
+      flash('发布失败，请检查网络后重试')
+      return
+    }
     q = result.q || ''
-    if (result.ack.status === 'failed') flash(t('circle.post.relayReject'))
   } catch {
-    flash(t('circle.post.relayFail'))
+    flash('发布失败，请检查网络后重试')
+    return
   } finally {
     busy.value = false
   }
@@ -179,8 +223,8 @@ async function publish() {
       />
 
       <div v-if="imgs.length" class="p-grid">
-        <span v-for="(src, i) in imgs" :key="i" class="p-thumb">
-          <img :src="src" alt="" />
+        <span v-for="(im, i) in imgs" :key="i" class="p-thumb">
+          <img :src="im.src" alt="" />
           <button class="p-thumb__del" aria-label="移除这张" @click="removeImg(i)"><NcIcon name="x" :size="18" /></button>
         </span>
       </div>
@@ -188,9 +232,6 @@ async function publish() {
       <div class="p-tools">
         <button class="p-tool" aria-label="加图片" @click="fileInput?.click()">
           <NcIcon name="image" :size="26"  />
-        </button>
-        <button class="p-tool" aria-label="加表情" @click="addEmoji">
-          <NcIcon name="smile" :size="26" />
         </button>
         <span v-if="imgs.length" class="p-count">{{ imgs.length }}/{{ MAX_IMAGES }}</span>
         <input ref="fileInput" type="file" accept="image/*" multiple class="nc-u-hidden" @change="onPick" />

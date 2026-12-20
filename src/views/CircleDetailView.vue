@@ -1,21 +1,15 @@
 <script setup lang="ts">
-// 圈子 · 动态详情与评论（画布 #circle-detail，01 篇 S33）
-//
-// 画布口径：navbar「圈子详情」左返回→圈子、右侧留空；一条动态（头像 42、名字 15 --link、
-// 正文 14/1.7、图片 74、底部「今天 09:18」+ 点赞人「❤️ 王悦、张三」）；
-// 下面一组评论格（左「王悦：」右「景色真好 👍」）；底部输入块「评论…」。
-//
-// 数据口径：core 的 1020 评论 / 1021 点赞还没落地，本页只写本机：
-//   动态本体来自 `nochat-circle-posts`（自己发的）或画布示例；
-//   评论与点赞存在 `nochat-circle-comments` / `nochat-circle-likes`（按 postId 分桶）。
-// 绝不伪造：点赞人只显示本机真实记录 + 画布示例自带的两个人名（那是画布内容，不是编的计数）。
+// 圈子 · 动态详情与评论
+// 数据口径：动态本体来自本机缓存 circle-posts-local（自己/朋友真实动态）或 core 聚合后的真实帖子；
+// 本机评论/点赞按 postId 存 KV，远端互动走 core 的 1020 评论 / 1021 点赞。
+// 绝不伪造：不展示演示动态、示例点赞人或编造计数。
 import { computed, onMounted, ref } from 'vue'
 import NcIcon from '../components/NcIcon.vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAppStore } from '../stores/app'
 import { useI18n } from '../i18n/composables/useI18n'
 import { loadCirclePosts, fetchCircleInteractions, addCircleComment, setCircleLike, type CirclePost as CoreCirclePost } from '../core/circle'
-import { getKV } from '../core/db'
+import { getKV, getProfile, setKV } from '../core/db'
 
 const route = useRoute()
 const router = useRouter()
@@ -34,8 +28,11 @@ interface CirclePost {
   q?: string
   owner: string
   name: string
+  /** 作者头像（本机 dataUrl / 联系人资料头像） */
+  art?: string
   text: string
   imgs: { art?: string; src?: string }[]
+  media?: CoreCirclePost['media']
   time: string
   likes: string[]
   comments: CircleComment[]
@@ -43,6 +40,8 @@ interface CirclePost {
 
 const postId = computed(() => String(route.params.postId || ''))
 const post = ref<CirclePost | null>(null)
+const myAvatar = ref('')
+const myName = ref('我')
 const missing = ref(false)
 const extraComments = ref<CircleComment[]>([])
 const myLike = ref(false)
@@ -79,15 +78,22 @@ function writeMap(key: string, postId: string, value: unknown) {
 
 /** core 解密后的真实动态 → 详情页形态（远端动态不再伪造图片/点赞/评论）。 */
 function fromCore(p: CoreCirclePost): CirclePost {
-  const c = store.contactList.find(x => x.pubkey === p.author)
-  const name = p.author === store.myPub ? '我'
+  const isMe = p.author === store.myPub
+  const c = isMe ? undefined : store.contactList.find(x => x.pubkey === p.author)
+  const name = isMe
+    ? (myName.value || '我')
     : (c?.remark || c?.profile?.displayName || p.author.slice(0, 8))
+  const art = isMe ? (myAvatar.value || '') : (c?.profile?.avatar || '')
   const ago = Date.now() - p.createdAt
   const time = ago < 60_000 ? t('time.justNow')
     : ago < 3_600_000 ? t('time.minutesAgo', { n: Math.floor(ago / 60_000) })
     : ago < 86_400_000 ? t('time.hoursAgo', { n: Math.floor(ago / 3_600_000) })
     : (() => { const d = new Date(p.createdAt); const tt = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; return t('time.monthDay', { m: d.getMonth() + 1, d: d.getDate(), time: tt }) })()
-  return { id: `core-${p.q}`, owner: p.author, name, text: p.text, imgs: [], time, likes: [], comments: [] }
+  const media = p.media || []
+  return {
+    id: `core-${p.q}`, q: p.q, owner: p.author, name, art, text: p.text,
+    imgs: media.map(m => ({ art: m.blobQ })), media, time, likes: [], comments: []
+  }
 }
 
 /** 远端动态 id = `core-<q>`：q 用于 1020 评论 / 1021 点赞 */
@@ -100,9 +106,11 @@ const coreQ = computed(() => {
 
 /** 作者头像：owner 是真实联系人且设了头像就用真头像。 */
 const authorAvatar = computed(() => {
-  const owner = post.value?.owner || ''
+  const p = post.value
+  const owner = p?.owner || ''
   if (!owner || owner.startsWith('demo:')) return ''
-  return store.contactList.find(c => c.pubkey === owner)?.profile?.avatar || ''
+  if (owner === store.myPub) return myAvatar.value || p?.art || ''
+  return store.contactList.find(c => c.pubkey === owner)?.profile?.avatar || p?.art || ''
 })
 
 function pubName(pub: string): string {
@@ -168,16 +176,61 @@ async function submit() {
 }
 
 onMounted(async () => {
+  // 先读本机缓存立即回显：自己的/朋友的已缓存动态不等待网络和资料刷新
+  const cached = (await readList()).find(p => p.id === postId.value)
+  if (cached) post.value = cached
   try { await store.refresh() } catch { /* 离线也能看 */ }
-  const found = (await readList()).find(p => p.id === postId.value)
-  if (found) {
-    post.value = found
+  if (store.myPub) {
+    try {
+      const prof = await getProfile(store.myPub)
+      myAvatar.value = prof?.avatar || ''
+      myName.value = (prof?.displayName || '').trim() || '我'
+    } catch { /* 读不到资料不影响阅读 */ }
+  }
+  if (post.value) {
+    const cur = post.value
+    const isMe = cur.owner === store.myPub
+    const c = isMe ? undefined : store.contactList.find(x => x.pubkey === cur.owner)
+    post.value = {
+      ...cur,
+      name: isMe
+        ? (cur.name && cur.name !== '我' ? cur.name : (myName.value || '我'))
+        : (c?.remark || c?.profile?.displayName || cur.name),
+      art: isMe ? (myAvatar.value || cur.art || '') : (c?.profile?.avatar || cur.art || '')
+    }
   } else {
     // 远端动态：core 列表 id = `core-<q>`；找不到就如实显示「动态不存在」，绝不回退演示假数据
     try {
       const core = await loadCirclePosts()
       const hit = core.find(p => `core-${p.q}` === postId.value)
-      if (hit) post.value = fromCore(hit)
+      if (hit) {
+        const mapped = fromCore(hit)
+        post.value = mapped
+        // 朋友动态同样写入本机缓存（作者资料/媒体元数据），刷新或重开可立即显示，本机也作为分发点
+        try {
+          const list = await readList()
+          const idx = list.findIndex(p => (mapped.q && p.q === mapped.q) || p.id === mapped.id)
+          if (idx >= 0) {
+            const cur = list[idx]
+            const merged: CirclePost = {
+              ...cur,
+              ...mapped,
+              id: cur.id || mapped.id,
+              name: cur.name && cur.name !== '我' ? cur.name : mapped.name,
+              art: cur.art || mapped.art,
+              imgs: cur.imgs?.length ? cur.imgs : mapped.imgs,
+              media: cur.media?.length ? cur.media : mapped.media,
+              likes: cur.likes?.length ? cur.likes : mapped.likes,
+              comments: cur.comments?.length ? cur.comments : mapped.comments
+            }
+            list[idx] = merged
+            post.value = merged
+          } else {
+            list.unshift(mapped)
+          }
+          await setKV(LOCAL_KEY, list.slice(0, 100))
+        } catch { /* 缓存写失败不影响当前展示 */ }
+      }
     } catch { /* 离线 */ }
   }
   if (!post.value) missing.value = true

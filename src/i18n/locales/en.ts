@@ -437,7 +437,7 @@ export const en = {
   'me.onlyFriends': 'Friends only',
   'me.nickname': 'Name',
   'me.avatar': 'Photo',
-  'me.editProfile': 'Edit profile (photo, name, bio)',
+  'me.editProfile': 'Edit profile',
   'me.ncEntry': 'My NC ID',
   'me.qrSave': 'Save image',
   'me.logout': 'Sign out',
@@ -576,6 +576,7 @@ export const en = {
   'about.check.checking': 'Checking…',
   'about.repo': 'Source code',
   'about.repo.copyHint': 'Tap to copy',
+  'about.share': 'Share NoChat with friends',
   'about.download': 'Download v{version}',
 
   // clear
@@ -600,7 +601,7 @@ export const en = {
   'clear.step2.offlineHint':
     "Copying isn't enough: write it on paper or save it offline. Don't leave it only in your clipboard.",
   'clear.step2.acked':
-    "I've written these 12 words on paper and understand that local data can't be recovered after clearing.",
+    "I understand that local data can't be recovered after clearing.",
   'clear.step2.typeHint': 'Type "{confirmWord}" to confirm',
   'clear.step2.clearing': 'Clearing…',
   'clear.step2.clearAll': 'Clear all data on this device',

@@ -9,7 +9,7 @@ import AttachmentViewer from '../components/AttachmentViewer.vue'
 //   760–899px    两栏：会话列表 + 聊天，右资料栏自动收起（画布 #tablet-resize 800×560 口径）
 //   ≥900px       三栏：会话列表 262 + 聊天 flex + 右资料栏 230（画布 #tablet-landscape）
 // 全部颜色取自 theme.css 变量，不写死任何旧色值。
-import { ref, computed, nextTick, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { compressImage } from '../core/image'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '../stores/app'
@@ -24,6 +24,7 @@ const logoSrc = (window as unknown as { __NC_LOGO__?: string }).__NC_LOGO__
 const activeId = ref('')
 const lastById = ref<Record<string, Message>>({})
 const draft = ref('')
+const inputEl = ref<HTMLTextAreaElement | null>(null)
 const toast = ref('')
 const listEl = ref<HTMLElement | null>(null)
 const MAX_CHAT_FILE_BYTES = 25 * 1024 * 1024
@@ -33,15 +34,68 @@ const showEmoji = ref(false)
 const viewer = ref<{ dataUrl: string; mime: string; fileName: string; isImage: boolean } | null>(null)
 const recording = ref(false)
 const recordingSeconds = ref(0)
+const recordCancelling = ref(false)
 let recorder: MediaRecorder | null = null
 let recordedChunks: Blob[] = []
 let recStart = 0
 let recTimer: number | undefined
+let recPointerId: number | null = null
+let recPointerY = 0
+let recAbort = false
+let recCancelled = false
+let recStream: MediaStream | null = null
 
 function flash(msg: string, ms = 2600) {
   toast.value = msg
   window.setTimeout(() => { if (toast.value === msg) toast.value = '' }, ms)
 }
+
+let composing = false
+let lastCompositionEnd = 0
+const INPUT_MIN_HEIGHT = 40
+const INPUT_MAX_HEIGHT = 120
+const RECORD_CANCEL_DISTANCE = 56
+const sending = ref(false)
+const followBottom = ref(true)
+
+/** 输入框随内容自动增高（40px → 120px），超过上限后才允许内部滚动，滚动条始终隐藏 */
+function autoResize() {
+  const el = inputEl.value
+  if (!el) return
+  el.style.height = 'auto'
+  const needed = el.scrollHeight > 0 ? el.scrollHeight + 2 : INPUT_MIN_HEIGHT
+  const next = Math.min(INPUT_MAX_HEIGHT, Math.max(INPUT_MIN_HEIGHT, needed))
+  el.style.height = `${next}px`
+  el.style.overflowY = needed > INPUT_MAX_HEIGHT ? 'auto' : 'hidden'
+}
+
+function onCompositionStart() { composing = true }
+function onCompositionEnd() {
+  composing = false
+  lastCompositionEnd = Date.now()
+  void nextTick(autoResize)
+}
+
+/** 微信手感：Enter 发送、Shift+Enter 换行；输入法组合期（含 Safari 的 229）只确认候选词 */
+function onInputKeydown(e: KeyboardEvent) {
+  if (e.key !== 'Enter') return
+  if (e.isComposing || composing || e.keyCode === 229 || Date.now() - lastCompositionEnd < 80) return
+  if (e.shiftKey) return
+  e.preventDefault()
+  void sendText()
+}
+
+function onDraftInput(e?: Event) {
+  const el = e?.target as HTMLTextAreaElement | null
+  const value = el && typeof el.value === 'string' ? el.value : draft.value
+  if (value.trim()) {
+    showEmoji.value = false
+    showTools.value = false
+  }
+  autoResize()
+}
+
+watch(draft, () => { void nextTick(autoResize) })
 
 /** 会话列表：置顶会话（发给自己 + 群）在前，联系人按最近消息排序 */
 interface Row {
@@ -171,10 +225,33 @@ const chatTimeLabel = computed(() => {
   return `${sameDay ? '今天' : `${pad(d.getMonth() + 1)}-${pad(d.getDate())}`} ${pad(d.getHours())}:${pad(d.getMinutes())}`
 })
 
-async function scrollBottom() {
-  await nextTick()
+function onListScroll() {
   const el = listEl.value
-  if (el) el.scrollTop = el.scrollHeight
+  if (!el) return
+  followBottom.value = el.scrollHeight - el.scrollTop - el.clientHeight < 60
+}
+
+/** 只有用户处在“跟随最新消息”位置时才滚动；自己发送或切换会话时强制滚到底部 */
+async function scrollBottom(force = false) {
+  await nextTick()
+  if (force) followBottom.value = true
+  const el = listEl.value
+  if (el && followBottom.value) el.scrollTop = el.scrollHeight
+}
+
+function focusInput() {
+  const el = inputEl.value
+  if (!el) return
+  try {
+    el.focus()
+    el.setSelectionRange(el.value.length, el.value.length)
+  } catch { /* 某些环境不支持选区 */ }
+}
+
+function restoreDraft(text: string) {
+  if (draft.value) return
+  draft.value = text
+  void nextTick(() => { autoResize(); focusInput() })
 }
 
 async function loadLast() {
@@ -196,22 +273,28 @@ async function loadLast() {
 async function select(id: string) {
   activeId.value = id
   draft.value = ''
+  followBottom.value = true
+  void nextTick(autoResize)
   await store.loadMessages(id)
-  scrollBottom()
+  await scrollBottom(true)
 }
 
 async function sendText() {
   const text = draft.value.trim()
   const id = activeId.value
-  if (!text || !id) return
+  if (!text || !id || sending.value) return
+  sending.value = true
   draft.value = ''
+  void nextTick(autoResize)
   try {
     await store.send(id, { type: 'text', text })
     await loadLast()
-    scrollBottom()
+    await scrollBottom(true)
   } catch {
-    draft.value = text
+    restoreDraft(text)
     flash('没能发出去，检查网络后再试一次')
+  } finally {
+    sending.value = false
   }
 }
 
@@ -246,91 +329,184 @@ function blobToDataUrl(blob: Blob): Promise<string> {
 async function sendEmoji(e: string) {
   showEmoji.value = false
   showTools.value = false
-  if (!activeId.value) return
+  if (!activeId.value || sending.value) return
+  sending.value = true
   try {
     await store.send(activeId.value, { type: 'emoji', text: e })
     await loadLast()
-    await scrollBottom()
+    await scrollBottom(true)
   } catch { flash('没能发出去，检查网络后再试一次') }
+  finally { sending.value = false }
 }
 
 async function onImage(e: Event) {
   const input = e.target as HTMLInputElement
   const file = input.files?.[0]
   input.value = ''
-  if (!file || !activeId.value) return
+  if (!file || !activeId.value || sending.value) return
+  sending.value = true
   try {
     const { dataUrl, mime } = await compressImage(file)
     await store.send(activeId.value, { type: 'image', media: { mime, dataUrl } })
     await loadLast()
     showTools.value = false
-    await scrollBottom()
+    await scrollBottom(true)
   } catch { flash('图片发送失败') }
+  finally { sending.value = false }
 }
 
 async function onFiles(e: Event) {
   const input = e.target as HTMLInputElement
   const files = Array.from(input.files || [])
   input.value = ''
-  if (!files.length || !activeId.value) return
+  if (!files.length || !activeId.value || sending.value) return
+  sending.value = true
   let ok = 0
   let failed = 0
-  for (const file of files) {
-    if (file.size > MAX_CHAT_FILE_BYTES) {
-      failed++
-      flash(`${file.name} 超过 25 MB 上限`)
-      continue
+  try {
+    for (const file of files) {
+      if (file.size > MAX_CHAT_FILE_BYTES) {
+        failed++
+        flash(`${file.name} 超过 25 MB 上限`)
+        continue
+      }
+      try {
+        const dataUrl = await blobToDataUrl(file)
+        await store.send(activeId.value, {
+          type: 'file',
+          media: { mime: file.type || 'application/octet-stream', dataUrl, fileName: file.name },
+        } as unknown as Parameters<typeof store.send>[1])
+        ok++
+      } catch { failed++ }
     }
-    try {
-      const dataUrl = await blobToDataUrl(file)
-      await store.send(activeId.value, {
-        type: 'file',
-        media: { mime: file.type || 'application/octet-stream', dataUrl, fileName: file.name },
-      } as unknown as Parameters<typeof store.send>[1])
-      ok++
-    } catch { failed++ }
+    showTools.value = false
+    if (failed) flash(`已发送 ${ok} 个，失败 ${failed} 个`)
+    else if (ok) flash(`已发送 ${ok} 个文件`)
+    await loadLast()
+    if (ok) await scrollBottom(true)
+  } finally {
+    sending.value = false
   }
-  showTools.value = false
-  if (failed) flash(`已发送 ${ok} 个，失败 ${failed} 个`)
-  else if (ok) flash(`已发送 ${ok} 个文件`)
-  await loadLast()
-  await scrollBottom()
 }
 
-async function toggleRecord() {
-  if (recording.value) { recorder?.stop(); return }
+function stopMicTracks() {
+  if (recTimer) { window.clearInterval(recTimer); recTimer = undefined }
+  if (recStream) {
+    try { recStream.getTracks().forEach(t => t.stop()) } catch { /* 已停止 */ }
+    recStream = null
+  }
+  recording.value = false
+  recordCancelling.value = false
+}
+
+function stopRecord(cancel: boolean) {
+  recCancelled = cancel
+  if (recTimer) { window.clearInterval(recTimer); recTimer = undefined }
+  const r = recorder
+  if (r && r.state !== 'inactive') {
+    try { r.stop() } catch { recorder = null; stopMicTracks() }
+    return
+  }
+  recorder = null
+  stopMicTracks()
+}
+
+function releaseRecPointer(e?: PointerEvent) {
+  if (e) {
+    try { (e.currentTarget as HTMLElement | null)?.releasePointerCapture?.(e.pointerId) } catch { /* 没捕获过 */ }
+  }
+  recPointerId = null
+}
+
+async function onRecordPointerDown(e: PointerEvent) {
+  if (sending.value || recording.value || recPointerId !== null) return
+  if (e.button !== undefined && e.button !== 0) return
   if (!activeId.value) return
   if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
     flash('当前浏览器不支持语音录制')
     return
   }
+  e.preventDefault()
+  recPointerId = e.pointerId
+  recPointerY = e.clientY
+  recAbort = false
+  recCancelled = false
+  recordCancelling.value = false
+  recordingSeconds.value = 0
+  try { (e.currentTarget as HTMLElement | null)?.setPointerCapture?.(e.pointerId) } catch { /* 旧浏览器忽略 */ }
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => null)
+  if (!stream) { releaseRecPointer(); flash('没有麦克风权限'); return }
+  if (recAbort || recPointerId === null) {
+    try { stream.getTracks().forEach(t => t.stop()) } catch { /* 已停止 */ }
+    return
+  }
+  recStream = stream
+  recordedChunks = []
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
-    recordedChunks = []
-    recorder = new MediaRecorder(stream)
-    recorder.ondataavailable = ev => { if (ev.data.size > 0) recordedChunks.push(ev.data) }
-    recorder.onstop = async () => {
+    const mr = new MediaRecorder(stream)
+    recorder = mr
+    mr.ondataavailable = ev => { if (ev.data.size > 0) recordedChunks.push(ev.data) }
+    mr.onstop = async () => {
       if (recTimer) { window.clearInterval(recTimer); recTimer = undefined }
-      stream.getTracks().forEach(t => t.stop())
+      const cancelled = recCancelled
+      recorder = null
+      if (recStream) {
+        try { recStream.getTracks().forEach(t => t.stop()) } catch { /* 已停止 */ }
+        recStream = null
+      }
       recording.value = false
+      recordCancelling.value = false
+      if (cancelled) return
       const durationMs = Math.max(1000, Date.now() - recStart)
-      const blob = new Blob(recordedChunks, { type: recorder?.mimeType || 'audio/webm' })
+      const blob = new Blob(recordedChunks, { type: mr.mimeType || 'audio/webm' })
       if (!blob.size) return
       try {
         const dataUrl = await blobToDataUrl(blob)
         await store.send(activeId.value, { type: 'voice', media: { mime: blob.type || 'audio/webm', dataUrl, durationMs } })
         await loadLast()
+        await scrollBottom(true)
       } catch { flash('语音发送失败') }
-      await scrollBottom()
     }
     recStart = Date.now()
-    recordingSeconds.value = 0
-    recorder.start()
+    mr.start()
     recording.value = true
     showTools.value = false
     showEmoji.value = false
     recTimer = window.setInterval(() => (recordingSeconds.value = Math.floor((Date.now() - recStart) / 1000)), 500)
-  } catch { flash('没有麦克风权限') }
+  } catch {
+    recorder = null
+    stopMicTracks()
+    flash('没有麦克风权限')
+  }
+}
+
+function onRecordPointerMove(e: PointerEvent) {
+  if (recPointerId === null || e.pointerId !== recPointerId) return
+  recordCancelling.value = recPointerY - e.clientY > RECORD_CANCEL_DISTANCE
+}
+
+function onRecordPointerUp(e: PointerEvent) {
+  if (recPointerId === null || e.pointerId !== recPointerId) return
+  releaseRecPointer(e)
+  if (!recorder) { recAbort = true; return }
+  stopRecord(recordCancelling.value)
+}
+
+function onRecordPointerCancel(e: PointerEvent) {
+  if (recPointerId === null || e.pointerId !== recPointerId) return
+  releaseRecPointer(e)
+  recAbort = true
+  recordCancelling.value = true
+  if (recorder) stopRecord(true)
+  else recCancelled = true
+}
+
+function abortRecording() {
+  recAbort = true
+  recPointerId = null
+  recCancelled = true
+  if (recorder) stopRecord(true)
+  stopMicTracks()
 }
 
 function startCall(video: boolean) {
@@ -346,12 +522,15 @@ onMounted(async () => {
   await loadLast()
   const first = rows.value[0]
   if (first) await select(first.id)
+  await nextTick()
+  autoResize()
 })
+
+watch(() => store.messages.map(m => m.id).join(','), () => { void scrollBottom() })
 
 onUnmounted(() => {
   toast.value = ''
-  if (recTimer) { window.clearInterval(recTimer); recTimer = undefined }
-  if (recorder?.state === 'recording') recorder.stop()
+  abortRecording()
 })
 </script>
 
@@ -433,7 +612,7 @@ onUnmounted(() => {
           </button>
         </header>
 
-        <div ref="listEl" class="tc__msgs">
+        <div ref="listEl" class="tc__msgs" @scroll.passive="onListScroll">
           <div v-if="chatTimeLabel" class="nc-chat__time">{{ chatTimeLabel }}</div>
           <NcEmptyState
             v-if="!store.messages.length"
@@ -484,26 +663,35 @@ onUnmounted(() => {
         </div>
 
         <div class="tc__composer">
-          <div v-if="recording" class="tc__recording">正在录音 {{ recordingSeconds }} 秒，再点麦克风发送</div>
+          <div v-if="recording" class="tc__recording" :class="{ 'is-cancel': recordCancelling }">
+            <template v-if="recordCancelling">松开取消</template>
+            <template v-else>松开发送 · 上滑取消 · {{ recordingSeconds }}″</template>
+          </div>
           <div class="tc__compose">
-            <button class="tc__tool" :class="{ 'tc__tool--rec': recording }" aria-label="语音" @click="toggleRecord">
+            <button type="button" class="tc__tool tc__voice" :class="{ 'tc__tool--rec': recording }" aria-label="按住 说话"
+              @pointerdown.prevent="onRecordPointerDown" @pointermove.prevent="onRecordPointerMove"
+              @pointerup.prevent="onRecordPointerUp" @pointercancel="onRecordPointerCancel" @contextmenu.prevent>
               <NcIcon name="mic" :size="20" />
             </button>
-            <input
+            <textarea
+              ref="inputEl"
               v-model="draft"
               class="tc__input"
-              type="text"
+              rows="1"
               placeholder="发消息…"
               :disabled="!activeId"
-              @keyup.enter="sendText"
+              @input="onDraftInput"
+              @keydown="onInputKeydown"
+              @compositionstart="onCompositionStart"
+              @compositionend="onCompositionEnd"
             />
             <button class="tc__tool" aria-label="表情" :aria-expanded="showEmoji ? 'true' : 'false'" @click="showEmoji = !showEmoji; showTools = false">
               <NcIcon name="smile" :size="20" />
             </button>
-            <button class="tc__tool" aria-label="更多功能" :aria-expanded="showTools ? 'true' : 'false'" @click="showTools = !showTools; showEmoji = false">
+            <button v-if="!draft.trim()" class="tc__tool" aria-label="更多功能" :aria-expanded="showTools ? 'true' : 'false'" @click="showTools = !showTools; showEmoji = false">
               <NcIcon name="plus-circle" :size="20" />
             </button>
-            <button class="tc__send" :disabled="!draft.trim() || !activeId" @click="sendText">发送</button>
+            <button v-if="draft.trim()" class="tc__send" :disabled="!draft.trim() || !activeId || sending" @click="sendText">发送</button>
           </div>
 
           <div v-if="showTools" class="tc__tools">
@@ -752,14 +940,14 @@ onUnmounted(() => {
   color: var(--primary); text-align: center;
 }
 .tc__compose {
-  flex: none; display: flex; align-items: center; gap: 8px;
-  padding: 8px 12px;
+  flex: none; display: flex; align-items: flex-end; gap: 8px;
+  padding: 8px 10px;
   background: transparent;
 }
 .tc__tool {
-  width: 34px; height: 34px; flex: none; display: grid; place-items: center;
-  border: 0; border-radius: 50%; background: transparent;
-  color: var(--text-secondary); cursor: pointer;
+  width: 36px; height: 40px; flex: none; display: grid; place-items: center;
+  border: 0; border-radius: 8px; background: transparent;
+  color: var(--text); cursor: pointer;
 }
 .tc__tool:hover { background: var(--surface-tint); }
 .tc__tool--rec { color: #fff; background: var(--danger, #e5484d); }
@@ -798,20 +986,27 @@ onUnmounted(() => {
 }
 .tc__emoji:hover { background: var(--surface-tint); }
 .tc__input {
-  flex: 1; min-width: 0; height: 36px;
-  padding: 0 12px; font-family: inherit; font-size: calc(14px * var(--font-scale));
+  flex: 1; min-width: 0; height: 40px; min-height: 40px; max-height: 120px;
+  padding: 8px 10px; font-family: inherit;
+  font-size: calc(15px * var(--font-scale)); line-height: 1.4;
   color: var(--text); background: var(--surface);
-  border: 1px solid var(--border); border-radius: 12px;
-  outline: none;
+  border: 1px solid var(--border); border-radius: 8px;
+  outline: none; resize: none; box-sizing: border-box; overflow-y: hidden;
+  -webkit-appearance: none; appearance: none;
+  scrollbar-width: none; -ms-overflow-style: none;
+  transition: border-color .15s ease;
 }
-.tc__input:focus { border-color: var(--primary); outline: 2px solid var(--primary); outline-offset: 2px; }
+.tc__input::-webkit-scrollbar { display: none; width: 0; height: 0; }
+.tc__input:focus { border-color: var(--border-strong); outline: none; }
 .tc__input::placeholder { color: var(--text-tertiary); }
 .tc__send {
-  flex: none; height: 34px; padding: 0 16px;
+  flex: none; height: 40px; min-height: 40px; padding: 0 14px;
   font-family: inherit; font-size: calc(14px * var(--font-scale)); font-weight: 600;
-  color: var(--on-primary); background: var(--primary);
-  border: 0; border-radius: 12px; cursor: pointer;
+  color: var(--on-primary); background: var(--success);
+  border: 0; border-radius: 6px; line-height: 1; white-space: nowrap; cursor: pointer;
+  -webkit-appearance: none; appearance: none;
 }
+.tc__send:active:not(:disabled) { opacity: .82; }
 .tc__send:disabled { opacity: .45; cursor: default; }
 
 /* 右栏内部 */

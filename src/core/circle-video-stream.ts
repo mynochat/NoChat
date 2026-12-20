@@ -317,6 +317,8 @@ async function resolvePostKey(
   deps: CircleVideoStreamDeps
 ): Promise<string | null> {
   if (preset) return preset
+  // 公开分片视频把 postKey 放在签名清单里；无需收件人身份或信封。
+  if (m.visibility === 'public' && m.postKey) return m.postKey
   const id = await deps.getIdentity()
   if (!id) return null
   for (const env of m.env || []) {
@@ -354,15 +356,17 @@ export async function streamCircleVideo(
     throwIfAborted(signal)
     const manifest = await fetchManifest(q, manifestTtl, signal, deps)
     if (!manifest) return failure(q, 'manifest-missing', 'manifest not found or signature invalid')
-    if (manifest.visibility === 'public' || manifest.source || manifest.chunkCount <= 0) {
+    if (manifest.source || manifest.chunkCount <= 0) {
       return failure(q, 'not-chunked', 'manifest is not chunked video', manifest)
     }
 
     const postKey = await resolvePostKey(manifest, opts.postKey, deps)
     if (!postKey) return failure(q, 'no-post-key', 'no decryptable postKey envelope', manifest)
 
-    let caption = ''
-    try { caption = await deps.decryptSym(postKey, manifest.captionCipher) } catch { /* 老数据可能没文案 */ }
+    let caption = manifest.visibility === 'public' ? (manifest.caption || '') : ''
+    if (manifest.visibility !== 'public') {
+      try { caption = await deps.decryptSym(postKey, manifest.captionCipher) } catch { /* 老数据可能没文案 */ }
+    }
 
     throwIfAborted(signal)
     await opts.onManifest?.(manifest)

@@ -69,3 +69,30 @@ export function decodeCardParam(param: string): string | null {
 export function makeCardUrl(base: string, cardJson: string): string {
   return `${base.replace(/\/$/, '')}/?add=${encodeCardParam(cardJson)}`
 }
+/**
+ * 从任意扫码文本里取出好友名片 JSON（不验签，只做格式分流；不抛错）。
+ * 支持：裸名片 JSON、品牌页 ?add=<base64url>、旧版 ?c=<encodeURIComponent(JSON)>、NCADD: 口令。
+ * 其余（设备登录码、群邀请码、普通网址/文本）一律返回 ''，交给扫码页继续扫。
+ */
+export function extractCardFromScan(raw: string): string {
+  const text = String(raw || '').trim()
+  if (!text) return ''
+  if (text.startsWith('{')) return text
+  if (text.toUpperCase().startsWith(PREFIX)) {
+    const parsed = parseSpreadInput(text)
+    return parsed?.type === 'command' ? parsed.cardJson : ''
+  }
+  if (text.includes('?')) {
+    const qs = text.slice(text.indexOf('?') + 1).split('#')[0]
+    let params: URLSearchParams
+    try { params = new URLSearchParams(qs) } catch { return '' }
+    const add = params.get('add') || ''
+    if (add) return decodeCardParam(add) || ''
+    const c = params.get('c') || ''
+    if (c) {
+      if (c.startsWith('{')) return c
+      try { return decodeURIComponent(c) } catch { return c }
+    }
+  }
+  return ''
+}

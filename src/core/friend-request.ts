@@ -92,14 +92,16 @@ export async function acceptRequest(pub: string): Promise<boolean> {
   if (!id) return false
   const req = (await listRequests()).find(x => x.pub === pub)
   if (!req) return false
-  await putContact({ pubkey: req.card.pubkey, remark: '', profile: req.card, addedAt: Date.now() })
-  await delRequest(pub)
+  // 先等中继连上并把「通过」回执发出去：发不出去就不动本地通讯录，避免单边加好友。
+  for (let i = 0; i < 15 && !relay.hasConnection(); i++) await new Promise(r => setTimeout(r, 200))
   const card = await mySignedCard()
   const payload = await withDigest<HandshakePayload>({ card }, id.xSeedHex, req.card.xpub)
   const content = await encryptFor(req.card.xpub, JSON.stringify(payload))
   const ev = await buildSignedEvent(id.edSeedHex, id.edPubHex, EVENT_KIND.FRIEND_ACCEPT,
     [['p', pub], ['v', '1']], content)
-  relay.publish(ev)
+  if (!relay.publish(ev)) throw new Error('relay unavailable')
+  await putContact({ pubkey: req.card.pubkey, remark: '', profile: req.card, addedAt: Date.now() })
+  await delRequest(pub)
   return true
 }
 

@@ -7,7 +7,7 @@
 // 纪律：kind 只从 types.ts::EVENT_KIND 取；tag 只用 events.ts 构造器（内部走 TAGS）；
 // 发布只走 relay 现有 API（publishWithAck / publish，与 chat.ts 一致），本模块不建 WebSocket。
 // 译文/原消息「只增不改」：载荷字段白名单构造，译文/永不翻译字段一律不混入协议。
-import { getIdentity, getKV, setKV, listContacts } from './db'
+import { getIdentity, getKV, setKV, delKV, listContacts } from './db'
 import { encryptFor, decryptFrom, encryptSym, decryptSym, sha256Hex, toB64, toHex, sign, verify } from './crypto'
 import { buildSignedEvent, circlePostTags, circleChunkTags, parseShardTag } from './events'
 import { encodeShards, decodeShards, ERASURE_K, ERASURE_N, SHARD_MAX_BYTES, POST_PLAINTEXT_MAX_BYTES } from './erasure'
@@ -183,6 +183,26 @@ export async function localPostKey(q: string): Promise<string | undefined> {
   return (await getKV<Record<string, string>>(KEYS_KEY) || {})[q]
 }
 
+/** 发布失败回滚：只移除本次 q 新建的本机动态/钥匙/分片/索引，不碰任何已有帖子。 */
+async function rollbackLocalPost(q: string): Promise<void> {
+  try {
+    const posts = (await getKV<CirclePost[]>(POSTS_KEY)) || []
+    await setKV(POSTS_KEY, posts.filter(p => p.q !== q))
+  } catch { /* 回滚尽力而为 */ }
+  try {
+    const keys = (await getKV<Record<string, string>>(KEYS_KEY)) || {}
+    if (Object.prototype.hasOwnProperty.call(keys, q)) {
+      delete keys[q]
+      await setKV(KEYS_KEY, keys)
+    }
+  } catch { /* 回滚尽力而为 */ }
+  try {
+    const chunks = (await getKV<CircleChunk[]>(CHUNKS_KEY)) || []
+    await setKV(CHUNKS_KEY, chunks.filter(c => c.q !== q))
+  } catch { /* 回滚尽力而为 */ }
+  try { await delKV(`${INDEX_KEY}:${q}`) } catch { /* 回滚尽力而为 */ }
+}
+
 // ---------- 写：发帖（1018 + 8×1019） ----------
 
 export interface PublishCircleInput {
@@ -255,7 +275,18 @@ export async function publishCirclePost(input: PublishCircleInput): Promise<Publ
   })))
   await setKV(`${INDEX_KEY}:${q}`, meta)
 
-  const ack = await publishForAck(indexEvent)
+  let ack: AckResult
+  try {
+    ack = await publishForAck(indexEvent)
+  } catch (e) {
+    await rollbackLocalPost(q)
+    throw e
+  }
+  if (ack.status === 'failed') {
+    // 中继明确失败：回滚本机落库，不广播分片，不让失败帖留在 feed 里冒充已发布
+    await rollbackLocalPost(q)
+    return { q, post, indexEvent, chunkEvents, ack, chunksPublished: 0 }
+  }
   let chunksPublished = 0
   for (const ev of chunkEvents) if (relay.publish(ev)) chunksPublished++
   return { q, post, indexEvent, chunkEvents, ack, chunksPublished }
@@ -299,11 +330,12 @@ async function assemblePost(meta: CircleIndex, xSeedHex: string, allowed: Set<st
   off()
 
   const shards: Array<Uint8Array | undefined> = new Array(meta.n)
+  const verified: Array<{ content: string; h: string; i: number }> = []
   for (const c of candidates) {
     if ((await sha256Hex(c.content)).slice(0, 16) !== c.h) continue  // 内容指纹不符 → 中继篡改/损坏
     const bytes = Uint8Array.from(atob(c.content), ch => ch.charCodeAt(0))
     if (bytes.byteLength > SHARD_MAX_BYTES) continue
-    if (!shards[c.i]) shards[c.i] = bytes
+    if (!shards[c.i]) { shards[c.i] = bytes; verified.push(c) }
   }
   if (shards.filter(Boolean).length < meta.k) return null
   let blob: Uint8Array
@@ -324,6 +356,13 @@ async function assemblePost(meta: CircleIndex, xSeedHex: string, allowed: Set<st
   if (CIRCLE_FORBIDDEN_FIELDS.some(f => Object.prototype.hasOwnProperty.call(post, f))) return null
   if (!(await verify(post.author, post.sig, await circleCanonical(post)))) return null
   await savePostKey(post.q, postKey)
+  // 朋友动态的密文分片也缓存到本机：本设备成为分发点，下次可继续供应。
+  try {
+    await saveLocalChunks(verified.map(c => ({
+      q: meta.q, i: c.i, n: meta.n, k: meta.k, data: c.content, h: c.h,
+      ttl: Date.now() + CIRCLE_TTL_MS, holder: meta.author
+    })))
+  } catch { /* 分片缓存失败不影响阅读 */ }
   return { ...post, cachedFrom: 'relay' }
 }
 
@@ -352,6 +391,8 @@ export async function fetchCirclePosts(opts: { ttlMs?: number; sinceSec?: number
   const out: CirclePost[] = []
   for (const meta of indexes.values()) {
     try {
+      // 索引也落到本机，供本设备作为分发点复用
+      await setKV(`${INDEX_KEY}:${meta.q}`, meta)
       const post = await assemblePost(meta, id.xSeedHex, allowed, ttl)
       if (post) { await saveLocalPost(post); out.push(post) }
     } catch { /* 单条损坏不影响其他动态 */ }

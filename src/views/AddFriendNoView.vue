@@ -10,12 +10,15 @@ import { useAppStore } from '../stores/app'
 import type { Profile } from '../core/types'
 import { parseSpreadInput, decodeCardParam } from '../core/spread'
 import { parseCard } from '../core/friend'
+import { deviceType } from '../core/device'
 import { useI18n } from '../i18n/composables/useI18n'
 
 const router = useRouter()
 const route = useRoute()
 const store = useAppStore()
 const { t, locale } = useI18n()
+/** 手机端可直接调起扫一扫扫好友二维码；PC/平板不显示 */
+const isPhone = deviceType() === 'phone'
 
 type Step = 'input' | 'found' | 'compose' | 'sent'
 const step = ref<Step>('input')
@@ -208,6 +211,14 @@ function back() {
       <button class="nc-btn nc-btn--primary nc-btn--block nc-btn--lg" :disabled="!canSearch" @click="search">
         {{ busy ? t('friend.nc.searching') : t('friend.nc.lookup') }}
       </button>
+      <button
+        v-if="isPhone"
+        type="button"
+        class="nc-btn nc-btn--secondary nc-btn--block nc-btn--lg nc-addno__scan"
+        @click="router.push('/add-friend/scan')"
+      >
+        <NcIcon name="scan-line" :size="18" />{{ t('friend.scan.title') }}
+      </button>
 
       <div v-if="errKind" class="nc-adderr" role="alert">
         <div class="nc-adderr__title">{{ errKind === 'format' ? t('friend.nc.formatTitle') : errKind === 'notFound' ? t('friend.nc.notFoundTitle') : t('friend.nc.netFailTitle') }}</div>
@@ -272,6 +283,14 @@ function back() {
 
 <style scoped>
 /* 画布 .nc-input：高 46、radius 9、描边 --row-line、15 号 */
+.nc-addno__scan {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
 .nc-addno__input {
   height: 46px;
   min-height: 46px;

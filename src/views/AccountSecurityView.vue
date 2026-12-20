@@ -39,8 +39,8 @@ const deviceCount = computed(() => {
     <div class="nc-page__body nc-page__scroll c-body">
       <div class="nc-cellgrp">
         <div class="nc-cell" role="button" tabindex="0" @click="router.push('/me/phrase')">
-          <NcIcon class="nc-cell__ico" name="key-round" :size="20" />
-          <span class="nc-cell__label">查看身份码</span>
+          <NcIcon class="nc-cell__ico" name="id-card" :size="20" />
+          <span class="nc-cell__label">{{ t('me.identityCode') }}</span>
           <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
         </div>
         <div class="nc-cell" role="button" tabindex="0" @click="router.push('/devices')">
