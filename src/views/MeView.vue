@@ -44,7 +44,7 @@ onActivated(loadMyProfile)
     <header class="nc-header nc-header--top"><span class="nc-header__title">{{ t('me.title') }}</span></header>
 
     <div class="nc-page__body nc-page__scroll nc-me__body">
-      <div class="nc-profile-hero nc-u-cursor" @click="router.push('/me/profile')">
+      <div class="nc-profile-hero nc-u-cursor" @click="router.push('/profile/edit')">
         <span class="nc-avatar nc-avatar--lg">
           <img v-if="myAvatar" :src="myAvatar" :alt="t('me.avatar')" />
           <template v-else>{{ myName ? myName.slice(0, 1) : t('me.title') }}</template>
@@ -52,6 +52,20 @@ onActivated(loadMyProfile)
         <div class="nc-profile-hero__meta">
           <div class="nc-profile-hero__name">{{ myName || t('me.title') }}</div>
           <div class="nc-profile-hero__id">{{ displayNC ? `${t('me.nc.label')} · ${displayNC}` : myBio }}</div>
+        </div>
+      </div>
+
+      <div class="nc-cellgrp nc-u-mt-3">
+        <div class="nc-cell" role="button" tabindex="0" @click="router.push('/profile/edit')">
+          <NcIcon class="nc-cell__ico" name="square-pen" :size="20" />
+          <span class="nc-cell__label">{{ t('me.editProfile') }}</span>
+          <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
+        </div>
+        <div class="nc-cell" role="button" tabindex="0" @click="router.push('/settings/nc')">
+          <NcIcon class="nc-cell__ico" name="user" :size="20" />
+          <span class="nc-cell__label">{{ t('me.ncEntry') }}</span>
+          <span v-if="displayNC" class="nc-cell__value">{{ displayNC }}</span>
+          <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
         </div>
       </div>
 

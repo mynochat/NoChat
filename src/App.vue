@@ -237,6 +237,14 @@ async function enterMain() {
   // 方案 §1.2 A2：不再突兀地跳去加好友——落到消息页，
   // 空态里本来就有「去加第一个好友」的大按钮。
   // 唯一例外是扫码进来（URL 带邀请码）的人，直接去把好友加上。
+  // 扫「我的二维码」（?add=）进来的新用户：建完身份直接去加好友。
+  let pendingAdd = ''
+  try { pendingAdd = sessionStorage.getItem('nochat:pending-add') || '' } catch { /* ignore */ }
+  if (pendingAdd) {
+    try { sessionStorage.removeItem('nochat:pending-add') } catch { /* ignore */ }
+    router.replace({ path: '/add-friend/no', query: { add: pendingAdd } })
+    return
+  }
   const invite = new URLSearchParams(location.hash.split('?')[1] || '').get('c')
   router.replace(invite ? `/invite?c=${encodeURIComponent(invite)}` : '/messages')
 }
@@ -276,6 +284,12 @@ function replaceEntry(target: string, extraQuery: Record<string, string | null |
 }
 
 onMounted(async () => {
+  // 2026-12-19：系统相机扫「我的二维码」进来的是 ?add=<名片>（位于 # 之前）。
+  // 先存进 sessionStorage：装 PWA / 创建身份 / 重启都不丢，进主壳后直达加好友。
+  try {
+    const sp = new URLSearchParams(location.search).get('add')
+    if (sp) sessionStorage.setItem('nochat:pending-add', sp)
+  } catch { /* ignore */ }
   window.addEventListener('nochat:book-call', onBookCall as EventListener)
   // 通话模块延后加载，不阻塞首屏。
   void ensureCallRuntime()
@@ -360,6 +374,13 @@ onMounted(async () => {
       // 无身份时带上 query（如邀请码 ?c=）：建完身份 enterMain 还要靠它续上加好友流程
       replaceEntry(corrected, store.myPub ? {} : route.query)
     }
+    // 已有身份的用户扫名片链接（?add=）→ 直达加好友确认页
+    let pendingAdd = ''
+    try { pendingAdd = sessionStorage.getItem('nochat:pending-add') || '' } catch { /* ignore */ }
+    if (store.myPub && !store.deviceRemoved && pendingAdd && route.path !== '/add-friend/no') {
+      try { sessionStorage.removeItem('nochat:pending-add') } catch { /* ignore */ }
+      void router.replace({ path: '/add-friend/no', query: { add: pendingAdd } })
+    }
     if (store.myPub && !store.recoveryConfirmed) {
       phrase.value = sessionStorage.getItem('nochat_pending_phrase') || ''
       // #1029：会话里没有暂存时从本机身份回读 12 词，避免出现「有页面没词」的丢词空页
@@ -405,7 +426,7 @@ function onRoleButtonKey(e: KeyboardEvent) {
 </script>
 
 <template>
-  <div v-if="booting" class="nc-boot-app" aria-label="NoChat 正在打开"><div class="nc-boot-app__logo"><img :src="logoSrc" alt="" /></div><div class="nc-boot-app__name">NoChat</div><div class="nc-boot-app__hint">正在打开…</div></div>
+  <div v-if="booting" class="nc-boot-app" aria-label="NoChat 正在打开"><div class="nc-boot-app__logo"><img :src="logoSrc" alt="" /></div><div class="nc-boot-app__name">NoChat</div><div class="nc-boot-app__hint"><span class="nc-boot-app__spin"></span>通讯连接中…</div></div>
 
   <!-- 刷脸门禁已移除：手机本机无需刷脸解锁 -->
 
@@ -445,7 +466,7 @@ function onRoleButtonKey(e: KeyboardEvent) {
   </div>
   <!-- 主界面：布局由 AppMainLayout 按视口切换三套壳（电话/平板/PC）；无身份绝不渲染空主壳 -->
   <AppMainLayout v-else-if="store.myPub" />
-  <div v-else class="nc-boot-app" aria-label="NoChat 正在打开"><div class="nc-boot-app__logo"><img :src="logoSrc" alt="" /></div><div class="nc-boot-app__name">NoChat</div><div class="nc-boot-app__hint">正在前往入口…</div></div>
+  <div v-else class="nc-boot-app" aria-label="NoChat 正在打开"><div class="nc-boot-app__logo"><img :src="logoSrc" alt="" /></div><div class="nc-boot-app__name">NoChat</div><div class="nc-boot-app__hint"><span class="nc-boot-app__spin"></span>通讯连接中…</div></div>
 
   <div v-if="mirrorNotice" class="nc-mirror-note" role="status">
     <span class="nc-mirror-note__text">{{ t('fork.mirrorNote') }}</span>
@@ -541,7 +562,10 @@ function onRoleButtonKey(e: KeyboardEvent) {
 .nc-boot-app__logo { width: 96px; height: 96px; border-radius: 22px; background: rgba(255,255,255,.18); display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .nc-boot-app__logo img { width: 96px; height: 96px; object-fit: contain; display: block; }
 .nc-boot-app__name { font-size: calc(26px * var(--font-scale)); font-weight: 700; letter-spacing: .5px; }
-.nc-boot-app__hint { font-size: calc(13px * var(--font-scale)); opacity: .82; }
+.nc-boot-app__hint { font-size: calc(13px * var(--font-scale)); opacity: .9; display: inline-flex; align-items: center; gap: 8px; }
+.nc-boot-app__spin { width: 15px; height: 15px; border-radius: 50%; border: 2px solid rgba(255,255,255,.32); border-top-color: #fff; animation: nc-boot-app-spin .8s linear infinite; }
+@keyframes nc-boot-app-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .nc-boot-app__spin { animation: none; } }
 /* #1029：身份码页 logo 圆角 + 精简提示行 */
 .nc-onboard__logo { border-radius: 18px; overflow: hidden; }
 .nc-onboard__hint { margin: 0 0 var(--space-4); max-width: 340px; font-size: var(--font-sm); line-height: 1.6; color: var(--text-secondary); }</style>

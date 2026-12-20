@@ -52,3 +52,20 @@ function fromB64Url(s: string): string | null {
     return decodeURIComponent(escape(atob(padded)))
   } catch { return null }
 }
+
+/** 名片 → URL 查询参数（base64url，无 +/=，可直接拼在 ?add= 后面）。 */
+export function encodeCardParam(cardJson: string): string {
+  return toB64Url(cardJson)
+}
+
+/** URL ?add= 参数 → 名片 JSON；损坏返回 null（不抛错）。 */
+export function decodeCardParam(param: string): string | null {
+  const raw = String(param || '').trim()
+  if (!raw) return null
+  return fromB64Url(raw)
+}
+
+/** 我的二维码用的可扫链接：品牌页 + ?add=名片。未装用户先看安装引导，已装用户直达加好友。 */
+export function makeCardUrl(base: string, cardJson: string): string {
+  return `${base.replace(/\/$/, '')}/?add=${encodeCardParam(cardJson)}`
+}

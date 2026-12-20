@@ -21,7 +21,7 @@ import { getIdentity } from '../core/db'
 import { deviceType } from '../core/device'
 import { fromHex } from '../core/crypto'
 import { bytesToPhrase } from '../core/mnemonic'
-import { prepareHandoff, waitForHandoffOffer } from '../core/handoff'
+import { prepareHandoff, waitForHandoffOffer, mergeDeviceList } from '../core/handoff'
 import type { HandoffApproval, HandoffOffer } from '../core/handoff'
 import { useI18n } from '../i18n/composables/useI18n'
 
@@ -36,7 +36,7 @@ const footParts = computed(() => t('device.new.foot').split(/<br \/>/))
 // 3 分钟：国内网络给足时间（core 侧 TTL 已同步提到 180s）
 const TTL_MS = 180000
 
-type Role = 'init' | 'scan' | 'new' | 'approve' | 'verify' | 'done' | 'error'
+type Role = 'init' | 'scan' | 'new' | 'approve' | 'verify' | 'done' | 'error' | 'needApp'
 const role = ref<Role>('init')
 const msg = ref('')
 const detail = ref('')
@@ -291,6 +291,10 @@ async function confirmMatch() {
   msg.value = t('device.claim.syncing')
   try {
     await restoreFromPhrase(offer.phrase)
+    // 老设备在交接载荷里带来的设备清单必须在这里合并：
+    // onOffer 永远返回 false（真正的接受推迟到本函数），core 的自动合并分支走不到，
+    // 漏掉这一步会让新设备看不到自己已登录的其它设备。
+    try { await mergeDeviceList(offer.meta) } catch { /* 设备清单合并失败不影响身份恢复 */ }
     await store.init()
     sessionStorage.setItem('nochat_face_bypass', '1')
     store.startListening()
@@ -394,9 +398,9 @@ onMounted(async () => {
   if (isApprove.value) {
     const id = await getIdentity()
     if (!id) {
-      role.value = 'error'
-      msg.value = t('device.noIdentity')
-      detail.value = t('device.noIdentityHint')
+      // 用系统相机扫码会把链接开在普通浏览器里，与已安装 PWA 的存储隔离、拿不到身份。
+      // 这里不再只报一句「没有身份」，而是给出可执行的引导（在 NoChat 内扫一扫 / 安装 / 输入身份码）。
+      role.value = 'needApp'
       return
     }
     await beginApprove()
@@ -444,9 +448,7 @@ watch(isApprove, async (yes) => {
   if (yes) {
     const id = await getIdentity()
     if (!id) {
-      role.value = 'error'
-      msg.value = t('device.noIdentity')
-      detail.value = t('device.noIdentityHint')
+      role.value = 'needApp'
       return
     }
     await beginApprove()
@@ -515,6 +517,7 @@ onUnmounted(() => { cancelWait?.(); stopTick(); stopScan() })
               <div v-else class="nc-login-code__loading"><NcIcon name="loader-circle" :size="32" /></div>
             </div>
             <div class="nc-login-code__time" role="timer" aria-live="off">{{ countdown }}</div>
+            <p class="nc-hint nc-u-hint-flush">请用手机上的 NoChat 点「扫一扫」扫描，不要用系统相机</p>
             <p class="nc-hint nc-u-hint-flush">二维码 3 分钟内有效 · 仅限单次使用</p>
 
             <button class="nc-btn nc-btn--secondary nc-btn--block nc-u-mt-4" @click="goInput">输入身份码登录</button>
@@ -556,6 +559,16 @@ onUnmounted(() => { cancelWait?.(); stopTick(); stopScan() })
         </div>
       </template>
 
+      <template v-else-if="role === 'needApp'">
+        <div class="nc-invite">
+          <div class="nc-dev-confirm__icon"><NcIcon name="qr-code" :size="30" /></div>
+          <div class="nc-invite__name">请在 NoChat 里打开</div>
+          <p class="nc-hint">请用已登录 NoChat 的手机，点「扫一扫」扫描电脑上的登录码。</p>
+          <button class="nc-btn nc-btn--primary nc-btn--block nc-u-mt-4" @click="router.replace('/')">打开 NoChat</button>
+          <button class="nc-btn nc-btn--secondary nc-btn--block nc-u-mt-2" @click="goInput">输入身份码登录</button>
+          <button class="nc-btn nc-btn--ghost nc-btn--block nc-u-mt-2" @click="router.push('/install')">去安装 NoChat</button>
+        </div>
+      </template>
       <template v-else-if="role === 'error'">
         <div class="nc-invite">
           <div class="nc-invite__ok nc-u-danger"><NcIcon name="x" :size="34" /></div>
@@ -572,6 +585,7 @@ onUnmounted(() => { cancelWait?.(); stopTick(); stopScan() })
 
 <style scoped>
 .nc-login-code { padding-bottom: 18px; }
+.nc-login-code .nc-qr { width: 244px; height: 244px; }
 .nc-login-code__time { margin-top: 10px; font-size: calc(22px * var(--font-scale)); font-weight: 700; line-height: 1.2; color: var(--text); font-variant-numeric: tabular-nums; }
 .nc-login-code__safe { margin: 10px 0 0; font-size: calc(11px * var(--font-scale)); line-height: 1.6; color: var(--text-tertiary); }
 .nc-login-code__loading { display: flex; align-items: center; justify-content: center; width: 224px; height: 224px; margin: 0 auto; color: var(--text-tertiary); font-size: calc(20px * var(--font-scale)); }

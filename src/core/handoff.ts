@@ -257,7 +257,12 @@ export async function prepareHandoff(
       [[TAGS.claim, sessionId], [TAGS.recipient, xPubHex], [TAGS.version, '1']], content)
     // 等中继连上再发，最多 8 秒（国内慢网络给足时间）
     for (let i = 0; i < 40 && !relay.hasConnection(); i++) await new Promise(r => setTimeout(r, 200))
-    return relay.publish(ev)
+    // 发布失败（全部中继都在冷却/刚断线）时短暂重试：交接只发一次，丢了新设备就永远等不到。
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if (relay.publish(ev)) return true
+      await new Promise(r => setTimeout(r, 600))
+    }
+    return false
   }
 
   return { sas, fingerprint, exp, approve }
@@ -338,7 +343,7 @@ async function openOffer(ev: WireEvent, xPriv: Uint8Array): Promise<HandoffOffer
 }
 
 /** 接受后把老设备给的设备清单登记进来（自己由 initMyDevice 负责，避免重复）。 */
-async function mergeDeviceList(meta: HandoffMeta): Promise<void> {
+export async function mergeDeviceList(meta: HandoffMeta): Promise<void> {
   if (!Array.isArray(meta.deviceList) || !meta.deviceList.length) return
   const myDevice = await getDeviceId()
   const merged = new Map<string, DeviceInfo>()

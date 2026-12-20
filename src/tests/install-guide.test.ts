@@ -95,7 +95,7 @@ describe('PWA 安装元数据与缓存修复静态守卫', () => {
     expect(v).toMatch(/desktopGuideMode/)
     expect(v).toMatch(/route\.query\.guide === '1'/)
     // 品牌首屏（NC-425/426 大厂风煽情版）
-    expect(v).toMatch(/一种更安静的聊天方式/)
+    expect(v).toMatch(/分布式聊天 永不封号/)
     expect(v).toMatch(/想聊就聊/)
     expect(v).toMatch(/去中心化 永不封号/)
     // #946 精简：已装/直接接入不再画「两张大卡片」选择页，自动进扫码登录页；仅保留极简兜底

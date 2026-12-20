@@ -51,19 +51,21 @@ describe('ChatView · 翻译UI链路', () => {
     // 原文在 DOM 中
     expect(w.text()).toContain('你好世界')
 
-    // 右键消息气泡 → 出现翻译菜单
+    // 右键消息气泡 → 出现翻译菜单（菜单已 Teleport 到 body，按真实 DOM 查询）
     const bubble = w.find('.nc-msg')
     await bubble.trigger('contextmenu', { clientX: 10, clientY: 10 })
     await flushPromises()
-    const translateBtn = w.findAll('button').find(b => b.text() === '翻译')
+    const translateBtn = Array.from(document.body.querySelectorAll('button'))
+      .find(b => b.textContent?.trim() === '翻译') as HTMLButtonElement | undefined
     expect(translateBtn, '翻译菜单应出现').toBeTruthy()
 
     // 点翻译 → core 被调用 → 译文出现
-    await translateBtn!.trigger('click')
+    translateBtn!.click()
     await flushPromises()
     expect(translateText).toHaveBeenCalledTimes(1)
     expect(w.text()).toContain('Hello world')
     // 原文仍在，未被译文替换（只增不改）
     expect(w.text()).toContain('你好世界')
+    w.unmount()
   })
 })

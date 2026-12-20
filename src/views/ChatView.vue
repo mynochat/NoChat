@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import NcEmptyState from '../components/NcEmptyState.vue'
 import NcIcon from '../components/NcIcon.vue'
+import AttachmentViewer from '../components/AttachmentViewer.vue'
+import { placeContextMenu } from '../core/context-menu'
 import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAppStore } from '../stores/app'
@@ -30,6 +32,7 @@ const transRecords = ref<Map<string, TranslationRecord>>(new Map())
 const transViews = ref<Map<string, TransView>>(new Map())
 const transBusy = ref<Set<string>>(new Set())
 const transMenu = ref<{ id: string; x: number; y: number } | null>(null)
+const transMenuEl = ref<HTMLElement | null>(null)
 
 // ===== 消息能力包（批次 1）：多选 / 转发 / 引用 / 撤回 / 本机删除 =====
 const selectMode = ref(false)
@@ -45,21 +48,21 @@ const allVisibleSelected = computed(() => store.messages.length > 0 && store.mes
 
 const forwardConversations = computed(() => [
   ...(store.contactList || []).map(c => ({ id: c.pubkey, name: contactName(c), kind: 'dm' as const })),
-  ...(store.groupList || []).map(g => ({ id: g.id, name: g.name || '群聊', kind: 'group' as const })),
+  ...(store.groupList || []).map(g => ({ id: g.id, name: g.name || t('group.defaultName'), kind: 'group' as const })),
 ])
 
 function senderLabel(m: Message): string {
-  if (m.from === store.myPub) return '我'
+  if (m.from === store.myPub) return t('chat.fromMe')
   const c = (store.contactList || []).find(x => x.pubkey === m.from)
   return c?.profile?.displayName || c?.remark || m.from.slice(0, 8)
 }
 
 function messageSummary(m: Message): string {
-  if (m.recalled) return '原消息已撤回'
-  if (m.type === 'image') return '[图片]'
-  if (m.type === 'voice') return '[语音]'
-  if (m.type === 'file') return `[文件] ${m.media?.fileName || ''}`.trim()
-  if (m.type === 'emoji') return m.plaintext || '[表情]'
+  if (m.recalled) return t('chat.summary.recalled')
+  if (m.type === 'image') return t('msg.summary.image')
+  if (m.type === 'voice') return t('msg.summary.voice')
+  if (m.type === 'file') return `${t('msg.summary.file')} ${m.media?.fileName || ''}`.trim()
+  if (m.type === 'emoji') return m.plaintext || t('msg.summary.emoji')
   return (m.plaintext || '').slice(0, 50)
 }
 
@@ -69,9 +72,9 @@ function replySource(m: Message): Message | undefined {
 
 function replySourceText(m: Message): string {
   const src = replySource(m)
-  if (!src) return '原消息不可用'
-  if (src.recalled) return '原消息已撤回'
-  return `${senderLabel(src)}：${messageSummary(src)}`
+  if (!src) return t('chat.summary.unavailable')
+  if (src.recalled) return t('chat.summary.recalled')
+  return t('chat.reply.bar', { name: senderLabel(src), text: messageSummary(src) })
 }
 
 function jumpToMessage(id: string) {
@@ -88,11 +91,11 @@ function recallExpired(m: Message): boolean {
 
 async function doRecall(m: Message) {
   closeTransMenu()
-  if (!canRecall(m)) { flash('超过 2 分钟，无法撤回'); return }
+  if (!canRecall(m)) { flash(t('chat.recall.tooLate')); return }
   try {
     const ok = await recallMessage(m)
-    flash(ok ? '已撤回' : '撤回失败')
-  } catch { flash('撤回失败') }
+    flash(ok ? t('chat.recall.done') : t('chat.recall.failed'))
+  } catch { flash(t('chat.recall.failed')) }
 }
 
 function startQuote(id: string) {
@@ -130,13 +133,13 @@ function openForward(id: string) {
 }
 
 function openBatchForward() {
-  if (!selectedIds.value.size) { flash('请先选择消息'); return }
+  if (!selectedIds.value.size) { flash(t('chat.select.empty')); return }
   forwardTarget.value = ''
   forwardOpen.value = true
 }
 
 async function confirmForward() {
-  if (!forwardTarget.value) { flash('请选择会话'); return }
+  if (!forwardTarget.value) { flash(t('chat.forward.pick')); return }
   const ids = Array.from(selectedIds.value)
   if (!ids.length) return
   forwardOpen.value = false
@@ -144,7 +147,7 @@ async function confirmForward() {
   const failed: string[] = []
   for (const msgId of ids) {
     const m = store.messages.find(x => x.id === msgId)
-    if (!m || m.recalled) { failed.push(m ? messageSummary(m) : '已删除消息'); continue }
+    if (!m || m.recalled) { failed.push(m ? messageSummary(m) : t('chat.summary.deleted')); continue }
     const body: any = {
       type: m.type,
       text: m.plaintext || undefined,
@@ -155,8 +158,8 @@ async function confirmForward() {
     try { await store.send(forwardTarget.value, body); ok++ }
     catch { failed.push(messageSummary(m)) }
   }
-  if (failed.length) flash(`已转发 ${ok} 条；失败 ${failed.length} 条：${failed.slice(0, 3).join('、')}`)
-  else flash(`已转发 ${ok} 条`)
+  if (failed.length) flash(t('chat.forward.partial', { n: ok, m: failed.length, list: failed.slice(0, 3).join('、') }))
+  else flash(t('chat.forward.done', { n: ok }))
   exitSelectMode()
 }
 
@@ -186,7 +189,7 @@ async function confirmDelete() {
     if (idx >= 0) store.messages.splice(idx, 1)
     ok++
   }
-  if (ok) flash(`已删除 ${ok} 条（仅本机）`)
+  if (ok) flash(t('chat.delete.done', { n: ok }))
   exitSelectMode()
 }
 
@@ -221,22 +224,77 @@ function toggleTransView(m: Message) {
   transViews.value.set(m.id, cur === 'translated' ? 'original' : 'translated')
 }
 
-/** 长按/右键消息菜单（微信式）。触摸长按 500ms 触发。 */
+/** 长按/右键消息菜单（微信式）。触摸长按 500ms 触发；菜单固定于视口，越界时自动翻转并钳制。 */
+const MENU_MARGIN = 8
 let pressTimer: number | undefined
+let pressStart = { x: 0, y: 0 }
+let menuSeq = 0
+/** 菜单定位用真实可视视口（兼容移动端地址栏收缩、软键盘与 pinch zoom）。 */
+function menuViewport() {
+  if (typeof window === 'undefined') return { width: 1024, height: 768 }
+  const docEl = document.documentElement
+  const vv = window.visualViewport
+  const vw = Math.min(window.innerWidth, docEl?.clientWidth || window.innerWidth, vv?.width || window.innerWidth)
+  const vh = Math.min(window.innerHeight, docEl?.clientHeight || window.innerHeight, vv?.height || window.innerHeight)
+  return { width: Math.max(0, vw), height: Math.max(0, vh) }
+}
+async function openTransMenu(msgId: string, x: number, y: number) {
+  const seq = ++menuSeq
+  transMenu.value = { id: msgId, x, y }
+  await nextTick()
+  if (seq !== menuSeq || !transMenu.value) return
+  const el = transMenuEl.value
+  if (!el) return
+  const w = el.offsetWidth || 120
+  const h = el.offsetHeight || 220
+  const { width: vw, height: vh } = menuViewport()
+  // 与系统右键菜单一致：首选点击点右下方；右/下放不下则翻到左侧/上方；最后钳制在视口安全边距内。
+  const pos = placeContextMenu({ x, y, width: w, height: h, viewportWidth: vw, viewportHeight: vh, margin: MENU_MARGIN })
+  if (seq !== menuSeq) return
+  transMenu.value = { id: msgId, x: pos.x, y: pos.y }
+}
 function onTouchStart(m: Message, e: TouchEvent) {
   if (selectMode.value) return
-  const t = e.touches[0]
+  const pt = e.touches[0] || e.changedTouches[0]
+  if (!pt) return
+  pressStart = { x: pt.clientX, y: pt.clientY }
+  if (pressTimer) window.clearTimeout(pressTimer)
   pressTimer = window.setTimeout(() => {
-    transMenu.value = { id: m.id, x: t.clientX, y: t.clientY }
+    pressTimer = undefined
+    void openTransMenu(m.id, pressStart.x, pressStart.y)
   }, 500)
 }
-function onTouchEnd() { if (pressTimer) { clearTimeout(pressTimer); pressTimer = undefined } }
+function onTouchMove(e: TouchEvent) {
+  if (!pressTimer) return
+  const pt = e.touches[0] || e.changedTouches[0]
+  if (!pt) return
+  if (Math.abs(pt.clientX - pressStart.x) > 10 || Math.abs(pt.clientY - pressStart.y) > 10) {
+    window.clearTimeout(pressTimer)
+    pressTimer = undefined
+  }
+}
+function onTouchEnd() { if (pressTimer) { window.clearTimeout(pressTimer); pressTimer = undefined } }
 function onContextMenu(m: Message, e: MouseEvent) {
   e.preventDefault()
   if (selectMode.value) return
-  transMenu.value = { id: m.id, x: e.clientX, y: e.clientY }
+  void openTransMenu(m.id, e.clientX, e.clientY)
 }
-function closeTransMenu() { transMenu.value = null }
+function closeTransMenu() { menuSeq++; transMenu.value = null }
+function onMenuViewportChange() { if (transMenu.value) closeTransMenu() }
+function openAttachment(m: Message) {
+  closeTransMenu()
+  if (selectMode.value) { toggleSelect(m.id); return }
+  if (!m.media?.dataUrl) {
+    flash(m.type === 'image' ? t('chat.image.placeholder') : t('chat.file.placeholder'))
+    return
+  }
+  viewer.value = {
+    dataUrl: m.media.dataUrl,
+    mime: m.media.mime || '',
+    fileName: m.media.fileName || '',
+    isImage: m.type === 'image',
+  }
+}
 function findMessageAndTranslate(msgId: string) {
   closeTransMenu()
   const m = store.messages.find(x => x.id === msgId)
@@ -277,6 +335,8 @@ const directStateLabel = computed(() => {
 const draft = ref('')
 const showEmoji = ref(false)
 const showTools = ref(false)
+const toolPage = ref(0)
+const viewer = ref<{ dataUrl: string; mime: string; fileName: string; isImage: boolean } | null>(null)
 const toast = ref('')
 const recording = ref(false)
 const recordingSeconds = ref(0)
@@ -304,10 +364,10 @@ const readLabel = computed(() => {
   if (!lastOwn.value) return ''
   if (isGroup.value) {
     const n = countReadersAt(readTable.value, store.myPub, lastOwn.value.ts)
-    return n > 0 ? `${n} 人已读` : '未读'
+    return n > 0 ? t('chat.read.groupCount', { n }) : t('chat.read.unread')
   }
   const e = readTable.value[id.value]
-  return e && e.msgTs >= lastOwn.value.ts ? '已读' : '未读'
+  return e && e.msgTs >= lastOwn.value.ts ? t('chat.read.done') : t('chat.read.unread')
 })
 let sentReceiptFor = ''
 
@@ -415,7 +475,7 @@ async function onFiles(e: Event) {
   for (const file of files) {
     if (file.size > MAX_CHAT_FILE_BYTES) {
       failed++
-      flash(`${t('chat.file.failed')}：${file.name} 超过 25 MB 上限`)
+      flash(t('chat.file.tooLarge', { name: file.name }))
       continue
     }
     try {
@@ -428,7 +488,7 @@ async function onFiles(e: Event) {
       ok++
     } catch { failed++; /* 单个文件失败不影响其他文件 */ }
   }
-  flash(failed ? `已发送 ${ok} 个，失败 ${failed} 个` : (ok ? t('chat.file.sent', { n: ok }) : t('chat.file.failed')))
+  flash(failed ? t('chat.file.partial', { n: ok, m: failed }) : (ok ? t('chat.file.sent', { n: ok }) : t('chat.file.failed')))
   scrollBottom()
 }
 
@@ -538,6 +598,8 @@ onMounted(async () => {
   if (typeof window !== 'undefined') {
     window.addEventListener('nochat:message-recalled', onMessageRecalledEvent)
     window.addEventListener('nochat:read-receipt', onReadReceiptEvent)
+    window.addEventListener('resize', onMenuViewportChange)
+    window.addEventListener('scroll', onMenuViewportChange, true)
   }
   if (autoTranslate.value) void onAutoTranslateEnabled()
   store.onDirectState((s) => { directState.value = s })
@@ -555,6 +617,8 @@ onUnmounted(() => {
   if (typeof window !== 'undefined') {
     window.removeEventListener('nochat:message-recalled', onMessageRecalledEvent)
     window.removeEventListener('nochat:read-receipt', onReadReceiptEvent)
+    window.removeEventListener('resize', onMenuViewportChange)
+    window.removeEventListener('scroll', onMenuViewportChange, true)
   }
   if (timer) window.clearInterval(timer)
   if (recorder?.state === 'recording') recorder.stop()
@@ -567,7 +631,7 @@ onUnmounted(() => {
     <header class="nc-header nc-header--center">
       <button class="nc-icon-btn nc-back" :aria-label="t('aria.back')" @click="router.back()">
         <NcIcon name="arrow-left" :size="22" />
-        <span>消息</span>
+        <span>{{ t('chat.header.back') }}</span>
       </button>
       <span class="nc-header__title">{{ title }}</span>
       <div class="nc-header__actions">
@@ -583,8 +647,8 @@ onUnmounted(() => {
     </button>
 
     <div v-if="selectMode" class="nc-select-bar">
-      <span class="nc-select-bar__count">已选 {{ selectedCount }} 条</span>
-      <button type="button" class="nc-select-bar__all" @click="selectAllVisible">{{ allVisibleSelected ? '取消全选' : '全选' }}</button>
+      <span class="nc-select-bar__count">{{ t('chat.select.count', { n: selectedCount }) }}</span>
+      <button type="button" class="nc-select-bar__all" @click="selectAllVisible">{{ allVisibleSelected ? t('chat.select.cancelAll') : t('chat.select.all') }}</button>
     </div>
 
     <button v-if="showMutual && mutuals.length" type="button" class="nc-mutual-bar" @click="openMutual">
@@ -606,7 +670,7 @@ onUnmounted(() => {
         :class="{ 'nc-msg--self': m.from === store.myPub, 'nc-msg--selecting': selectMode }"
         @click="selectMode && toggleSelect(m.id)"
         @contextmenu="onContextMenu(m, $event)" @touchstart.passive="onTouchStart(m, $event)"
-        @touchend.passive="onTouchEnd" @touchcancel.passive="onTouchEnd">
+        @touchmove.passive="onTouchMove" @touchend.passive="onTouchEnd" @touchcancel.passive="onTouchEnd">
         <span class="nc-avatar nc-avatar--sm">
           <img v-if="m.from === store.myPub && myProfileData?.avatar" :src="myProfileData.avatar" alt="" />
           <img v-else-if="m.from !== store.myPub && peer?.profile?.avatar" :src="peer.profile.avatar" alt="" />
@@ -621,7 +685,7 @@ onUnmounted(() => {
           <div v-if="m.from !== store.myPub" class="nc-msg__sender">{{ title }}</div>
           <!-- 已撤回：保留时间与气泡位置，不显示原文/媒体 -->
           <div v-if="m.recalled" class="nc-bubble nc-bubble--recalled">
-            <span>{{ m.from === store.myPub ? '你撤回了一条消息' : '对方撤回了一条消息' }}</span>
+            <span>{{ m.from === store.myPub ? t('chat.recalled.self') : t('chat.recalled.other', { name: senderLabel(m) }) }}</span>
             <span class="nc-recall-time">{{ timeLabel(m.ts) }}</span>
           </div>
           <template v-else>
@@ -632,7 +696,7 @@ onUnmounted(() => {
             </button>
             <!-- 转发小标 + 原作者摘要 -->
             <div v-if="m.forwarded" class="nc-fwd-tag">
-              <span class="nc-fwd-badge">转发</span>
+              <span class="nc-fwd-badge">{{ t('chat.menu.forward') }}</span>
               <span v-if="m.forwardFrom" class="nc-fwd-from">{{ m.forwardFrom }}</span>
             </div>
             <!-- text（长按可翻译，1:1 微信：气泡内译文细线分隔 + 原文/译文切换） -->
@@ -652,13 +716,14 @@ onUnmounted(() => {
             <!-- emoji -->
             <div v-else-if="m.type === 'emoji'" class="nc-bubble nc-bubble--emoji">{{ m.plaintext }}</div>
             <!-- image -->
-            <div v-else-if="m.type === 'image'" class="nc-bubble nc-bubble--image">
+            <button v-else-if="m.type === 'image'" type="button" class="nc-bubble nc-bubble--image nc-bubble--attachment"
+              @click.stop="openAttachment(m)">
               <img v-if="m.media?.dataUrl" :src="m.media.dataUrl" :alt="t('group.chat.imageAlt')" />
-              <span v-else>{{ t('chat.image.placeholder') }}</span>
-            </div>
+              <span v-else class="nc-attachment-empty">{{ t('chat.image.placeholder') }}</span>
+            </button>
             <!-- file -->
-            <a v-else-if="m.type === 'file' && m.media?.dataUrl" class="nc-bubble nc-file"
-              :href="m.media.dataUrl" :download="m.media.fileName || t('chat.file.defaultName')">
+            <button v-else-if="m.type === 'file' && m.media?.dataUrl" type="button" class="nc-bubble nc-file nc-file--attachment"
+              @click.stop="openAttachment(m)">
               <span class="nc-file__icon">
                 <NcIcon name="file" :size="20" />
               </span>
@@ -667,7 +732,7 @@ onUnmounted(() => {
                 <span class="nc-file__size">{{ fileSize(m.media.dataUrl) }} · {{ t('chat.file.tapSave') }}</span>
               </span>
               <NcIcon name="download" :size="18" />
-            </a>
+            </button>
             <div v-else-if="m.type === 'file'" class="nc-bubble">{{ m.media?.fileName || t('chat.file.placeholder') }}</div>
             <!-- voice -->
             <button v-else-if="m.type === 'voice'" class="nc-bubble nc-voice" @click.stop="playVoice(m)">
@@ -686,8 +751,8 @@ onUnmounted(() => {
     <div v-if="!selectMode" class="nc-compose">
       <div v-if="replyDraft" class="nc-reply-bar">
         <span class="nc-reply-bar__line"></span>
-        <span class="nc-reply-bar__text">引用 {{ senderLabel(replyDraft) }}：{{ messageSummary(replyDraft) }}</span>
-        <button type="button" class="nc-reply-bar__close" aria-label="取消引用" @click="replyDraft = null"><NcIcon name="x" :size="18" /></button>
+        <span class="nc-reply-bar__text">{{ t('chat.reply.bar', { name: senderLabel(replyDraft), text: messageSummary(replyDraft) }) }}</span>
+        <button type="button" class="nc-reply-bar__close" :aria-label="t('chat.reply.cancel')" @click="replyDraft = null"><NcIcon name="x" :size="18" /></button>
       </div>
       <div v-if="recording" class="nc-compose__recording">{{ t('chat.recording.hint', { n: recordingSeconds }) }}</div>
       <div class="nc-compose__row">
@@ -699,30 +764,63 @@ onUnmounted(() => {
         <button class="nc-icon-btn" :aria-label="t('aria.emoji')" @click="showEmoji = !showEmoji; showTools = false">
           <NcIcon name="smile" :size="24" />
         </button>
-        <button class="nc-icon-btn" aria-label="更多功能" :aria-expanded="showTools ? 'true' : 'false'" @click="showTools = !showTools; showEmoji = false">
+        <button class="nc-icon-btn" :aria-label="t('chat.tools.more')" :aria-expanded="showTools ? 'true' : 'false'" @click="showTools = !showTools; showEmoji = false">
           <NcIcon name="plus-circle" :size="24" />
         </button>
         <button v-if="draft.trim()" class="nc-btn nc-btn--primary nc-btn--sm" @click="sendText">{{ t('chat.send') }}</button>
       </div>
       <div v-if="showTools" class="nc-compose__tools">
-        <label class="nc-compose__tool nc-u-cursor">
-          <NcIcon name="image" :size="24" />
-          <span>{{ t('aria.image') }}</span>
-          <input type="file" accept="image/*" class="nc-u-hidden" @change="onImage" />
-        </label>
-        <label class="nc-compose__tool nc-u-cursor">
-          <NcIcon name="paperclip" :size="24" />
-          <span>{{ t('aria.file') }}</span>
-          <input ref="fileInput" type="file" multiple class="nc-u-hidden" @change="onFiles" />
-        </label>
-      </div>      <div v-if="showEmoji" class="nc-emoji-panel">
+        <div class="nc-compose__pages">
+          <div v-show="toolPage === 0" class="nc-compose__grid">
+            <label class="nc-compose__tool nc-u-cursor">
+              <span class="nc-compose__toolicon"><NcIcon name="image" :size="24" /></span>
+              <span>{{ t('aria.image') }}</span>
+              <input type="file" accept="image/*" class="nc-u-hidden" @change="onImage" />
+            </label>
+            <label class="nc-compose__tool nc-u-cursor">
+              <span class="nc-compose__toolicon"><NcIcon name="paperclip" :size="24" /></span>
+              <span>{{ t('aria.file') }}</span>
+              <input ref="fileInput" type="file" multiple class="nc-u-hidden" @change="onFiles" />
+            </label>
+            <label class="nc-compose__tool nc-u-cursor">
+              <span class="nc-compose__toolicon"><NcIcon name="image" :size="24" /></span>
+              <span>{{ t('chat.tools.capture') }}</span>
+              <input type="file" accept="image/*" capture="environment" class="nc-u-hidden" @change="onImage" />
+            </label>
+            <button type="button" class="nc-compose__tool" @click="openDirect(); showTools = false">
+              <span class="nc-compose__toolicon"><NcIcon name="bolt" :size="24" /></span>
+              <span>{{ t('chat.direct.title') }}</span>
+            </button>
+          </div>
+          <div v-show="toolPage === 1" class="nc-compose__grid">
+            <button type="button" class="nc-compose__tool" @click="toggleRecord(); showTools = false">
+              <span class="nc-compose__toolicon"><NcIcon name="mic" :size="24" /></span>
+              <span>{{ t('aria.voice') }}</span>
+            </button>
+            <button type="button" class="nc-compose__tool" @click="showEmoji = true; showTools = false">
+              <span class="nc-compose__toolicon"><NcIcon name="smile" :size="24" /></span>
+              <span>{{ t('aria.emoji') }}</span>
+            </button>
+          </div>
+        </div>
+        <div class="nc-compose__pager">
+          <div class="nc-compose__dots">
+            <button type="button" class="nc-compose__dot" :class="{ 'is-on': toolPage === 0 }" :aria-label="t('chat.tools.page', { n: 1 })" @click="toolPage = 0"></button>
+            <button type="button" class="nc-compose__dot" :class="{ 'is-on': toolPage === 1 }" :aria-label="t('chat.tools.page', { n: 2 })" @click="toolPage = 1"></button>
+          </div>
+          <button type="button" class="nc-compose__collapse" :aria-label="t('common.close')" @click="showTools = false">
+            <NcIcon name="chevron-right" :size="16" />
+          </button>
+        </div>
+      </div>
+      <div v-if="showEmoji" class="nc-emoji-panel">
         <button v-for="e in EMOJIS" :key="e" @click="sendEmoji(e)">{{ e }}</button>
       </div>
     </div>
     <div v-if="selectMode" class="nc-select-actions">
-      <button type="button" class="nc-select-actions__danger" @click="deleteSelected">删除</button>
-      <button type="button" @click="openBatchForward">转发</button>
-      <button type="button" @click="exitSelectMode">取消</button>
+      <button type="button" class="nc-select-actions__danger" @click="deleteSelected">{{ t('common.delete') }}</button>
+      <button type="button" @click="openBatchForward">{{ t('chat.menu.forward') }}</button>
+      <button type="button" @click="exitSelectMode">{{ t('common.cancel') }}</button>
     </div>
     <!-- 直连传文件：同一 WiFi 下设备间直连，不经服务器 -->
     <div v-if="directOpen" class="nc-overlay" @click.self="directOpen = false">
@@ -756,18 +854,18 @@ onUnmounted(() => {
     <!-- 转发会话选择器：复用 store 的会话数据 -->
     <div v-if="forwardOpen" class="nc-overlay" @click.self="forwardOpen = false">
       <div class="nc-sheet nc-forward-sheet">
-        <div class="nc-sheet__title">转发到</div>
-        <div v-if="!forwardConversations.length" class="nc-hint">暂无可转发的会话</div>
+        <div class="nc-sheet__title">{{ t('chat.forward.title') }}</div>
+        <div v-if="!forwardConversations.length" class="nc-hint">{{ t('chat.forward.empty') }}</div>
         <div v-else class="nc-forward-list">
           <button v-for="c in forwardConversations" :key="c.id" type="button" class="nc-forward-item"
             :class="{ 'is-on': forwardTarget === c.id }" @click="forwardTarget = c.id">
             <span class="nc-forward-item__name">{{ c.name }}</span>
-            <span class="nc-forward-item__kind">{{ c.kind === 'group' ? '群聊' : '好友' }}</span>
+            <span class="nc-forward-item__kind">{{ c.kind === 'group' ? t('chat.forward.kind.group') : t('chat.forward.kind.dm') }}</span>
           </button>
         </div>
         <div class="nc-forward-actions">
-          <button type="button" class="nc-btn nc-btn--ghost" @click="forwardOpen = false">取消</button>
-          <button type="button" class="nc-btn nc-btn--primary" :disabled="!forwardTarget" @click="confirmForward">确认转发</button>
+          <button type="button" class="nc-btn nc-btn--ghost" @click="forwardOpen = false">{{ t('common.cancel') }}</button>
+          <button type="button" class="nc-btn nc-btn--primary" :disabled="!forwardTarget" @click="confirmForward">{{ t('chat.forward.confirm') }}</button>
         </div>
       </div>
     </div>
@@ -783,27 +881,40 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <!-- 长按/右键消息菜单（微信式） -->
-    <div v-if="transMenu" class="nc-trans-menu-overlay" @click="closeTransMenu" @contextmenu.prevent="closeTransMenu">
-      <div class="nc-trans-menu" :style="{ left: transMenu.x + 'px', top: transMenu.y + 'px' }" @click.stop>
-        <template v-if="menuMessage && !menuMessage.recalled">
-          <button @click="copyMessage(transMenu.id); closeTransMenu()">{{ t('common.copy') }}</button>
-          <button v-if="menuMessage.type === 'text'" class="nc-trans-menu__hi" @click="findMessageAndTranslate(transMenu!.id)">{{ t('chat.trans.short') }}</button>
-          <button @click="startQuote(transMenu.id)">引用</button>
-          <button @click="openForward(transMenu.id)">转发</button>
-          <button @click="startMulti(transMenu.id)">多选</button>
-          <button v-if="menuMessage.from === store.myPub && !recallExpired(menuMessage)" @click="doRecall(menuMessage!)">撤回</button>
-        </template>
-        <button class="nc-u-danger" @click="deleteSingle(transMenu.id)">删除</button>
-        <button @click="closeTransMenu()">取消</button>
+    <!-- 长按/右键消息菜单（微信式）：传送到 body，不受祖先 overflow/transform 影响 -->
+    <Teleport to="body">
+      <div v-if="transMenu" class="nc-trans-menu-overlay" @click="closeTransMenu" @contextmenu.prevent="closeTransMenu" @touchmove.self.prevent @wheel.self.prevent>
+        <div ref="transMenuEl" class="nc-trans-menu" role="menu" :style="{ left: transMenu.x + 'px', top: transMenu.y + 'px' }" @click.stop>
+          <template v-if="menuMessage && !menuMessage.recalled">
+            <button @click="copyMessage(transMenu.id); closeTransMenu()">{{ t('common.copy') }}</button>
+            <button v-if="menuMessage.type === 'text'" class="nc-trans-menu__hi" @click="findMessageAndTranslate(transMenu!.id)">{{ t('chat.trans.short') }}</button>
+            <button @click="startQuote(transMenu.id)">{{ t('chat.menu.quote') }}</button>
+            <button @click="openForward(transMenu.id)">{{ t('chat.menu.forward') }}</button>
+            <button @click="startMulti(transMenu.id)">{{ t('chat.menu.select') }}</button>
+            <button v-if="menuMessage.from === store.myPub && !recallExpired(menuMessage)" @click="doRecall(menuMessage!)">{{ t('chat.menu.recall') }}</button>
+          </template>
+          <button class="nc-u-danger" @click="deleteSingle(transMenu.id)">{{ t('chat.menu.delete') }}</button>
+          <button @click="closeTransMenu()">{{ t('common.cancel') }}</button>
+        </div>
       </div>
-    </div>
+    </Teleport>
+
+    <AttachmentViewer
+      v-if="viewer"
+      :data-url="viewer.dataUrl"
+      :file-name="viewer.fileName"
+      :mime="viewer.mime"
+      :is-image="viewer.isImage"
+      @close="viewer = null"
+    />
 
     <div v-if="toast" class="nc-toast">{{ toast }}</div>
   </section>
 </template>
 
 <style scoped>
+/* 气泡文本长按由自定义菜单接管，避免与系统选择菜单叠加 */
+.nc-msg { -webkit-touch-callout: none; }
 /* 批次2视觉接线 */
 
 /* #1105：气泡样式统一走 theme.css 的 AgentChat 同款（不再局部覆盖成灰底方泡） */
@@ -894,8 +1005,39 @@ onUnmounted(() => {
 .nc-compose__row .nc-btn { flex: none; padding: 0 12px; min-height: 36px; white-space: nowrap; }
 .nc-compose__input { min-width: 0; height: 38px; min-height: 38px; padding: 8px 12px; font-size: calc(15px * var(--font-scale)); line-height: 1.4; box-sizing: border-box; scrollbar-width: none; -ms-overflow-style: none; }
 .nc-compose__input::-webkit-scrollbar { display: none; width: 0; height: 0; }
-.nc-compose__tools { display: flex; align-items: center; gap: 18px; padding: 12px 4px 8px; border-top: 1px solid var(--row-line); }
-.nc-compose__tool { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; min-width: 48px; color: var(--text-secondary); font-size: calc(11px * var(--font-scale)); cursor: pointer; }
+.nc-compose__tools { display: flex; flex-direction: column; gap: 4px; padding: 12px 4px 6px; border-top: 1px solid var(--row-line); }
+.nc-compose__pages { width: 100%; }
+.nc-compose__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 6px; }
+.nc-compose__tool {
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  min-width: 0; padding: 0; border: 0; background: transparent;
+  color: var(--text-secondary); font-family: inherit;
+  font-size: calc(11px * var(--font-scale)); cursor: pointer;
+}
+.nc-compose__toolicon {
+  width: 52px; height: 52px; display: grid; place-items: center;
+  border-radius: 14px; background: var(--surface-tint); color: var(--text);
+}
+.nc-compose__pager { position: relative; display: flex; align-items: center; justify-content: center; min-height: 20px; }
+.nc-compose__dots { display: flex; align-items: center; gap: 6px; }
+.nc-compose__dot {
+  width: 6px; height: 6px; padding: 0; border: 0; border-radius: 50%;
+  background: var(--border-strong, var(--border)); cursor: pointer;
+}
+.nc-compose__dot.is-on { width: 14px; border-radius: 3px; background: var(--primary, #087BFA); }
+.nc-compose__collapse {
+  position: absolute; right: 2px; top: 50%; transform: translateY(-50%) rotate(90deg);
+  display: grid; place-items: center; padding: 2px; border: 0; background: transparent;
+  color: var(--text-tertiary); cursor: pointer;
+}
+/* 图片/文件消息做成可点按钮：去掉原生按钮外观，保留气泡与文件卡片布局 */
+.nc-bubble--attachment {
+  border: 0; font: inherit; cursor: pointer; text-align: left;
+  -webkit-tap-highlight-color: transparent; appearance: none;
+}
+.nc-bubble--image.nc-bubble--attachment { padding: 0; }
+.nc-file--attachment { max-width: 100%; }
+.nc-attachment-empty { display: inline-block; padding: 10px 14px; }
 </style>
 
 

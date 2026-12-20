@@ -1186,6 +1186,7 @@ svg { display: block; flex: none; }
 .nc-file {
   display: flex; align-items: center; gap: 10px; min-width: 170px;
   padding: 10px 12px; color: var(--text); text-decoration: none;
+  border: 0; font: inherit; text-align: left; cursor: pointer;
 }
 .nc-file__icon {
   width: 34px; height: 40px; flex: 0 0 34px; display: grid; place-items: center;
@@ -1603,8 +1604,10 @@ svg { display: block; flex: none; }
 /* 长按/右键消息菜单（微信式黑底） */
 .nc-trans-menu-overlay { position: fixed; inset: 0; z-index: 80; }
 .nc-trans-menu {
-  position: fixed; transform: translate(-50%, -100%); background: #3a3a3a; color: #fff;
-  border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 4px 0; min-width: 92px;
+  position: fixed; background: #3a3a3a; color: #fff;
+  border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 4px 0;
+  min-width: 92px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px);
+  overflow-y: auto; z-index: 81; box-sizing: border-box;
 }
 .nc-trans-menu button {
   display: block; width: 100%; border: none; background: none; color: #fff;

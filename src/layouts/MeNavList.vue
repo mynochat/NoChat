@@ -55,6 +55,12 @@ watch(() => route.path, p => { if (p === '/me' || p.startsWith('/profile')) void
       <button type="button" class="nc-pane-row" @click="go('/me/profile')">
         <NcIcon name="user" :size="18" /><span class="nc-pane-row__label">我的资料</span><NcIcon name="chevron-right" :size="16" class="nc-pane__chev" />
       </button>
+      <button type="button" class="nc-pane-row" @click="go('/profile/edit')">
+        <NcIcon name="square-pen" :size="18" /><span class="nc-pane-row__label">编辑资料</span><NcIcon name="chevron-right" :size="16" class="nc-pane__chev" />
+      </button>
+      <button type="button" class="nc-pane-row" @click="go('/settings/nc')">
+        <NcIcon name="user" :size="18" /><span class="nc-pane-row__label">我的 NC 号</span><NcIcon name="chevron-right" :size="16" class="nc-pane__chev" />
+      </button>
       <button type="button" class="nc-pane-row" @click="go('/me/qr')">
         <NcIcon name="qr-code" :size="18" /><span class="nc-pane-row__label">我的二维码</span><NcIcon name="chevron-right" :size="16" class="nc-pane__chev" />
       </button>

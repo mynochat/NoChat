@@ -392,8 +392,22 @@ router.beforeEach(async to => {
   } catch { return true }
 })
 
+// 2026-12-19：新版本发布后，旧 PWA 里引用的旧 chunk 名已不存在 → 动态 import 失败 → 点了没反应
+// （老板实测：手机 PWA 点不开「关于」）。捕获一次自动刷新拿新版本，成功后清标记避免循环。
+router.onError((err) => {
+  if (typeof window === 'undefined') return
+  const msg = String((err as Error)?.message || err || '')
+  if (!/dynamically imported module|Loading chunk|Importing a module script failed|Failed to fetch/i.test(msg)) return
+  try {
+    if (sessionStorage.getItem('nochat:chunk-reload') === '1') return
+    sessionStorage.setItem('nochat:chunk-reload', '1')
+  } catch { /* ignore */ }
+  window.location.reload()
+})
+
 // 标题跟随路由（02 篇 §3.1 titleKey）。i18n 接管后这里改成按 titleKey 取词条即可。
 router.afterEach((to) => {
+  try { sessionStorage.removeItem('nochat:chunk-reload') } catch { /* ignore */ }
   if (typeof document === 'undefined') return
   const title = (to.meta as Record<string, unknown>).title
   // BUG-1 修复：PC/平板 5 条路由的 title 已自带「· NoChat」，不再重复拼成「消息 · NoChat · NoChat」。

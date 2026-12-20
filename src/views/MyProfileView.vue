@@ -65,8 +65,15 @@ onMounted(() => {
           <span class="nc-cell__label">{{ t('me.nc.label') }}</span>
           <span class="nc-cell__value">{{ displayNC }}</span>
         </div>
+        <div class="nc-cell" role="button" tabindex="0" @click="router.push('/settings/nc')">
+          <span class="nc-cell__label">{{ t('me.ncEntry') }}</span>
+          <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
+        </div>
       </div>
       <p class="nc-hint mp-copy-hint">{{ t('me.profile.copyHint') }}</p>
+      <button class="nc-btn nc-btn--primary nc-btn--block mp-edit" type="button" @click="router.push('/profile/edit')">
+        {{ t('profile.edit.title') }}
+      </button>
     </div>
 
     <div v-if="toast" class="nc-toast">{{ toast }}</div>
@@ -94,6 +101,7 @@ onMounted(() => {
 
 .mp-privacy { margin: 12px 4px 8px; }
 .mp-copy-hint { margin: 8px 4px 0; text-align: center; }
+.mp-edit { margin-top: 16px; }
 .nc-profile-hero { padding: 20px 16px; border-radius: 12px; }
 .nc-profile-hero__name { font-size: calc(20px * var(--font-scale)); font-weight: 600; }
 .nc-profile-hero__id { font-size: calc(13px * var(--font-scale)); color: var(--text-secondary); }

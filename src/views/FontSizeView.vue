@@ -72,23 +72,8 @@ onUnmounted(() => {
       </button>
     </header>
 
-    <!-- 预览区：自己的气泡 + NoChat 团队两条白气泡 -->
-    <div class="fs-preview">
-      <div class="fs-msg fs-msg--self">
-        <div class="fs-bubble fs-bubble--self">{{ t('settings.font.preview') }}</div>
-      </div>
-      <div class="fs-msg">
-        <span class="fs-avatar" aria-hidden="true">N</span>
-        <div class="fs-msg__body">
-          <div class="fs-msg__sender">{{ t('settings.font.teamName') }}</div>
-          <div class="fs-bubble">{{ t('settings.font.team1') }}</div>
-          <div class="fs-bubble">{{ t('settings.font.team2') }}</div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 底部滑块：级别名 + 小A [轨道+7档刻度] 大A -->
-    <div class="fs-footer">
+    <!-- 顶部滑块：级别名 + 小A [轨道+7档刻度] 大A -->
+    <div class="fs-toolbar">
       <div class="fs-slider">
         <span class="fs-level">{{ levelName }}</span>
         <span class="fs-a fs-a--small" aria-hidden="true">A</span>
@@ -115,11 +100,26 @@ onUnmounted(() => {
         <span class="fs-a fs-a--big" aria-hidden="true">A</span>
       </div>
     </div>
+    <!-- 预览区：自己的气泡 + NoChat 团队两条白气泡 -->
+    <div class="fs-preview">
+      <div class="fs-msg fs-msg--self">
+        <div class="fs-bubble fs-bubble--self">{{ t('settings.font.preview') }}</div>
+      </div>
+      <div class="fs-msg">
+        <span class="fs-avatar" aria-hidden="true">N</span>
+        <div class="fs-msg__body">
+          <div class="fs-msg__sender">{{ t('settings.font.teamName') }}</div>
+          <div class="fs-bubble">{{ t('settings.font.team1') }}</div>
+          <div class="fs-bubble">{{ t('settings.font.team2') }}</div>
+        </div>
+      </div>
+    </div>
+
   </div>
 </template>
 
 <style scoped>
-/* 骨架：头部固定、预览区弹性滚动、滑块沉底 */
+/* 骨架：头部固定、滑块置顶防误触、预览区弹性滚动 */
 .fs-page {
   display: flex;
   flex-direction: column;
@@ -218,11 +218,11 @@ onUnmounted(() => {
   color: #fff;
 }
 
-/* 底部滑块 */
-.fs-footer {
+/* 顶部滑块：位于页眉下方、预览区上方，远离手机底部手势区 */
+.fs-toolbar {
   flex: none;
-  padding: 10px 16px 16px;
-  border-top: 1px solid var(--border);
+  padding: 10px 16px 14px;
+  border-bottom: 1px solid var(--border);
   background: var(--surface);
 }
 
@@ -349,5 +349,5 @@ onUnmounted(() => {
 .fs-bubble { max-width: 100%; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text); line-height: 1.55; }
 .fs-bubble--self { background: var(--bg-subtle); border-color: var(--border); color: var(--text); }
 .fs-avatar { border-radius: 8px; }
-.fs-footer { border-top: 1px solid var(--row-line); }
+.fs-toolbar { border-bottom: 1px solid var(--row-line); }
 </style>

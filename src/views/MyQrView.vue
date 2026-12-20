@@ -15,7 +15,8 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '../stores/app'
 import { getProfile } from '../core/db'
-import { makeSpreadCommand } from '../core/spread'
+import { makeSpreadCommand, makeCardUrl } from '../core/spread'
+import { installUrl } from '../core/config'
 import { makeQr } from '../core/qr'
 import { deviceType } from '../core/device'
 import { useI18n } from '../i18n/composables/useI18n'
@@ -73,7 +74,10 @@ async function build() {
     const card = JSON.stringify(await store.myCard(shownName.value))
     const cmd = makeSpreadCommand(card)
     spreadCode.value = cmd
-    qr.value = await makeQr(cmd, { width: 372, margin: 4 })
+    // 2026-12-19 老板实测：纯文本码系统相机扫出来只是一串字，新用户根本进不来。
+    // 改成 HTTPS 链接：相机一扫直接打开 NoChat 品牌页（未装 → 安装引导；已装 → 直达加好友）。
+    const link = makeCardUrl(installUrl(), card)
+    qr.value = await makeQr(link, { width: 420, margin: 4 })
   } catch {
     qr.value = ''
     flash(t('qr.buildFail'))

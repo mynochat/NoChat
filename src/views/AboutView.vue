@@ -8,7 +8,9 @@ import NcIcon from '../components/NcIcon.vue'
 //
 // 版本号单一来源：import { VERSION } from '../core/update'，绝不在模板里写死 v0.4.0
 // （01 篇 §5.2「禁止写死两份」）。
-import { ref } from 'vue'
+import { installUrl } from '../core/config'
+import { makeQr } from '../core/qr'
+import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { VERSION } from '../core/update'
 import { useI18n } from '../i18n/composables/useI18n'
@@ -19,6 +21,21 @@ const { t, locale } = useI18n()
 const toast = ref('')
 
 const REPO_URL = 'https://github.com/mynochat/NoChat'
+/** 品牌页（欢迎页）地址：别人扫码/点开就能看到安装引导。 */
+const brandUrl = installUrl()
+const brandQr = ref('')
+const copiedUrl = ref(false)
+
+async function copyBrandUrl() {
+  try {
+    await navigator.clipboard.writeText(brandUrl)
+    copiedUrl.value = true
+    setTimeout(() => { copiedUrl.value = false }, 2200)
+    flash(t('about.repo.copied'))
+  } catch {
+    flash(t('about.repo.copyFailed'))
+  }
+}
 
 function flash(msg: string) {
   toast.value = msg
@@ -37,6 +54,10 @@ async function copyRepo() {
 // 2026-12-14 老板手机实测：以前这里 window.open 外部浏览器，那边是另一份存储、没有身份，
 // 点「新版本」后直接落到「创建身份」，看着像身份丢了。
 // 流程与 MeView 的升级卡片共用同一份实现，一律在本 App 内完成。
+
+onMounted(() => {
+  void makeQr(brandUrl, { width: 220, margin: 4 }).then(q => { brandQr.value = q }).catch(() => { /* 生成失败不展示 */ })
+})
 </script>
 
 <template>
@@ -79,6 +100,19 @@ async function copyRepo() {
           <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
         </div>
       </div>
+
+      <!-- 2026-12-19：公布品牌页（欢迎页）地址与二维码，手机 PWA 也能直接看到/复制/打开 -->
+      <div class="a-brand">
+        <div v-if="brandQr" class="a-brand__qr"><img :src="brandQr" :alt="brandUrl" /></div>
+        <div class="a-brand__meta">
+          <div class="a-brand__label">NoChat 品牌页</div>
+          <div class="a-brand__url">{{ brandUrl }}</div>
+          <div class="a-brand__acts">
+            <button class="nc-btn nc-btn--secondary nc-btn--sm" @click="copyBrandUrl">{{ copiedUrl ? '已复制' : '复制地址' }}</button>
+            <a class="nc-btn nc-btn--primary nc-btn--sm" :href="brandUrl" target="_blank" rel="noopener">打开品牌页</a>
+          </div>
+        </div>
+      </div>
     </div>
 
     <div v-if="toast" class="nc-toast">{{ toast }}</div>
@@ -115,4 +149,13 @@ async function copyRepo() {
 
 .a-body { padding: 16px; }
 .a-note { color: var(--primary); font-weight: 600; }
+/* 品牌页地址卡：左二维码 + 右地址/按钮 */
+.a-brand { display: flex; gap: 14px; align-items: center; margin-top: 16px; padding: 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.a-brand__qr { flex: none; width: 108px; height: 108px; padding: 4px; border-radius: 8px; background: #fff; }
+.a-brand__qr img { width: 100%; height: 100%; display: block; }
+.a-brand__meta { min-width: 0; flex: 1; }
+.a-brand__label { font-size: calc(14px * var(--font-scale)); font-weight: 600; color: var(--text); }
+.a-brand__url { margin-top: 4px; font-size: calc(12px * var(--font-scale)); color: var(--text-secondary); word-break: break-all; line-height: 1.5; }
+.a-brand__acts { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.a-brand__acts .nc-btn { min-height: 34px; padding: 0 12px; font-size: calc(13px * var(--font-scale)); text-decoration: none; display: inline-flex; align-items: center; }
 </style>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import NcIcon from '../components/NcIcon.vue'
 import NcEmptyState from '../components/NcEmptyState.vue'
+import AttachmentViewer from '../components/AttachmentViewer.vue'
 // 平板消息页 · 画布 #tablet-portrait / #tablet-landscape / #tablet-resize
 //
 // 复用规则（01 篇 §4 断点 + 画布 #dt-tablet-portrait-as-phone / #dt-tablet-landscape-as-pc）：
@@ -8,7 +9,8 @@ import NcEmptyState from '../components/NcEmptyState.vue'
 //   760–899px    两栏：会话列表 + 聊天，右资料栏自动收起（画布 #tablet-resize 800×560 口径）
 //   ≥900px       三栏：会话列表 262 + 聊天 flex + 右资料栏 230（画布 #tablet-landscape）
 // 全部颜色取自 theme.css 变量，不写死任何旧色值。
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, nextTick, onMounted, onUnmounted } from 'vue'
+import { compressImage } from '../core/image'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '../stores/app'
 import * as db from '../core/db'
@@ -24,6 +26,17 @@ const lastById = ref<Record<string, Message>>({})
 const draft = ref('')
 const toast = ref('')
 const listEl = ref<HTMLElement | null>(null)
+const MAX_CHAT_FILE_BYTES = 25 * 1024 * 1024
+const EMOJIS = ['😀', '😂', '🥹', '😍', '🤔', '😎', '😭', '😡', '👍', '👎', '👏', '🙏', '💪', '❤️', '✨', '🎉', '🔥', '🌹', '☕', '🍺', '🐶', '🐱', '🌈', '🚀']
+const showTools = ref(false)
+const showEmoji = ref(false)
+const viewer = ref<{ dataUrl: string; mime: string; fileName: string; isImage: boolean } | null>(null)
+const recording = ref(false)
+const recordingSeconds = ref(0)
+let recorder: MediaRecorder | null = null
+let recordedChunks: Blob[] = []
+let recStart = 0
+let recTimer: number | undefined
 
 function flash(msg: string, ms = 2600) {
   toast.value = msg
@@ -136,12 +149,16 @@ const groupMemberCount = computed(() => activeGroup.value?.members.length || 0)
 /** 聊天文件：从本地消息里挑出图片/文件，取最近 3 个 */
 const files = computed(() => {
   const id = activeId.value
-  if (!id) return [] as { name: string; type: string }[]
+  if (!id) return [] as { msg: Message; name: string; type: string }[]
   return store.messages
     .filter(m => m.type === 'image' || m.type === 'file')
     .slice(-3)
     .reverse()
-    .map(m => ({ name: m.media?.fileName || (m.type === 'image' ? '图片' : '文件'), type: m.type }))
+    .map(m => ({
+      msg: m,
+      name: m.media?.fileName || (m.type === 'image' ? '图片' : '文件'),
+      type: m.type,
+    }))
 })
 
 const chatTimeLabel = computed(() => {
@@ -154,7 +171,8 @@ const chatTimeLabel = computed(() => {
   return `${sameDay ? '今天' : `${pad(d.getMonth() + 1)}-${pad(d.getDate())}`} ${pad(d.getHours())}:${pad(d.getMinutes())}`
 })
 
-function scrollBottom() {
+async function scrollBottom() {
+  await nextTick()
   const el = listEl.value
   if (el) el.scrollTop = el.scrollHeight
 }
@@ -203,13 +221,138 @@ function openConvFull() {
   router.push(id === store.SELF_CONV ? `/chat/${store.SELF_CONV}` : (activeGroup.value ? `/group/${id}` : `/chat/${id}`))
 }
 
+function openAttachment(m: Message) {
+  if (!m.media?.dataUrl) {
+    flash(m.type === 'image' ? '[图片]' : (m.media?.fileName || '[文件]'))
+    return
+  }
+  viewer.value = {
+    dataUrl: m.media.dataUrl,
+    mime: m.media.mime || '',
+    fileName: m.media.fileName || '',
+    isImage: m.type === 'image',
+  }
+}
+
+function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader()
+    r.onload = () => resolve(String(r.result))
+    r.onerror = () => reject(new Error('读取失败'))
+    r.readAsDataURL(blob)
+  })
+}
+
+async function sendEmoji(e: string) {
+  showEmoji.value = false
+  showTools.value = false
+  if (!activeId.value) return
+  try {
+    await store.send(activeId.value, { type: 'emoji', text: e })
+    await loadLast()
+    await scrollBottom()
+  } catch { flash('没能发出去，检查网络后再试一次') }
+}
+
+async function onImage(e: Event) {
+  const input = e.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file || !activeId.value) return
+  try {
+    const { dataUrl, mime } = await compressImage(file)
+    await store.send(activeId.value, { type: 'image', media: { mime, dataUrl } })
+    await loadLast()
+    showTools.value = false
+    await scrollBottom()
+  } catch { flash('图片发送失败') }
+}
+
+async function onFiles(e: Event) {
+  const input = e.target as HTMLInputElement
+  const files = Array.from(input.files || [])
+  input.value = ''
+  if (!files.length || !activeId.value) return
+  let ok = 0
+  let failed = 0
+  for (const file of files) {
+    if (file.size > MAX_CHAT_FILE_BYTES) {
+      failed++
+      flash(`${file.name} 超过 25 MB 上限`)
+      continue
+    }
+    try {
+      const dataUrl = await blobToDataUrl(file)
+      await store.send(activeId.value, {
+        type: 'file',
+        media: { mime: file.type || 'application/octet-stream', dataUrl, fileName: file.name },
+      } as unknown as Parameters<typeof store.send>[1])
+      ok++
+    } catch { failed++ }
+  }
+  showTools.value = false
+  if (failed) flash(`已发送 ${ok} 个，失败 ${failed} 个`)
+  else if (ok) flash(`已发送 ${ok} 个文件`)
+  await loadLast()
+  await scrollBottom()
+}
+
+async function toggleRecord() {
+  if (recording.value) { recorder?.stop(); return }
+  if (!activeId.value) return
+  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+    flash('当前浏览器不支持语音录制')
+    return
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+    recordedChunks = []
+    recorder = new MediaRecorder(stream)
+    recorder.ondataavailable = ev => { if (ev.data.size > 0) recordedChunks.push(ev.data) }
+    recorder.onstop = async () => {
+      if (recTimer) { window.clearInterval(recTimer); recTimer = undefined }
+      stream.getTracks().forEach(t => t.stop())
+      recording.value = false
+      const durationMs = Math.max(1000, Date.now() - recStart)
+      const blob = new Blob(recordedChunks, { type: recorder?.mimeType || 'audio/webm' })
+      if (!blob.size) return
+      try {
+        const dataUrl = await blobToDataUrl(blob)
+        await store.send(activeId.value, { type: 'voice', media: { mime: blob.type || 'audio/webm', dataUrl, durationMs } })
+        await loadLast()
+      } catch { flash('语音发送失败') }
+      await scrollBottom()
+    }
+    recStart = Date.now()
+    recordingSeconds.value = 0
+    recorder.start()
+    recording.value = true
+    showTools.value = false
+    showEmoji.value = false
+    recTimer = window.setInterval(() => (recordingSeconds.value = Math.floor((Date.now() - recStart) / 1000)), 500)
+  } catch { flash('没有麦克风权限') }
+}
+
+function startCall(video: boolean) {
+  const id = activeId.value
+  if (!id) return
+  if (id === store.SELF_CONV) { flash('不能和自己通话'); return }
+  if (activeGroup.value) { flash('群聊暂不支持通话'); return }
+  if (!activeContact.value) { flash('对方不在通讯录'); return }
+  router.push(`/call/${id}${video ? '?video=1' : ''}`)
+}
+
 onMounted(async () => {
   await loadLast()
   const first = rows.value[0]
   if (first) await select(first.id)
 })
 
-onUnmounted(() => { toast.value = '' })
+onUnmounted(() => {
+  toast.value = ''
+  if (recTimer) { window.clearInterval(recTimer); recTimer = undefined }
+  if (recorder?.state === 'recording') recorder.stop()
+})
 </script>
 
 <template>
@@ -310,10 +453,28 @@ onUnmounted(() => { toast.value = '' })
             </span>
             <div class="nc-msg__body">
               <div v-if="m.from !== store.myPub && activeGroup" class="nc-msg__sender">{{ active?.name }}</div>
-              <div class="nc-bubble">
-                <template v-if="m.type === 'image' && m.media?.dataUrl">
-                  <img class="tc__img" :src="m.media.dataUrl" alt="图片" />
-                </template>
+              <button
+                v-if="m.type === 'image' && m.media?.dataUrl"
+                type="button"
+                class="nc-bubble tc__imgbtn"
+                @click="openAttachment(m)"
+              >
+                <img class="tc__img" :src="m.media.dataUrl" alt="图片" />
+              </button>
+              <button
+                v-else-if="m.type === 'file' && m.media?.dataUrl"
+                type="button"
+                class="nc-bubble tc__filemsg"
+                @click="openAttachment(m)"
+              >
+                <span class="nc-file__icon"><NcIcon name="file" :size="20" /></span>
+                <span class="nc-file__body">
+                  <span class="nc-file__name">{{ m.media.fileName || '文件' }}</span>
+                  <span class="nc-file__size">点击打开 / 保存</span>
+                </span>
+              </button>
+              <div v-else class="nc-bubble">
+                <template v-if="m.type === 'image'">[图片]</template>
                 <template v-else-if="m.type === 'voice'">语音 · {{ Math.max(1, Math.round((m.media?.durationMs || 1000) / 1000)) }} 秒</template>
                 <template v-else-if="m.type === 'file'">{{ m.media?.fileName || '文件' }}</template>
                 <template v-else>{{ m.plaintext }}</template>
@@ -322,22 +483,59 @@ onUnmounted(() => { toast.value = '' })
           </div>
         </div>
 
-        <div class="tc__compose">
-          <button class="tc__tool" aria-label="语音" @click="flash('长按录音在会话详情页里')">
-            <NcIcon name="mic" :size="20" />
-          </button>
-          <input
-            v-model="draft"
-            class="tc__input"
-            type="text"
-            placeholder="发消息…"
-            :disabled="!activeId"
-            @keyup.enter="sendText"
-          />
-          <button class="tc__tool" aria-label="表情" @click="flash('表情面板在会话详情页里')">
-            <NcIcon name="smile" :size="20" />
-          </button>
-          <button class="tc__send" :disabled="!draft.trim() || !activeId" @click="sendText">发送</button>
+        <div class="tc__composer">
+          <div v-if="recording" class="tc__recording">正在录音 {{ recordingSeconds }} 秒，再点麦克风发送</div>
+          <div class="tc__compose">
+            <button class="tc__tool" :class="{ 'tc__tool--rec': recording }" aria-label="语音" @click="toggleRecord">
+              <NcIcon name="mic" :size="20" />
+            </button>
+            <input
+              v-model="draft"
+              class="tc__input"
+              type="text"
+              placeholder="发消息…"
+              :disabled="!activeId"
+              @keyup.enter="sendText"
+            />
+            <button class="tc__tool" aria-label="表情" :aria-expanded="showEmoji ? 'true' : 'false'" @click="showEmoji = !showEmoji; showTools = false">
+              <NcIcon name="smile" :size="20" />
+            </button>
+            <button class="tc__tool" aria-label="更多功能" :aria-expanded="showTools ? 'true' : 'false'" @click="showTools = !showTools; showEmoji = false">
+              <NcIcon name="plus-circle" :size="20" />
+            </button>
+            <button class="tc__send" :disabled="!draft.trim() || !activeId" @click="sendText">发送</button>
+          </div>
+
+          <div v-if="showTools" class="tc__tools">
+            <div class="tc__toolsgrid">
+              <label class="tc__toolitem nc-u-cursor">
+                <span class="tc__toolicon"><NcIcon name="image" :size="22" /></span>
+                <span>图片</span>
+                <input type="file" accept="image/*" class="nc-u-hidden" @change="onImage" />
+              </label>
+              <label class="tc__toolitem nc-u-cursor">
+                <span class="tc__toolicon"><NcIcon name="paperclip" :size="22" /></span>
+                <span>文件</span>
+                <input type="file" multiple class="nc-u-hidden" @change="onFiles" />
+              </label>
+              <label class="tc__toolitem nc-u-cursor">
+                <span class="tc__toolicon"><NcIcon name="image" :size="22" /></span>
+                <span>拍摄</span>
+                <input type="file" accept="image/*" capture="environment" class="nc-u-hidden" @change="onImage" />
+              </label>
+              <button type="button" class="tc__toolitem" @click="showEmoji = true; showTools = false">
+                <span class="tc__toolicon"><NcIcon name="smile" :size="22" /></span>
+                <span>表情</span>
+              </button>
+            </div>
+            <button type="button" class="tc__toolscollapse" aria-label="收起" @click="showTools = false">
+              <NcIcon name="chevron-right" :size="16" />
+            </button>
+          </div>
+
+          <div v-if="showEmoji" class="tc__emoji-panel">
+            <button v-for="e in EMOJIS" :key="e" type="button" class="tc__emoji" @click="sendEmoji(e)">{{ e }}</button>
+          </div>
         </div>
       </section>
 
@@ -356,9 +554,9 @@ onUnmounted(() => { toast.value = '' })
 
         <div class="tc__btnline">
           <button class="tc__linebtn" @click="openConvFull"><NcIcon name="message-square" :size="16" />发消息</button>
-          <button class="tc__linebtn" @click="flash('语音通话在会话详情页里发起')"><NcIcon name="phone" :size="16" />语音</button>
+          <button class="tc__linebtn" @click="startCall(false)"><NcIcon name="phone" :size="16" />语音</button>
         </div>
-        <button class="tc__linebtn tc__linebtn--full" @click="flash('视频通话在会话详情页里发起')"><NcIcon name="video" :size="16" />视频通话</button>
+        <button class="tc__linebtn tc__linebtn--full" @click="startCall(true)"><NcIcon name="video" :size="16" />视频通话</button>
 
         <div class="tc__infocells">
           <div class="tc__cell">
@@ -379,17 +577,26 @@ onUnmounted(() => { toast.value = '' })
           <div class="tc__fileslabel">聊天文件</div>
           <div v-if="!files.length" class="tc__filesempty">还没有图片或文件</div>
           <div v-else class="tc__files">
-            <div v-for="(f, i) in files" :key="i" class="tc__file">
+            <button v-for="f in files" :key="f.msg.id" type="button" class="tc__file" @click="openAttachment(f.msg)">
               <div class="tc__filethumb" :class="`tc__filethumb--${f.type}`">
                 <NcIcon v-if="f.type === 'file'" class="tc__fileicon" name="file" :size="20" />
                 <NcIcon v-else class="tc__fileicon" name="image" :size="20" />
               </div>
               <div class="tc__filename">{{ f.name }}</div>
-            </div>
+            </button>
           </div>
         </div>
       </aside>
     </div>
+
+    <AttachmentViewer
+      v-if="viewer"
+      :data-url="viewer.dataUrl"
+      :file-name="viewer.fileName"
+      :mime="viewer.mime"
+      :is-image="viewer.isImage"
+      @close="viewer = null"
+    />
 
     <div v-if="toast" class="nc-toast">{{ toast }}</div>
   </div>
@@ -524,12 +731,30 @@ onUnmounted(() => { toast.value = '' })
   background: var(--chat-bg);
 }
 .tc__img { display: block; max-width: 200px; border-radius: 8px; }
+.tc__imgbtn {
+  padding: 0; border: 0; background: transparent; cursor: pointer; line-height: 0;
+  -webkit-tap-highlight-color: transparent; appearance: none;
+}
+.tc__filemsg {
+  display: flex; align-items: center; gap: 10px; min-width: 190px; max-width: 100%;
+  border: 0; font: inherit; text-align: left; cursor: pointer;
+  -webkit-tap-highlight-color: transparent; appearance: none;
+}
 
 /* 输入栏：画布 .chat-tools 三件套 + 发送 */
+.tc__composer {
+  flex: none; display: flex; flex-direction: column;
+  background: var(--tabbar-bg); border-top: 1px solid var(--border);
+  padding-bottom: var(--safe-bottom);
+}
+.tc__recording {
+  padding: 6px 12px 0; font-size: calc(12px * var(--font-scale));
+  color: var(--primary); text-align: center;
+}
 .tc__compose {
   flex: none; display: flex; align-items: center; gap: 8px;
-  padding: 8px 12px calc(8px + var(--safe-bottom));
-  background: var(--tabbar-bg); border-top: 1px solid var(--border);
+  padding: 8px 12px;
+  background: transparent;
 }
 .tc__tool {
   width: 34px; height: 34px; flex: none; display: grid; place-items: center;
@@ -537,6 +762,41 @@ onUnmounted(() => { toast.value = '' })
   color: var(--text-secondary); cursor: pointer;
 }
 .tc__tool:hover { background: var(--surface-tint); }
+.tc__tool--rec { color: #fff; background: var(--danger, #e5484d); }
+.tc__tool--rec:hover { background: var(--danger, #e5484d); }
+.tc__tools {
+  position: relative; display: flex; align-items: flex-start;
+  padding: 10px 12px 8px; border-top: 1px solid var(--border);
+}
+.tc__toolsgrid {
+  flex: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 6px;
+}
+.tc__toolitem {
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
+  min-width: 0; padding: 0; border: 0; background: transparent;
+  color: var(--text-secondary); font-family: inherit;
+  font-size: calc(11px * var(--font-scale)); cursor: pointer;
+}
+.tc__toolicon {
+  width: 48px; height: 48px; display: grid; place-items: center;
+  border-radius: 12px; background: var(--surface-tint); color: var(--text);
+}
+.tc__toolscollapse {
+  flex: none; align-self: center; display: grid; place-items: center;
+  width: 24px; height: 24px; padding: 0; border: 0; background: transparent;
+  color: var(--text-tertiary); cursor: pointer; transform: rotate(90deg);
+}
+.tc__emoji-panel {
+  display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px;
+  padding: 8px 12px; border-top: 1px solid var(--border);
+  max-height: 150px; overflow-y: auto;
+}
+.tc__emoji {
+  display: grid; place-items: center; height: 34px; padding: 0;
+  border: 0; border-radius: 8px; background: transparent; cursor: pointer;
+  font-size: calc(20px * var(--font-scale));
+}
+.tc__emoji:hover { background: var(--surface-tint); }
 .tc__input {
   flex: 1; min-width: 0; height: 36px;
   padding: 0 12px; font-family: inherit; font-size: calc(14px * var(--font-scale));
@@ -591,7 +851,11 @@ onUnmounted(() => { toast.value = '' })
 .tc__fileslabel { font-size: calc(12px * var(--font-scale)); color: var(--text-tertiary); margin-bottom: 7px; }
 .tc__filesempty { font-size: calc(11px * var(--font-scale)); color: var(--text-tertiary); }
 .tc__files { display: flex; gap: 6px; }
-.tc__file { width: 52px; flex: 0 0 52px; }
+.tc__file {
+  width: 52px; flex: 0 0 52px; padding: 0; border: 0; background: transparent;
+  font: inherit; text-align: center; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
 .tc__filethumb {
   width: 52px; height: 40px; border-radius: 8px;
   display: flex; align-items: center; justify-content: center;

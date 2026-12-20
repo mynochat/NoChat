@@ -15,6 +15,7 @@ import { doInstall, getInstallState } from '../core/install'
 import { detectInstallGuide, desktopInstallInstructions, type InstallGuide } from '../core/install-guide'
 import { useI18n } from '../i18n/composables/useI18n'
 import { VERSION } from '../core/update'
+import { installUrl } from '../core/config'
 
 const router = useRouter()
 const route = useRoute()
@@ -165,7 +166,7 @@ onMounted(() => {
   }
   // 品牌首屏手机安装二维码（PC 上扫一扫装到手机）
   if (typeof location !== 'undefined') {
-    const url = location.origin + location.pathname
+    const url = installUrl()
     // SP-04：二维码生成器按需加载，不进入 /install 首屏包
     void import('../core/qr').then(({ makeQr }) => makeQr(url, { width: 168, margin: 4 })).then(q => { phoneQr.value = q }).catch(() => { /* 生成失败不展示二维码 */ })
   }
@@ -208,7 +209,7 @@ function goInstallGuide() { router.replace('/install?mode=desktop') }
       <div v-if="desktopGuideMode" class="pcw pcw--brand">
         <div class="pcw__body pcw-brand__body">
           <aside class="pcw-brand__left">
-            <span class="pcw-brand__eyebrow">一种更安静的聊天方式</span>
+            <span class="pcw-brand__eyebrow">分布式聊天 永不封号</span>
             <h1 class="pcw-brand__h1">想聊就聊<br />去中心化 永不封号</h1>
             <div class="pcw-brand__angry" style="display:none">
               <p>某些平台，动不动就封号、禁言。</p>

@@ -417,6 +417,7 @@ export class RelayClient {
     this.relays = next
     // since 只在首次确定，后续 configure 不再重算（否则跨秒即触发全中继重放/重发 REQ）。
     if (!this.since) this.since = Math.floor(Date.now() / 1000) - 60 * 60 * 24 * 7
+    this.bindWakeListeners()
     this.refreshSubscriptionsIfChanged()
     // 关键修复：UI 的「重新连接 / 换一个」只走 store.configureRelay()，
     // 旧实现 configure 只改名单不建连，按钮点了等于没点。配置完成即补建连。
@@ -436,6 +437,7 @@ export class RelayClient {
   /** 立即重连（UI「重新连接」用）：清掉退避与等待中的定时器，立刻重建连接。 */
   reconnect() {
     this.disposed = false
+    this.bindWakeListeners()
     // P3：显式重连时刷新 7 天窗口（since 不进签名，不触发订阅变更判断）。
     this.since = Math.floor(Date.now() / 1000) - 60 * 60 * 24 * 7
     for (const r of this.relays) {
@@ -443,19 +445,51 @@ export class RelayClient {
       if (timer) { clearTimeout(timer); this.reconnectTimers.delete(r.url) }
       this.backoff.set(r.url, 0)
       const ws = this.sockets.get(r.url)
-      if (ws?.readyState === WebSocket.OPEN) continue
+      if (ws?.readyState === WebSocket.OPEN) {
+        // 已开着的 socket 也必须重发订阅：手机切后台再回前台时，中继可能已丢掉旧订阅，
+        // 只保留 socket 会停在「在线但收不到任何消息」的假在线状态。
+        try {
+          ws.send(JSON.stringify(['CLOSE', 'nochat-sub']))
+          const filters = this.buildSubFilters()
+          ws.send(JSON.stringify(['REQ', 'nochat-sub', ...filters]))
+          this.subscriptionSig = this.subSignature(filters)
+        } catch { /* 单条发送失败不影响其它连接 */ }
+        continue
+      }
       if (ws) { this.sockets.delete(r.url); try { ws.close() } catch { /* ignore */ } }
       this.connectOne(r)
     }
   }
 
+  /** 前后台切换 / 网络恢复时唤醒：重发订阅并补连断线中继（不重建仍健康的 socket）。 */
+  wake() {
+    if (this.disposed) return
+    this.reconnect()
+  }
+
+  private listenersBound = false
+  private onVisibilityWake = () => {
+    if (typeof document !== 'undefined' && document.visibilityState === 'visible') this.wake()
+  }
+  private onOnlineWake = () => { this.wake() }
+  /** 只绑定一次：页面回到前台或网络恢复时主动重订阅，避免「看起来在线实际收不到」。 */
+  private bindWakeListeners() {
+    if (this.listenersBound || typeof document === 'undefined') return
+    this.listenersBound = true
+    try {
+      document.addEventListener('visibilitychange', this.onVisibilityWake)
+      if (typeof window !== 'undefined') window.addEventListener('online', this.onOnlineWake)
+    } catch { /* 非浏览器环境忽略 */ }
+  }
+
   /** V080-relay-01：统一构建 nochat-sub 过滤器；configure 与 onopen 共享同一口径。 */
   private buildSubFilters(): any[] {
-    const recipients = [this.myPub, ...this.extraRecipients]
-    const filters: any[] = [
-      { [tagFilter(TAGS.recipient)]: recipients, since: this.since },
-      { kinds: [EVENT_KIND.GROUP], since: this.since }
-    ]
+    // 空 pubkey 绝不能进 #p 过滤器：新设备登录页本机还没有身份，发 {"#p":[""]}
+    // 会被中继判为无效过滤条件，导致登录码订阅永远收不到交接事件。
+    const recipients = [this.myPub, ...this.extraRecipients].filter(Boolean)
+    const filters: any[] = []
+    if (recipients.length) filters.push({ [tagFilter(TAGS.recipient)]: recipients, since: this.since })
+    filters.push({ kinds: [EVENT_KIND.GROUP], since: this.since })
     if (this.authors.length) filters.push({ authors: this.authors, kinds: [EVENT_KIND.PROFILE], since: this.since })
     if (this.areas.length) filters.push({
       kinds: [EVENT_KIND.AREA_CARD, EVENT_KIND.AREA_REVOKE],
@@ -725,10 +759,10 @@ export class RelayClient {
 
   // 请求历史备份：用一个很早的 since 重新发 REQ，只取发给我的事件（含 BACKUP）。
   requestBackfill(since: number) {
-    const filters: any[] = [
-      { [tagFilter(TAGS.recipient)]: [this.myPub], since },
-      { kinds: [EVENT_KIND.GROUP], since }
-    ]
+    const recipients = [this.myPub].filter(Boolean)
+    const filters: any[] = []
+    if (recipients.length) filters.push({ [tagFilter(TAGS.recipient)]: recipients, since })
+    filters.push({ kinds: [EVENT_KIND.GROUP], since })
     if (this.authors.length) filters.push({ authors: this.authors, kinds: [EVENT_KIND.PROFILE], since })
     const req = JSON.stringify(['REQ', 'nochat-backfill', ...filters])
     for (const ws of this.sockets.values()) {
@@ -864,6 +898,13 @@ export class RelayClient {
 
   disconnect() {
     this.disposed = true
+    if (this.listenersBound) {
+      this.listenersBound = false
+      try {
+        if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', this.onVisibilityWake)
+        if (typeof window !== 'undefined') window.removeEventListener('online', this.onOnlineWake)
+      } catch { /* ignore */ }
+    }
     this.stopProbeLoop()
     for (const timer of this.reconnectTimers.values()) clearTimeout(timer)
     this.reconnectTimers.clear()

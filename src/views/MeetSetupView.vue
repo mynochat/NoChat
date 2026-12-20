@@ -4,7 +4,6 @@ import NcIcon from '../components/NcIcon.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '../stores/app'
-import { COUNTRIES, provinceOptionsFor, cityOptionsFor, districtOptionsFor, areaOf4, splitArea4 } from '../core/meet-regions'
 import { locateCurrentArea } from '../core/meet-location'
 import { useI18n } from '../i18n/composables/useI18n'
 
@@ -12,11 +11,7 @@ const router = useRouter()
 const store = useAppStore()
 const { t } = useI18n()
 
-const country = ref('中国')
-const province = ref('')
-const city = ref('')
-const district = ref('')
-const countryOptions = COUNTRIES
+const area = ref('')
 const alias = ref('')
 const avatar = ref('')
 const bio = ref('')
@@ -26,6 +21,7 @@ const toast = ref('')
 const busy = ref(false)
 const avatarInput = ref<HTMLInputElement | null>(null)
 const locating = ref(false)
+const locateFailed = ref(false)
 const confirmAction = ref<'' | 'revoke' | 'close'>('')
 
 const status = computed(() => store.meetStatus)
@@ -33,10 +29,7 @@ const online = computed(() => status.value?.status === 'online')
 const expired = computed(() => status.value?.status === 'expired')
 const hasCard = computed(() => !!status.value?.card)
 const badge = computed(() => store.meetBadge?.total || 0)
-const provinceOptions = computed(() => provinceOptionsFor(country.value))
-const cityOptions = computed(() => cityOptionsFor(country.value, province.value))
-const districtOptions = computed(() => districtOptionsFor(country.value, province.value, city.value))
-const area = computed(() => areaOf4(country.value, province.value, city.value, district.value))
+const displayArea = computed(() => area.value ? area.value.replace(/-/g, ' ') : '')
 const canPublish = computed(() => !!area.value && !!alias.value.trim())
 
 function flash(msg: string) {
@@ -45,14 +38,10 @@ function flash(msg: string) {
 }
 
 onMounted(async () => {
+  area.value = store.meetArea || ''
+  // 进入即读取设备粗略位置并写回本机，不再让用户手动选国家/省/市/区县。
+  void useMyLocation()
   await store.meetRefresh()
-  const s = splitArea4(store.meetArea || '')
-  country.value = s.country || '中国'
-  province.value = s.province
-  city.value = s.city
-  district.value = s.district
-  // 旧存量（如 中国-浙江省-Anji 拼音城市）不在新选项里就清空，让用户重选
-  if (city.value && !cityOptions.value.includes(city.value)) { city.value = ''; district.value = '' }
   const card = status.value?.card
   if (card) {
     alias.value = card.alias
@@ -60,32 +49,19 @@ onMounted(async () => {
     bio.value = card.bio
     tags.value = [...card.tags]
   }
-  if (!store.meetArea) void useMyLocation()
 })
-
-function pickCountry() {
-  province.value = ''
-  city.value = ''
-  district.value = ''
-}
-function pickProvince() {
-  city.value = ''
-  district.value = ''
-}
-function pickCity() { district.value = '' }
 
 async function useMyLocation() {
   if (locating.value) return
   locating.value = true
+  locateFailed.value = false
   try {
     const located = await locateCurrentArea()
-    country.value = located.country
-    province.value = located.province
-    city.value = located.city
-    district.value = located.district
-    flash(t('meet.setup.locateOk'))
+    if (!located.area) throw new Error('unmapped-area')
+    area.value = located.area
+    try { await store.meetSetArea(located.area) } catch { /* 已有地区在内存中，发布时会再带上 */ }
   } catch {
-    flash(t('meet.setup.locateFail'))
+    locateFailed.value = true
   } finally {
     locating.value = false
   }
@@ -185,30 +161,16 @@ async function doConfirm() {
         <NcIcon name="chevron-right" :size="14" />
       </button>
       <section class="nc-meet-setup__block">
-        <div class="nc-meet-setup__loc-head">
-          <h2 class="nc-meet-setup__h"><NcIcon name="location" :size="16" />{{ t('meet.setup.location') }}</h2>
-          <button type="button" class="nc-meet-setup__locate" :disabled="locating" @click="useMyLocation">
-            <NcIcon name="location" :size="16" />{{ locating ? t('meet.setup.locating') : t('meet.setup.useLocation') }}
-          </button>
-        </div>
-        <div class="nc-meet-setup__selects">
-          <select v-model="country" class="nc-input" aria-label="国家" @change="pickCountry">
-            <option value="">国家</option>
-            <option v-for="c in countryOptions" :key="c" :value="c">{{ c }}</option>
-          </select>
-          <select v-model="province" class="nc-input" aria-label="省份/州" :disabled="!country" @change="pickProvince">
-            <option value="">省份/州</option>
-            <option v-for="p in provinceOptions" :key="p" :value="p">{{ p }}</option>
-          </select>
-          <select v-model="city" class="nc-input" aria-label="城市" :disabled="!province" @change="pickCity">
-            <option value="">城市</option>
-            <option v-for="c in cityOptions" :key="c" :value="c">{{ c }}</option>
-          </select>
-          <select v-model="district" class="nc-input" aria-label="区县" :disabled="!city || !districtOptions.length">
-            <option value="">区县</option>
-            <option v-for="d in districtOptions" :key="d" :value="d">{{ d }}</option>
-          </select>
-        </div>
+        <button type="button" class="nc-meet-setup__place" :disabled="locating" @click="useMyLocation">
+          <span class="nc-meet-setup__place-pin" aria-hidden="true"><NcIcon name="location" :size="20" /></span>
+          <span class="nc-meet-setup__place-meta">
+            <span class="nc-meet-setup__place-label">{{ t('meet.setup.location') }}</span>
+            <span class="nc-meet-setup__place-value" :class="{ 'is-muted': !area }">
+              {{ locating ? t('meet.setup.locating') : (area ? displayArea : (locateFailed ? t('meet.setup.locateFail') : t('meet.setup.locating'))) }}
+            </span>
+          </span>
+          <span v-if="locating" class="nc-meet-setup__spinner" aria-hidden="true"><NcIcon name="loader-circle" :size="18" /></span>
+        </button>
       </section>
 
       <section class="nc-meet-setup__block">
@@ -280,10 +242,16 @@ async function doConfirm() {
 .nc-meet-setup__body { padding: 0 var(--space-4) var(--space-8); }
 .nc-meet-setup__block { margin-top: var(--space-5); }
 .nc-meet-setup__h { display: flex; align-items: center; gap: 6px; margin: 0 0 var(--space-3); color: var(--text-secondary); font-size: var(--font-sm); font-weight: 500; }
-.nc-meet-setup__loc-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
-.nc-meet-setup__locate { display:inline-flex; align-items:center; gap:4px; min-height:36px; padding:0 10px; border:1px solid var(--primary); border-radius:8px; background:var(--surface); color:var(--primary); font-size:var(--font-xs); cursor:pointer; }
-.nc-meet-setup__locate:disabled { opacity:.5; }
-.nc-meet-setup__selects { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--space-2); }
+.nc-meet-setup__place { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); font-family: inherit; text-align: left; cursor: pointer; }
+.nc-meet-setup__place:active { background: var(--bg-subtle); }
+.nc-meet-setup__place:disabled { cursor: default; }
+.nc-meet-setup__place-pin { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 10px; background: var(--primary-soft); color: var(--primary); }
+.nc-meet-setup__place-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.nc-meet-setup__place-label { font-size: calc(12px * var(--font-scale)); color: var(--text-tertiary); }
+.nc-meet-setup__place-value { font-size: calc(15px * var(--font-scale)); color: var(--text); line-height: 1.4; word-break: break-word; }
+.nc-meet-setup__place-value.is-muted { color: var(--text-secondary); }
+.nc-meet-setup__spinner { flex: none; display: inline-flex; color: var(--text-tertiary); animation: nc-meet-spin 0.9s linear infinite; }
+@keyframes nc-meet-spin { to { transform: rotate(360deg); } }
 .nc-meet-setup__avatar-row { display: flex; align-items: center; gap: var(--space-4); margin-bottom: var(--space-3); }
 .nc-meet-setup__avatar { position: relative; width: 72px; height: 72px; border: 1px solid var(--border); border-radius: 16px; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; background: var(--surface-tint); color: var(--text-tertiary); cursor: pointer; }
 .nc-meet-setup__avatar img { width: 100%; height: 100%; object-fit: cover; }
@@ -296,8 +264,5 @@ async function doConfirm() {
 .nc-meet-setup__link { display: block; margin: var(--space-3) auto 0; border: 0; background: transparent; color: var(--text-secondary); font-size: var(--font-sm); cursor: pointer; }
 .nc-meet-setup__link--danger { color: var(--danger); }
 .nc-btn--muted { opacity: .55; }
-.nc-meet-privacy { margin: var(--space-4) 0 var(--space-5); padding: 0; list-style: none; }
-.nc-meet-privacy li { display: flex; gap: var(--space-2); align-items: flex-start; margin-bottom: var(--space-3); color: var(--text-secondary); font-size: var(--font-sm); line-height: 1.5; }
-.nc-meet-privacy li :deep(svg) { flex: none; color: var(--primary); margin-top: 1px; }
 .nc-modal__title { margin: 0; font-size: var(--font-lg); color: var(--text); text-align: center; }
 </style>

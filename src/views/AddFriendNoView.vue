@@ -4,15 +4,16 @@ import NcIcon from '../components/NcIcon.vue'
 // 画布口径：navbar「添加好友」→ 表单页 padding 16 → 输入框占位「请输入NC号」→ 整宽「查找」。
 // 三步串成一页：① 输入NC号（S13）→ ② 查找结果「添加」+ 留言（S14/S15）→ ③ 申请已发出（S16）。
 // 查不到必须给两种解释：号输错了 / 对方关闭了被搜索（S14），不能只说「失败」。
-import { ref, computed } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, computed, onMounted, watch } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
 import { useAppStore } from '../stores/app'
 import type { Profile } from '../core/types'
-import { parseSpreadInput } from '../core/spread'
+import { parseSpreadInput, decodeCardParam } from '../core/spread'
 import { parseCard } from '../core/friend'
 import { useI18n } from '../i18n/composables/useI18n'
 
 const router = useRouter()
+const route = useRoute()
 const store = useAppStore()
 const { t, locale } = useI18n()
 
@@ -125,6 +126,28 @@ function retrySearch() {
   void search()
 }
 
+/** 扫「我的二维码」（HTTPS 链接 ?add=）进来的：直接解出名片，停在查找结果让用户点「添加」。 */
+async function consumeAddParam(raw: unknown) {
+  if (typeof raw !== 'string' || !raw) return
+  const json = decodeCardParam(raw)
+  if (!json) { errKind.value = 'format'; error.value = t('friend.nc.format'); return }
+  error.value = ''; errKind.value = ''
+  busy.value = true
+  try {
+    const card = await parseCard(json)
+    peer.value = card
+    peerNC.value = ''
+    step.value = 'found'
+  } catch {
+    errKind.value = 'format'
+    error.value = t('friend.nc.format')
+  } finally {
+    busy.value = false
+  }
+}
+
+onMounted(() => { void consumeAddParam(route.query.add) })
+watch(() => route.query.add, (v) => { if (v) void consumeAddParam(v) })
 async function send() {
   if (!peer.value) return
   error.value = ''
