@@ -1,0 +1,11 @@
+{
+  "version": "0.8.14",
+  "protocol": 1,
+  "notes": "0.8.14：修复扫好友二维码加不上（扫码页支持 ?add= 名片链接与 NCADD: 口令）；添加好友页新增手机端扫一扫入口；扫码后安装 PWA 仍保留待加好友；好友通过回执发送失败时不再单边加好友并给出明确提示；保持 0.8.13 全部改进。",
+  "downloads": [
+    "https://mynochat.github.io/NoChat/"
+  ],
+  "also": [
+    "https://dongkunjian.github.io/NoChat/"
+  ]
+}
