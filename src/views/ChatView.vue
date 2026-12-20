@@ -9,6 +9,7 @@ import { useAppStore } from '../stores/app'
 import { compressImage } from '../core/image'
 import { getProfile } from '../core/db'
 import { recallMessage, deleteMessageLocal, RECALL_WINDOW_MS, sendReadReceipt } from '../core/chat'
+import { locateCurrentArea } from '../core/meet-location'
 import { loadReadTable, countReadersAt, type ReadTable } from '../core/read-receipts'
 import { readPrivacyPrefs } from '../core/privacy-prefs'
 import type { Contact, Message } from '../core/types'
@@ -337,6 +338,7 @@ const inputEl = ref<HTMLTextAreaElement | null>(null)
 const showEmoji = ref(false)
 const showTools = ref(false)
 const toolPage = ref(0)
+const voiceMode = ref(false)
 let composing = false
 let lastCompositionEnd = 0
 const INPUT_MIN_HEIGHT = 40
@@ -594,6 +596,28 @@ async function onFiles(e: Event) {
   } finally {
     sending.value = false
   }
+}
+
+function toggleVoiceMode() {
+  voiceMode.value = !voiceMode.value
+  showEmoji.value = false
+  showTools.value = false
+  if (!voiceMode.value) void nextTick(() => inputEl.value?.focus())
+}
+
+function startCall(video: boolean) {
+  if (isSelf.value) { flash(t('chatDetail.selfNoCall')); return }
+  router.push(`/call/${id.value}${video ? '?video=1' : ''}`)
+}
+
+async function shareLocation() {
+  try {
+    const area = await locateCurrentArea()
+    if (!area.area) throw new Error('empty-area')
+    await store.send(id.value, { type: 'text', text: t('chat.tools.locationShare', { area: area.area }) })
+    showTools.value = false
+    await scrollBottom(true)
+  } catch { flash(t('meet.setup.locateFail')) }
 }
 
 function openDirect() {
@@ -955,21 +979,26 @@ onUnmounted(() => {
         <template v-else>{{ t('chat.holdHint') }} · {{ recordingSeconds }}″</template>
       </div>
       <div class="nc-compose__row">
-        <button type="button" class="nc-icon-btn nc-compose__voice" :class="{ 'nc-u-danger': recording, 'is-cancel': recordCancelling }"
+        <button type="button" class="nc-compose__circle nc-compose__mode" :aria-label="voiceMode ? t('chat.input.placeholder') : t('chat.holdToTalk')" @click="toggleVoiceMode">
+          <NcIcon :name="voiceMode ? 'keyboard' : 'voice-wave'" :size="22" />
+        </button>
+        <div v-if="!voiceMode" class="nc-compose__field">
+          <textarea ref="inputEl" v-model="draft" class="nc-compose__input" rows="1" :placeholder="t('chat.input.placeholder')"
+            @input="onDraftInput" @keydown="onInputKeydown" @compositionstart="onCompositionStart" @compositionend="onCompositionEnd" />
+          <button type="button" class="nc-compose__inline-mic" :aria-label="t('chat.holdToTalk')" @click="voiceMode = true">
+            <NcIcon name="mic" :size="22" />
+          </button>
+        </div>
+        <button v-else type="button" class="nc-compose__voice-pad" :class="{ 'nc-u-danger': recording, 'is-cancel': recordCancelling }"
           :aria-label="t('chat.holdToTalk')" @pointerdown.prevent="onRecordPointerDown" @pointermove.prevent="onRecordPointerMove"
           @pointerup.prevent="onRecordPointerUp" @pointercancel="onRecordPointerCancel" @contextmenu.prevent>
-          <NcIcon name="mic" :size="24" />
+          {{ recording ? (recordCancelling ? t('common.cancel') : `${recordingSeconds}″`) : t('chat.holdToTalk') }}
         </button>
-        <textarea ref="inputEl" v-model="draft" class="nc-compose__input" rows="1" :placeholder="t('chat.input.placeholder')"
-          @input="onDraftInput"
-          @keydown="onInputKeydown"
-          @compositionstart="onCompositionStart"
-          @compositionend="onCompositionEnd" />
-        <button class="nc-icon-btn" :aria-label="t('aria.emoji')" @click="showEmoji = !showEmoji; showTools = false">
-          <NcIcon name="smile" :size="24" />
+        <button type="button" class="nc-compose__circle" :aria-label="t('aria.emoji')" @click="showEmoji = !showEmoji; showTools = false">
+          <NcIcon name="smile" :size="22" />
         </button>
-        <button v-if="!draft.trim()" class="nc-icon-btn" :aria-label="t('chat.tools.more')" :aria-expanded="showTools ? 'true' : 'false'" @click="showTools = !showTools; showEmoji = false">
-          <NcIcon name="plus-circle" :size="24" />
+        <button v-if="!draft.trim()" type="button" class="nc-compose__circle" :aria-label="t('chat.tools.more')" :aria-expanded="showTools ? 'true' : 'false'" @click="showTools = !showTools; showEmoji = false">
+          <NcIcon name="plus" :size="22" />
         </button>
         <button v-if="draft.trim()" class="nc-compose__send" :disabled="sending" @click="sendText">{{ t('chat.send') }}</button>
       </div>
@@ -977,35 +1006,65 @@ onUnmounted(() => {
         <div class="nc-compose__pages">
           <div v-show="toolPage === 0" class="nc-compose__grid">
             <label class="nc-compose__tool nc-u-cursor">
-              <span class="nc-compose__toolicon"><NcIcon name="image" :size="24" /></span>
+              <span class="nc-compose__toolicon"><NcIcon name="image" :size="26" /></span>
               <span>{{ t('aria.image') }}</span>
               <input type="file" accept="image/*" class="nc-u-hidden" @change="onImage" />
             </label>
             <label class="nc-compose__tool nc-u-cursor">
-              <span class="nc-compose__toolicon"><NcIcon name="paperclip" :size="24" /></span>
-              <span>{{ t('aria.file') }}</span>
-              <input ref="fileInput" type="file" multiple class="nc-u-hidden" @change="onFiles" />
-            </label>
-            <label class="nc-compose__tool nc-u-cursor">
-              <span class="nc-compose__toolicon"><NcIcon name="image" :size="24" /></span>
+              <span class="nc-compose__toolicon"><NcIcon name="camera" :size="26" /></span>
               <span>{{ t('chat.tools.capture') }}</span>
               <input type="file" accept="image/*" capture="environment" class="nc-u-hidden" @change="onImage" />
             </label>
-            <button type="button" class="nc-compose__tool" @click="openDirect(); showTools = false">
-              <span class="nc-compose__toolicon"><NcIcon name="bolt" :size="24" /></span>
-              <span>{{ t('chat.direct.title') }}</span>
+            <button type="button" class="nc-compose__tool" @click="startCall(true); showTools = false">
+              <span class="nc-compose__toolicon"><NcIcon name="video" :size="26" /></span>
+              <span>{{ t('call.video') }}</span>
+            </button>
+            <button type="button" class="nc-compose__tool" @click="shareLocation">
+              <span class="nc-compose__toolicon"><NcIcon name="location" :size="26" /></span>
+              <span>{{ t('chat.tools.location') }}</span>
+            </button>
+            <label class="nc-compose__tool nc-u-cursor">
+              <span class="nc-compose__toolicon"><NcIcon name="file" :size="26" /></span>
+              <span>{{ t('aria.file') }}</span>
+              <input ref="fileInput" type="file" multiple class="nc-u-hidden" @change="onFiles" />
+            </label>
+            <button type="button" class="nc-compose__tool" @click="router.push('/add-friend/scan'); showTools = false">
+              <span class="nc-compose__toolicon"><NcIcon name="scan-line" :size="26" /></span>
+              <span>{{ t('aria.scan') }}</span>
+            </button>
+            <button type="button" class="nc-compose__tool" @click="router.push('/me/qr'); showTools = false">
+              <span class="nc-compose__toolicon"><NcIcon name="qr-code" :size="26" /></span>
+              <span>{{ t('me.myQr') }}</span>
+            </button>
+            <button type="button" class="nc-compose__tool" @click="router.push('/v'); showTools = false">
+              <span class="nc-compose__toolicon"><NcIcon name="play" :size="26" /></span>
+              <span>{{ t('video.feed.title') }}</span>
             </button>
           </div>
           <div v-show="toolPage === 1" class="nc-compose__grid">
-            <button type="button" class="nc-compose__tool nc-compose__voice" @pointerdown.prevent="onToolVoiceDown"
-              @pointermove.prevent="onRecordPointerMove" @pointerup.prevent="onToolVoiceUp"
-              @pointercancel="onToolVoiceCancel" @contextmenu.prevent>
-              <span class="nc-compose__toolicon"><NcIcon name="mic" :size="24" /></span>
-              <span>{{ t('chat.holdToTalk') }}</span>
+            <button type="button" class="nc-compose__tool" @click="startCall(false); showTools = false">
+              <span class="nc-compose__toolicon"><NcIcon name="volume-2" :size="26" /></span>
+              <span>{{ t('call.voice') }}</span>
             </button>
             <button type="button" class="nc-compose__tool" @click="showEmoji = true; showTools = false">
-              <span class="nc-compose__toolicon"><NcIcon name="smile" :size="24" /></span>
+              <span class="nc-compose__toolicon"><NcIcon name="smile" :size="26" /></span>
               <span>{{ t('aria.emoji') }}</span>
+            </button>
+            <button type="button" class="nc-compose__tool" @click="openDirect(); showTools = false">
+              <span class="nc-compose__toolicon"><NcIcon name="monitor" :size="26" /></span>
+              <span>{{ t('home.self') }}</span>
+            </button>
+            <button type="button" class="nc-compose__tool" @click="router.push('/add-friend/no'); showTools = false">
+              <span class="nc-compose__toolicon"><NcIcon name="user-plus" :size="26" /></span>
+              <span>{{ t('friend.add.title') }}</span>
+            </button>
+            <button type="button" class="nc-compose__tool" @click="router.push('/search'); showTools = false">
+              <span class="nc-compose__toolicon"><NcIcon name="search" :size="26" /></span>
+              <span>{{ t('common.search') }}</span>
+            </button>
+            <button type="button" class="nc-compose__tool" @click="router.push('/circle/feed'); showTools = false">
+              <span class="nc-compose__toolicon"><NcIcon name="users" :size="26" /></span>
+              <span>{{ t('home.tab.circle') }}</span>
             </button>
           </div>
         </div>
@@ -1014,9 +1073,6 @@ onUnmounted(() => {
             <button type="button" class="nc-compose__dot" :class="{ 'is-on': toolPage === 0 }" :aria-label="t('chat.tools.page', { n: 1 })" @click="toolPage = 0"></button>
             <button type="button" class="nc-compose__dot" :class="{ 'is-on': toolPage === 1 }" :aria-label="t('chat.tools.page', { n: 2 })" @click="toolPage = 1"></button>
           </div>
-          <button type="button" class="nc-compose__collapse" :aria-label="t('common.close')" @click="showTools = false">
-            <NcIcon name="chevron-right" :size="16" />
-          </button>
         </div>
       </div>
       <div v-if="showEmoji" class="nc-emoji-panel">
@@ -1204,11 +1260,38 @@ onUnmounted(() => {
 .nc-forward-item__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nc-forward-item__kind { flex: none; color: var(--text-tertiary); font-size: var(--font-xs); }
 .nc-forward-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
-/* 聊天输入区（微信式）：灰底圆角输入框自动增高，+ 与发送同位切换，面板在输入行下方顶起消息区 */
+/* 微信式输入区：语音/键盘切换、圆角输入框、圆形表情/加号、两页工具面板 */
 .nc-compose { padding: 8px 10px calc(var(--safe-bottom) + 8px); background: var(--tabbar-bg); }
-.nc-compose__row { gap: 8px; min-height: 48px; align-items: flex-end; }
-.nc-compose__row .nc-icon-btn { flex: 0 0 36px; width: 36px; min-width: 36px; height: 40px; min-height: 40px; padding: 0; color: var(--text); }
-.nc-compose__row .nc-btn { flex: none; padding: 0 12px; min-height: 36px; white-space: nowrap; }
+.nc-compose__row { display: flex; gap: 8px; min-height: 52px; align-items: center; }
+.nc-compose__circle {
+  flex: 0 0 32px; width: 32px; height: 32px; min-width: 32px; padding: 0;
+  display: grid; place-items: center; border: 1px solid var(--border-strong, #b7b7b7); border-radius: 50%;
+  background: transparent; color: var(--text); cursor: pointer;
+}
+.nc-compose__circle:active { opacity: .6; }
+.nc-compose__field { position: relative; flex: 1; min-width: 0; }
+.nc-compose__input {
+  width: 100%; height: 40px; min-height: 40px; max-height: 120px;
+  padding: 8px 38px 8px 12px; border: 0; border-radius: 6px;
+  background: var(--surface); color: var(--text); resize: none;
+  font-family: inherit; font-size: calc(16px * var(--font-scale)); line-height: 1.4;
+  outline: none; box-sizing: border-box; overflow-y: hidden;
+  -webkit-appearance: none; appearance: none;
+  scrollbar-width: none; -ms-overflow-style: none;
+}
+.nc-compose__input::-webkit-scrollbar { display: none; width: 0; height: 0; }
+.nc-compose__input::placeholder { color: var(--text-tertiary); }
+.nc-compose__inline-mic {
+  position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+  display: grid; place-items: center; width: 26px; height: 26px; padding: 0;
+  border: 0; background: transparent; color: var(--text-secondary); cursor: pointer;
+}
+.nc-compose__voice-pad {
+  flex: 1; height: 40px; min-width: 0; border: 0; border-radius: 6px;
+  background: var(--surface); color: var(--text); font-family: inherit;
+  font-size: calc(16px * var(--font-scale)); cursor: pointer;
+  -webkit-touch-callout: none; user-select: none;
+}
 .nc-compose__send {
   flex: none; height: 40px; min-height: 40px; padding: 0 14px; border: 0; border-radius: 6px;
   background: var(--success); color: var(--on-primary);
@@ -1217,44 +1300,26 @@ onUnmounted(() => {
   -webkit-appearance: none; appearance: none;
 }
 .nc-compose__send:active { opacity: .82; }
-.nc-compose__input {
-  flex: 1; min-width: 0; height: 40px; min-height: 40px; max-height: 120px;
-  padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px;
-  background: var(--surface); color: var(--text); resize: none;
-  font-family: inherit; font-size: calc(15px * var(--font-scale)); line-height: 1.4;
-  outline: none; box-sizing: border-box; overflow-y: hidden;
-  -webkit-appearance: none; appearance: none;
-  scrollbar-width: none; -ms-overflow-style: none;
-  transition: border-color .15s ease, background .15s ease;
-}
-.nc-compose__input::-webkit-scrollbar { display: none; width: 0; height: 0; }
-.nc-compose__input:focus { border-color: var(--border-strong); background: var(--surface); }
-.nc-compose__input::placeholder { color: var(--text-tertiary); }
-.nc-compose__tools { display: flex; flex-direction: column; gap: 4px; padding: 12px 4px 6px; border-top: 1px solid var(--row-line); }
+.nc-compose__tools { padding: 12px 4px 6px; border-top: 1px solid var(--row-line); background: var(--tabbar-bg); }
 .nc-compose__pages { width: 100%; }
-.nc-compose__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 6px; }
+.nc-compose__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 6px; }
 .nc-compose__tool {
   display: flex; flex-direction: column; align-items: center; gap: 6px;
   min-width: 0; padding: 0; border: 0; background: transparent;
   color: var(--text-secondary); font-family: inherit;
-  font-size: calc(11px * var(--font-scale)); cursor: pointer;
+  font-size: calc(12px * var(--font-scale)); cursor: pointer;
 }
 .nc-compose__toolicon {
   width: 52px; height: 52px; display: grid; place-items: center;
-  border-radius: 14px; background: var(--surface-tint); color: var(--text);
+  border-radius: 10px; background: var(--surface); color: var(--text);
 }
-.nc-compose__pager { position: relative; display: flex; align-items: center; justify-content: center; min-height: 20px; }
+.nc-compose__pager { display: flex; align-items: center; justify-content: center; min-height: 24px; margin-top: 8px; }
 .nc-compose__dots { display: flex; align-items: center; gap: 6px; }
 .nc-compose__dot {
   width: 6px; height: 6px; padding: 0; border: 0; border-radius: 50%;
   background: var(--border-strong, var(--border)); cursor: pointer;
 }
-.nc-compose__dot.is-on { width: 14px; border-radius: 3px; background: var(--primary, #087BFA); }
-.nc-compose__collapse {
-  position: absolute; right: 2px; top: 50%; transform: translateY(-50%) rotate(90deg);
-  display: grid; place-items: center; padding: 2px; border: 0; background: transparent;
-  color: var(--text-tertiary); cursor: pointer;
-}
+.nc-compose__dot.is-on { width: 14px; border-radius: 3px; background: var(--text-secondary); }
 /* 图片/文件消息做成可点按钮：去掉原生按钮外观，保留气泡与文件卡片布局 */
 .nc-bubble--attachment {
   border: 0; font: inherit; cursor: pointer; text-align: left;

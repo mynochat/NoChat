@@ -326,4 +326,6 @@ export const ko = {
   'meet.setup.locating': "위치 확인 중…",
   'meet.setup.locateOk': "위치 설정됨",
   'meet.setup.locateFail': "위치 실패, 수동 선택",
+  'chat.tools.location': '위치',
+  'chat.tools.locationShare': '내 위치: {area}',
 } as const

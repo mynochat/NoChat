@@ -326,4 +326,6 @@ export const ru = {
   'meet.setup.locating': "Определение…",
   'meet.setup.locateOk': "Местоположение задано",
   'meet.setup.locateFail': "Не удалось, выберите вручную",
+  'chat.tools.location': 'Местоположение',
+  'chat.tools.locationShare': 'Моё местоположение: {area}',
 } as const

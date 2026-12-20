@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import NcEmptyState from '../components/NcEmptyState.vue'
+import { locateCurrentArea } from '../core/meet-location'
 import NcIcon from '../components/NcIcon.vue'
 import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -25,6 +26,9 @@ const RECORD_CANCEL_DISTANCE = 56
 const sending = ref(false)
 const followBottom = ref(true)
 const showEmoji = ref(false)
+const showTools = ref(false)
+const toolPage = ref(0)
+const voiceMode = ref(false)
 const showManage = ref(false)
 const showEntries = ref(false) // W3：群聊页四入口菜单（资料/公告/成员/管理）
 const showInvite = ref(false)
@@ -265,6 +269,23 @@ async function sendEmoji(e: string) {
   } finally {
     sending.value = false
   }
+}
+
+function toggleVoiceMode() {
+  voiceMode.value = !voiceMode.value
+  showEmoji.value = false
+  showTools.value = false
+  if (!voiceMode.value) void nextTick(() => inputEl.value?.focus())
+}
+
+async function shareLocation() {
+  try {
+    const area = await locateCurrentArea()
+    if (!area.area) throw new Error('empty-area')
+    await store.send(gid.value, { type: 'text', text: t('chat.tools.locationShare', { area: area.area }) })
+    showTools.value = false
+    await scrollBottom(true)
+  } catch { flash(t('meet.setup.locateFail')) }
 }
 
 async function onImage(e: Event) {
@@ -513,24 +534,76 @@ onUnmounted(() => {
         <template v-else>{{ t('chat.holdHint') }} · {{ recordingSeconds }}″</template>
       </div>
       <div class="nc-compose__row">
-        <button class="nc-icon-btn" aria-label="表情" @click="showEmoji = !showEmoji">
-          <NcIcon name="smile" :size="26" />
+        <button type="button" class="nc-compose__circle nc-compose__mode" :aria-label="voiceMode ? t('group.chat.placeholder') : t('chat.holdToTalk')" @click="toggleVoiceMode">
+          <NcIcon :name="voiceMode ? 'keyboard' : 'voice-wave'" :size="22" />
         </button>
-        <label class="nc-icon-btn nc-u-cursor" aria-label="图片">
-          <NcIcon name="image" :size="26" />
-          <input type="file" accept="image/*" class="nc-u-hidden" @change="onImage" />
-        </label>
-        <button type="button" class="nc-icon-btn nc-compose__voice" :class="{ 'nc-u-danger': recording, 'is-cancel': recordCancelling }"
+        <div v-if="!voiceMode" class="nc-compose__field">
+          <textarea ref="inputEl" v-model="draft" class="nc-compose__input" rows="1" :placeholder="t('group.chat.placeholder')"
+            @input="onDraftInput" @keydown="onInputKeydown" @compositionstart="onCompositionStart" @compositionend="onCompositionEnd" />
+          <button type="button" class="nc-compose__inline-mic" :aria-label="t('chat.holdToTalk')" @click="voiceMode = true">
+            <NcIcon name="mic" :size="22" />
+          </button>
+        </div>
+        <button v-else type="button" class="nc-compose__voice-pad" :class="{ 'nc-u-danger': recording, 'is-cancel': recordCancelling }"
           :aria-label="t('chat.holdToTalk')" @pointerdown.prevent="onRecordPointerDown" @pointermove.prevent="onRecordPointerMove"
           @pointerup.prevent="onRecordPointerUp" @pointercancel="onRecordPointerCancel" @contextmenu.prevent>
-          <NcIcon name="mic" :size="24" />
+          {{ recording ? (recordCancelling ? t('common.cancel') : `${recordingSeconds}″`) : t('chat.holdToTalk') }}
         </button>
-        <textarea ref="inputEl" v-model="draft" class="nc-compose__input" rows="1" :placeholder="t('group.chat.placeholder')"
-          @input="onDraftInput"
-          @keydown="onInputKeydown"
-          @compositionstart="onCompositionStart"
-          @compositionend="onCompositionEnd" />
-        <button class="nc-compose__send" :disabled="!draft.trim() || sending" @click="sendText">{{ t('chat.send') }}</button>
+        <button type="button" class="nc-compose__circle" :aria-label="t('aria.emoji')" @click="showEmoji = !showEmoji; showTools = false">
+          <NcIcon name="smile" :size="22" />
+        </button>
+        <button v-if="!draft.trim()" type="button" class="nc-compose__circle" :aria-label="t('chat.tools.more')" :aria-expanded="showTools ? 'true' : 'false'" @click="showTools = !showTools; showEmoji = false">
+          <NcIcon name="plus" :size="22" />
+        </button>
+        <button v-if="draft.trim()" class="nc-compose__send" :disabled="sending" @click="sendText">{{ t('chat.send') }}</button>
+      </div>
+      <div v-if="showTools" class="nc-compose__tools">
+        <div class="nc-compose__pages">
+          <div v-show="toolPage === 0" class="nc-compose__grid">
+            <label class="nc-compose__tool nc-u-cursor">
+              <span class="nc-compose__toolicon"><NcIcon name="image" :size="26" /></span>
+              <span>{{ t('aria.image') }}</span>
+              <input type="file" accept="image/*" class="nc-u-hidden" @change="onImage" />
+            </label>
+            <label class="nc-compose__tool nc-u-cursor">
+              <span class="nc-compose__toolicon"><NcIcon name="camera" :size="26" /></span>
+              <span>{{ t('chat.tools.capture') }}</span>
+              <input type="file" accept="image/*" capture="environment" class="nc-u-hidden" @change="onImage" />
+            </label>
+            <button type="button" class="nc-compose__tool" @click="showEmoji = true; showTools = false">
+              <span class="nc-compose__toolicon"><NcIcon name="smile" :size="26" /></span>
+              <span>{{ t('aria.emoji') }}</span>
+            </button>
+            <button type="button" class="nc-compose__tool" @click="showEntries = true; showTools = false">
+              <span class="nc-compose__toolicon"><NcIcon name="users" :size="26" /></span>
+              <span>{{ t('group.manage.title') }}</span>
+            </button>
+          </div>
+          <div v-show="toolPage === 1" class="nc-compose__grid">
+            <button type="button" class="nc-compose__tool" @click="voiceMode = true; showTools = false">
+              <span class="nc-compose__toolicon"><NcIcon name="mic" :size="26" /></span>
+              <span>{{ t('chat.holdToTalk') }}</span>
+            </button>
+            <button type="button" class="nc-compose__tool" @click="shareLocation">
+              <span class="nc-compose__toolicon"><NcIcon name="location" :size="26" /></span>
+              <span>{{ t('chat.tools.location') }}</span>
+            </button>
+            <button type="button" class="nc-compose__tool" @click="router.push('/add-friend/no'); showTools = false">
+              <span class="nc-compose__toolicon"><NcIcon name="user-plus" :size="26" /></span>
+              <span>{{ t('friend.add.title') }}</span>
+            </button>
+            <button type="button" class="nc-compose__tool" @click="router.push('/search'); showTools = false">
+              <span class="nc-compose__toolicon"><NcIcon name="search" :size="26" /></span>
+              <span>{{ t('common.search') }}</span>
+            </button>
+          </div>
+        </div>
+        <div class="nc-compose__pager">
+          <div class="nc-compose__dots">
+            <button type="button" class="nc-compose__dot" :class="{ 'is-on': toolPage === 0 }" :aria-label="t('chat.tools.page', { n: 1 })" @click="toolPage = 0"></button>
+            <button type="button" class="nc-compose__dot" :class="{ 'is-on': toolPage === 1 }" :aria-label="t('chat.tools.page', { n: 2 })" @click="toolPage = 1"></button>
+          </div>
+        </div>
       </div>
       <div v-if="showEmoji" class="nc-emoji-panel">
         <button v-for="e in EMOJIS" :key="e" @click="sendEmoji(e)">{{ e }}</button>
@@ -646,5 +719,61 @@ onUnmounted(() => {
 .nc-page--chat { position: relative; }
 .g-entries-fab { position: absolute; right: 12px; bottom: calc(118px + var(--safe-bottom, 0px)); z-index: 5; display: inline-flex; align-items: center; justify-content: center; padding: 6px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text-secondary); font-size: var(--font-xs); font-family: inherit; box-shadow: 0 4px 14px rgba(0, 0, 0, .12); cursor: pointer; }
 .nc-bubble--image img { border-radius: 8px; }
+
+/* 微信式输入区（群聊）：与单聊保持同一手感 */
+.nc-compose { padding: 8px 10px calc(var(--safe-bottom) + 8px); background: var(--tabbar-bg); }
+.nc-compose__row { display: flex; gap: 8px; min-height: 52px; align-items: center; }
+.nc-compose__circle {
+  flex: 0 0 32px; width: 32px; height: 32px; min-width: 32px; padding: 0;
+  display: grid; place-items: center; border: 1px solid var(--border-strong, #b7b7b7); border-radius: 50%;
+  background: transparent; color: var(--text); cursor: pointer;
+}
+.nc-compose__circle:active { opacity: .6; }
+.nc-compose__field { position: relative; flex: 1; min-width: 0; }
+.nc-compose__input {
+  width: 100%; height: 40px; min-height: 40px; max-height: 120px; padding: 8px 38px 8px 12px;
+  border: 0; border-radius: 6px; background: var(--surface); color: var(--text); resize: none;
+  font-family: inherit; font-size: calc(16px * var(--font-scale)); line-height: 1.4;
+  outline: none; box-sizing: border-box; overflow-y: hidden; -webkit-appearance: none; appearance: none;
+  scrollbar-width: none; -ms-overflow-style: none;
+}
+.nc-compose__input::-webkit-scrollbar { display: none; width: 0; height: 0; }
+.nc-compose__input::placeholder { color: var(--text-tertiary); }
+.nc-compose__inline-mic {
+  position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+  display: grid; place-items: center; width: 26px; height: 26px; padding: 0;
+  border: 0; background: transparent; color: var(--text-secondary); cursor: pointer;
+}
+.nc-compose__voice-pad {
+  flex: 1; height: 40px; min-width: 0; border: 0; border-radius: 6px; background: var(--surface);
+  color: var(--text); font-family: inherit; font-size: calc(16px * var(--font-scale));
+  cursor: pointer; -webkit-touch-callout: none; user-select: none;
+}
+.nc-compose__send {
+  flex: none; height: 40px; min-height: 40px; padding: 0 14px; border: 0; border-radius: 6px;
+  background: var(--success); color: var(--on-primary); font-family: inherit;
+  font-size: calc(14px * var(--font-scale)); font-weight: 600; line-height: 1;
+  white-space: nowrap; cursor: pointer; -webkit-appearance: none; appearance: none;
+}
+.nc-compose__send:active { opacity: .82; }
+.nc-compose__tools { padding: 12px 4px 6px; border-top: 1px solid var(--row-line); background: var(--tabbar-bg); }
+.nc-compose__pages { width: 100%; }
+.nc-compose__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 6px; }
+.nc-compose__tool {
+  display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; padding: 0;
+  border: 0; background: transparent; color: var(--text-secondary); font-family: inherit;
+  font-size: calc(12px * var(--font-scale)); cursor: pointer;
+}
+.nc-compose__toolicon {
+  width: 52px; height: 52px; display: grid; place-items: center;
+  border-radius: 10px; background: var(--surface); color: var(--text);
+}
+.nc-compose__pager { display: flex; align-items: center; justify-content: center; min-height: 24px; margin-top: 8px; }
+.nc-compose__dots { display: flex; align-items: center; gap: 6px; }
+.nc-compose__dot {
+  width: 6px; height: 6px; padding: 0; border: 0; border-radius: 50%;
+  background: var(--border-strong, var(--border)); cursor: pointer;
+}
+.nc-compose__dot.is-on { width: 14px; border-radius: 3px; background: var(--text-secondary); }
 </style>
 

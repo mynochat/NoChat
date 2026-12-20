@@ -1513,5 +1513,7 @@ export const zhCN = {
   'meet.setup.locating': "定位中…",
   'meet.setup.locateOk': "已定位",
   'meet.setup.locateFail': "定位失败，请手动选择",
+  'chat.tools.location': '位置',
+  'chat.tools.locationShare': '我的位置：{area}',
 } as const
 

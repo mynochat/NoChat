@@ -325,4 +325,6 @@ export const ja = {
   'meet.setup.locating': "位置情報取得中…",
   'meet.setup.locateOk': "位置を設定しました",
   'meet.setup.locateFail': "取得失敗。手動で選択してください",
+  'chat.tools.location': '位置',
+  'chat.tools.locationShare': '私の位置：{area}',
 } as const

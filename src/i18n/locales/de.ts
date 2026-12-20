@@ -321,4 +321,6 @@ export const de = {
   'meet.setup.locating': "Standort wird ermittelt…",
   'meet.setup.locateOk': "Standort gesetzt",
   'meet.setup.locateFail': "Fehlgeschlagen, bitte manuell wählen",
+  'chat.tools.location': 'Standort',
+  'chat.tools.locationShare': 'Mein Standort: {area}',
 } as const

@@ -1591,4 +1591,6 @@ export const en = {
   'meet.setup.locating': "Locating…",
   'meet.setup.locateOk': "Location set",
   'meet.setup.locateFail': "Locate failed, choose manually",
+  'chat.tools.location': 'Location',
+  'chat.tools.locationShare': 'My location: {area}',
 } satisfies Record<MessageKey, string>

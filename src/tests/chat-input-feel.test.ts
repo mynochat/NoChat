@@ -33,6 +33,21 @@ describe('聊天输入手感（微信式）静态契约', () => {
     })
   }
 
+  it('手机聊天页输入栏按微信 1:1 结构：语音/键盘切换 + 圆形表情/加号 + 两页工具面板', () => {
+    for (const path of ['src/views/ChatView.vue', 'src/views/GroupView.vue']) {
+      const src = read(path)
+      expect(src, path).toContain('nc-compose__circle')
+      expect(src, path).toContain('nc-compose__field')
+      expect(src, path).toContain('nc-compose__inline-mic')
+      expect(src, path).toContain('nc-compose__voice-pad')
+      expect(src, path).toContain("'voice-wave'")
+      expect(src, path).toContain("'keyboard'")
+      expect(src, path).toContain('name="plus"')
+      expect(src, path).toContain('toolPage === 0')
+      expect(src, path).toContain('toolPage === 1')
+    }
+  })
+
   it('手机聊天页语音按住说话 / 上滑取消契约', () => {
     for (const path of ['src/views/ChatView.vue', 'src/views/GroupView.vue']) {
       const src = read(path)
