@@ -3,6 +3,7 @@ import NcEmptyState from '../components/NcEmptyState.vue'
 import NcIcon from '../components/NcIcon.vue'
 import AttachmentViewer from '../components/AttachmentViewer.vue'
 import { placeContextMenu } from '../core/context-menu'
+import { readChatDraft, writeChatDraft, clearChatDraft, formatMessageSummary } from '../core/attachment'
 import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAppStore } from '../stores/app'
@@ -60,12 +61,8 @@ function senderLabel(m: Message): string {
 }
 
 function messageSummary(m: Message): string {
-  if (m.recalled) return t('chat.summary.recalled')
-  if (m.type === 'image') return t('msg.summary.image')
-  if (m.type === 'voice') return t('msg.summary.voice')
-  if (m.type === 'file') return `${t('msg.summary.file')} ${m.media?.fileName || ''}`.trim()
-  if (m.type === 'emoji') return m.plaintext || t('msg.summary.emoji')
-  return (m.plaintext || '').slice(0, 50)
+  const text = formatMessageSummary(m, { translator: (key: string) => (t as (k: string) => string)(key) })
+  return text.length > 50 ? text.slice(0, 50) : text
 }
 
 function replySource(m: Message): Message | undefined {
@@ -263,6 +260,8 @@ function onTouchStart(m: Message, e: TouchEvent) {
   if (pressTimer) window.clearTimeout(pressTimer)
   pressTimer = window.setTimeout(() => {
     pressTimer = undefined
+    // 图片长按直接进入大图页（在那里可保存/分享），其它消息仍走微信式操作菜单。
+    if (m.type === 'image') { openAttachment(m); return }
     void openTransMenu(m.id, pressStart.x, pressStart.y)
   }, 500)
 }
@@ -385,7 +384,10 @@ function onDraftInput(e?: Event) {
   autoResize()
 }
 
-watch(draft, () => { void nextTick(autoResize) })
+watch(draft, value => {
+  writeChatDraft(id.value, value)
+  void nextTick(autoResize)
+})
 const viewer = ref<{ dataUrl: string; mime: string; fileName: string; isImage: boolean } | null>(null)
 const toast = ref('')
 const recording = ref(false)
@@ -518,6 +520,7 @@ async function sendText() {
   sending.value = true
   const quoted = replyDraft.value
   draft.value = ''
+  clearChatDraft(id.value)
   void nextTick(autoResize)
   showEmoji.value = false
   showTools.value = false
@@ -810,7 +813,11 @@ const chatTimeLabel = computed(() => {
 
 watch(() => store.messages.length, () => { void scrollBottom() })
 watch(() => store.messages.map(m => m.id).join(','), () => { void scrollBottom(); void refreshReadTable(); void maybeSendReadReceipt() })
-watch(id, () => { sentReceiptFor = ''; readTable.value = {}; followBottom.value = true; void refreshReadTable(); void maybeSendReadReceipt() })
+watch(id, () => {
+  sentReceiptFor = ''; readTable.value = {}; followBottom.value = true
+  draft.value = readChatDraft(id.value)
+  void refreshReadTable(); void maybeSendReadReceipt()
+})
 // 设置页打开自动翻译后，本聊天页对已有消息补一次翻译
 watch(autoTranslate, (on) => { if (on) void onAutoTranslateEnabled() })
 
@@ -829,6 +836,7 @@ onMounted(async () => {
     myProfileData.value = { displayName: p?.displayName || '', avatar: p?.avatar || '' }
     void saveMyProfileSnapshot({ displayName: p?.displayName || '', avatar: p?.avatar || '', bio: p?.bio || '' }).catch(() => {})
   } catch { /* 还没资料 */ }
+  draft.value = readChatDraft(id.value)
   await store.loadMessages(id.value)
   await refreshReadTable()
   await scrollBottom(true)
@@ -939,7 +947,7 @@ onUnmounted(() => {
             <div v-else-if="m.type === 'emoji'" class="nc-bubble nc-bubble--emoji">{{ m.plaintext }}</div>
             <!-- image -->
             <button v-else-if="m.type === 'image'" type="button" class="nc-bubble nc-bubble--image nc-bubble--attachment"
-              @click.stop="openAttachment(m)">
+              @click.stop="openAttachment(m)" @contextmenu.stop.prevent="openAttachment(m)">
               <img v-if="m.media?.dataUrl" :src="m.media.dataUrl" :alt="t('group.chat.imageAlt')" />
               <span v-else class="nc-attachment-empty">{{ t('chat.image.placeholder') }}</span>
             </button>
@@ -1330,6 +1338,33 @@ onUnmounted(() => {
 .nc-bubble--image.nc-bubble--attachment { padding: 0; }
 .nc-file--attachment { max-width: 100%; }
 .nc-attachment-empty { display: inline-block; padding: 10px 14px; }
+/* ===== P2-B：微信气泡口径（颜色/圆角/尖角） ===== */
+.nc-page--chat .nc-bubble {
+  background: #fff; border: 1px solid #e5e5e5; color: #191919;
+  border-radius: 5px; box-shadow: none;
+  font-size: calc(15px * var(--font-scale)); line-height: 1.6;
+}
+.nc-page--chat .nc-msg--self .nc-bubble {
+  background: #2f6fed; border-color: #2f6fed; color: #ffffff;
+  box-shadow: none;
+}
+.nc-page--chat .nc-bubble:not(.nc-bubble--image):not(.nc-bubble--emoji):not(.nc-bubble--recalled)::after {
+  content: ''; display: block; position: absolute; top: 12px;
+  width: 0; height: 0; border-style: solid;
+}
+.nc-page--chat .nc-msg:not(.nc-msg--self) .nc-bubble::after {
+  left: -6px; border-width: 6px 6px 6px 0; border-color: transparent #fff transparent transparent;
+}
+.nc-page--chat .nc-msg--self .nc-bubble::after {
+  right: -6px; border-width: 6px 0 6px 6px; border-color: transparent transparent transparent #2f6fed;
+}
+.nc-page--chat .nc-bubble.nc-bubble--image,
+.nc-page--chat .nc-msg--self .nc-bubble.nc-bubble--image {
+  padding: 0; background: transparent; border: 0; border-radius: 5px; box-shadow: none;
+}
+.nc-page--chat .nc-bubble.nc-bubble--image::after,
+.nc-page--chat .nc-bubble.nc-bubble--emoji::after,
+.nc-page--chat .nc-bubble.nc-bubble--recalled::after { display: none; }
 </style>
 
 

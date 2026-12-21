@@ -5,7 +5,7 @@
 //  - deviceRemoved = 本机被移出（软下线）：只显示顶部提示条，不全屏锁死
 //  - syncReady / lastSyncAt = 同步通道状态，UI 可据此提示「正在同步…」
 import { defineStore } from 'pinia'
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { t as tr } from '../i18n'
 import type { Message, Contact, Group, Profile, FriendRequest, DeviceInfo } from '../core/types'
 import { EVENT_KIND, TAGS } from '../core/types'
@@ -186,6 +186,30 @@ export const useAppStore = defineStore('app', () => {
   const introsRead = ref<string[]>([])
   const unreadRequests = computed(() => requests.value.filter(r => r.ts > seenRequestsAt.value).length)
   const unreadIntros = computed(() => intros.value.filter(i => i.ts > seenIntrosAt.value && !introsRead.value.includes(i.id)).length)
+  /** 桌面任务角标：聊天、好友申请、介绍、遇见未读统一汇聚；Web 端没有桥接时静默跳过。 */
+  const desktopBadgeCount = computed(() => {
+    let n = 0
+    for (const v of Object.values(unread.value)) n += Number(v) || 0
+    n += unreadRequests.value + unreadIntros.value
+    n += Number(meetBadge.value?.total) || 0
+    return n
+  })
+  function syncDesktopBadge() {
+    if (typeof window === 'undefined') return
+    const count = desktopBadgeCount.value
+    const desktop = (window as unknown as { nochatDesktop?: { setBadgeCount?: (count: number) => void } }).nochatDesktop
+    if (desktop?.setBadgeCount) { desktop.setBadgeCount(count); return }
+    // PWA 安装到桌面后，用系统 App Badge 显示未读红点；不支持的平台静默跳过。
+    const nav = navigator as unknown as {
+      setAppBadge?: (n?: number) => Promise<void>
+      clearAppBadge?: () => Promise<void>
+    }
+    try {
+      if (count > 0 && nav.setAppBadge) void nav.setAppBadge(count)
+      else if (count === 0 && nav.clearAppBadge) void nav.clearAppBadge()
+    } catch { /* 平台不支持角标时静默 */ }
+  }
+  watch(desktopBadgeCount, syncDesktopBadge, { immediate: true })
   /** 本号设备清单（三端平等；含已移出项） */
   const deviceList = ref<DeviceInfo[]>([])
   /** 本机 deviceId（"我的设备"列表里标"本机"用） */
@@ -868,6 +892,7 @@ export const useAppStore = defineStore('app', () => {
     devices: deviceList,
     myNC, identityError,
     fontScale, setFontScale, applyFontScale,
+    desktopBadgeCount,
     init, refresh, loadMessages, startListening, send, myCard,
     sendFriendRequest, acceptRequest, ignoreRequest,
     announceDevice, removeDevice, revokeDevice, renameDevice,

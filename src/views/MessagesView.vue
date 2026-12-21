@@ -11,7 +11,13 @@ import type { Message, Contact } from '../core/types'
 import { useI18n } from '../i18n/composables/useI18n'
 import { readPrivacyPrefs, PRIVACY_PREFS_EVENT } from '../core/privacy-prefs'
 import { deviceType } from '../core/device'
-import { listConversationPrefs, type ConversationPrefs } from '../core/conversation-prefs'
+import { listConversationPrefs, setConversationPref, type ConversationPrefs } from '../core/conversation-prefs'
+import { delMessagesByConv } from '../core/db'
+import { placeContextMenu } from '../core/context-menu'
+import {
+  formatMessageSummary, formatConversationTime, isMentionedMessage,
+  readChatDraft, clearChatDraft,
+} from '../core/attachment'
 
 const store = useAppStore()
 const router = useRouter()
@@ -19,11 +25,20 @@ const { t, locale } = useI18n()
 const showMenu = ref(false)
 const searchOpen = ref(false)
 const isPhone = deviceType() === 'phone'
-const convPrefs = ref<Record<string, ConversationPrefs>>({})
+type ConversationPrefsWithHidden = ConversationPrefs & { hidden?: boolean }
+const convPrefs = ref<Record<string, ConversationPrefsWithHidden>>({})
 const pickContact = ref(false)
 const lastById = ref<Record<string, Message>>({})
 const missedCalls = ref<MissedCall[]>([])
 const previewEnabled = ref(true)
+const draftById = ref<Record<string, string>>({})
+const convMenu = ref<{ id: string; x: number; y: number } | null>(null)
+const convMenuEl = ref<HTMLElement | null>(null)
+const confirmDeleteId = ref('')
+let convMenuSeq = 0
+let convPressTimer: number | undefined
+let convPressStart = { x: 0, y: 0 }
+let convLongPressed = false
 function refreshPreview() { previewEnabled.value = readPrivacyPrefs().preview }
 
 // 层 0：未接来电（一键回拨）。
@@ -80,16 +95,25 @@ async function loadLast() {
 const q = computed(() => searchQuery.value.trim().toLowerCase())
 const isPinned = (id: string) => !!convPrefs.value[id]?.pinned
 const isMuted = (id: string) => !!convPrefs.value[id]?.muted
+const isHidden = (id: string) => !!convPrefs.value[id]?.hidden
+
+function refreshDrafts() {
+  const map: Record<string, string> = {}
+  for (const id of [store.SELF_CONV, ...store.contactList.map(c => c.pubkey), ...store.groupList.map(g => g.id)]) {
+    map[id] = readChatDraft(id)
+  }
+  draftById.value = map
+}
 const matchedContacts = computed(() => {
   const list = q.value
-    ? store.contactList.filter(c => nameOf(c).toLowerCase().includes(q.value))
-    : store.contactList.slice()
+    ? store.contactList.filter(c => !isHidden(c.pubkey) && nameOf(c).toLowerCase().includes(q.value))
+    : store.contactList.filter(c => !isHidden(c.pubkey))
   return list.slice().sort((a, b) => Number(isPinned(b.pubkey)) - Number(isPinned(a.pubkey)))
 })
 const matchedGroups = computed(() => {
   const list = q.value
-    ? store.groupList.filter(g => (g.name || t('contacts.groups')).toLowerCase().includes(q.value))
-    : store.groupList.slice()
+    ? store.groupList.filter(g => !isHidden(g.id) && (g.name || t('contacts.groups')).toLowerCase().includes(q.value))
+    : store.groupList.filter(g => !isHidden(g.id))
   return list.slice().sort((a, b) => Number(isPinned(b.id)) - Number(isPinned(a.id)))
 })
 const matchedMessages = computed(() => {
@@ -114,19 +138,14 @@ function goMessage(m: Message) {
 
 function summary(id: string): string {
   const m = lastById.value[id]
-  if (!m) return t('msg.empty')
-  // 隐私设置「显示消息内容预览」关掉后，不显示正文摘要
-  if (!previewEnabled.value) {
-    if (m.type === 'text' || m.type === 'emoji') return t('msg.summary.text')
-    if (m.type === 'image') return t('msg.summary.image')
-    if (m.type === 'voice') return t('msg.summary.voice')
-    return t('msg.summary.text')
-  }
-  if (m.type === 'text') return m.plaintext || t('chat.msg.placeholder')
-  if (m.type === 'emoji') return m.plaintext || t('msg.summary.emoji')
-  if (m.type === 'image') return t('chat.image.placeholder')
-  if (m.type === 'voice') return t('msg.summary.voice')
-  return t('chat.msg.placeholder')
+  if (!m && !draftById.value[id]) return t('msg.empty')
+  return formatMessageSummary(m, {
+    preview: previewEnabled.value,
+    draft: draftById.value[id],
+    mention: isMentionedMessage(m, store.myPub),
+    mine: m?.from === store.myPub,
+    translator: (key: string) => (t as (k: string) => string)(key),
+  })
 }
 
 function nameOf(c: Contact): string {
@@ -137,38 +156,23 @@ function avatarOf(c: Contact): string { return c.profile?.avatar || '' }
 
 function unreadOf(id: string): number { return store.unread[id] || 0 }
 
-/** 会话行右侧时间：画布 .meta .time（12 / --text-3），今天只显示 HH:MM，更早显示「昨天」/「MM-DD」 */
+/** 会话行右侧时间：今天 HH:MM、昨天「昨天」、同年 MM-DD、跨年 YYYY/MM/DD，全应用共用。 */
 function timeOf(id: string): string {
   const m = lastById.value[id]
-  if (!m) return ''
-  const d = new Date(m.ts)
-  const now = new Date()
-  const pad = (n: number) => String(n).padStart(2, '0')
-  const sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate()
-  if (sameDay) return `${pad(d.getHours())}:${pad(d.getMinutes())}`
-  const yest = new Date(now.getTime() - 86400000)
-  const isYest = d.getFullYear() === yest.getFullYear() && d.getMonth() === yest.getMonth() && d.getDate() === yest.getDate()
-  if (isYest) return t('time.yesterday')
-  return `${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+  return m ? formatConversationTime(m.ts, Date.now(), t('time.yesterday')) : ''
 }
 
 /** 「发给自己」行的时间与摘要：画布口径 10:32 / 「发给自己的消息·文件·图片」 */
 const selfTime = computed(() => timeOf(store.SELF_CONV))
 const selfSummary = computed(() => {
   const m = lastById.value[store.SELF_CONV]
-  if (!m) return t('msg.self.desc')
-  if (!previewEnabled.value) {
-    if (m.type === 'image') return t('msg.summary.image')
-    if (m.type === 'voice') return t('msg.summary.voice')
-    if (m.type === 'file') return t('msg.summary.file')
-    return t('msg.summary.text')
-  }
-  if (m.type === 'text') return m.plaintext || t('chat.msg.placeholder')
-  if (m.type === 'emoji') return m.plaintext || t('msg.summary.emoji')
-  if (m.type === 'image') return t('chat.image.placeholder')
-  if (m.type === 'voice') return t('msg.summary.voice')
-  if (m.type === 'file') return t('chat.file.placeholder')
-  return t('chat.msg.placeholder')
+  if (!m && !draftById.value[store.SELF_CONV]) return t('msg.self.desc')
+  return formatMessageSummary(m, {
+    preview: previewEnabled.value,
+    draft: draftById.value[store.SELF_CONV],
+    mine: true,
+    translator: (key: string) => (t as (k: string) => string)(key),
+  })
 })
 
 async function toggleSearch() {
@@ -181,8 +185,100 @@ async function toggleSearch() {
   await nextTick(() => searchInput.value?.focus())
 }
 
-function goChat(id: string) { router.push('/chat/' + id) }
-function goGroup(id: string) { router.push('/group/' + id) }
+function goChat(id: string) {
+  if (convLongPressed) { convLongPressed = false; return }
+  router.push('/chat/' + id)
+}
+function goGroup(id: string) {
+  if (convLongPressed) { convLongPressed = false; return }
+  router.push('/group/' + id)
+}
+
+/* ===== 会话长按菜单：标为未读 / 置顶 / 删除（微信式，真实落本机） ===== */
+function menuViewport() {
+  if (typeof window === 'undefined') return { width: 1024, height: 768 }
+  const docEl = document.documentElement
+  const vv = window.visualViewport
+  const vw = Math.min(window.innerWidth, docEl?.clientWidth || window.innerWidth, vv?.width || window.innerWidth)
+  const vh = Math.min(window.innerHeight, docEl?.clientHeight || window.innerHeight, vv?.height || window.innerHeight)
+  return { width: Math.max(0, vw), height: Math.max(0, vh) }
+}
+async function openConvMenu(id: string, x: number, y: number) {
+  const seq = ++convMenuSeq
+  convMenu.value = { id, x, y }
+  await nextTick()
+  if (seq !== convMenuSeq || !convMenu.value) return
+  const el = convMenuEl.value
+  const w = el?.offsetWidth || 150
+  const h = el?.offsetHeight || 180
+  const { width: vw, height: vh } = menuViewport()
+  const pos = placeContextMenu({ x, y, width: w, height: h, viewportWidth: vw, viewportHeight: vh, margin: 8 })
+  if (seq !== convMenuSeq) return
+  convMenu.value = { id, x: pos.x, y: pos.y }
+}
+function onConvTouchStart(id: string, e: TouchEvent) {
+  const pt = e.touches[0] || e.changedTouches[0]
+  if (!pt) return
+  convPressStart = { x: pt.clientX, y: pt.clientY }
+  if (convPressTimer) window.clearTimeout(convPressTimer)
+  convPressTimer = window.setTimeout(() => {
+    convPressTimer = undefined
+    convLongPressed = true
+    void openConvMenu(id, convPressStart.x, convPressStart.y)
+  }, 550)
+}
+function onConvTouchMove(e: TouchEvent) {
+  if (!convPressTimer) return
+  const pt = e.touches[0] || e.changedTouches[0]
+  if (!pt) return
+  if (Math.abs(pt.clientX - convPressStart.x) > 10 || Math.abs(pt.clientY - convPressStart.y) > 10) {
+    window.clearTimeout(convPressTimer)
+    convPressTimer = undefined
+  }
+}
+function onConvTouchEnd() {
+  if (convPressTimer) { window.clearTimeout(convPressTimer); convPressTimer = undefined }
+}
+function onConvContextMenu(id: string, e: MouseEvent) {
+  e.preventDefault()
+  convLongPressed = true
+  void openConvMenu(id, e.clientX, e.clientY)
+}
+function closeConvMenu() { convMenuSeq++; convMenu.value = null }
+function onConvViewportChange() { if (convMenu.value) closeConvMenu() }
+function markUnread(id: string) {
+  store.unread[id] = Math.max(1, Number(store.unread[id]) || 0)
+  if (isHidden(id)) {
+    convPrefs.value = { ...convPrefs.value, [id]: { ...convPrefs.value[id], hidden: false } as ConversationPrefs }
+    void setConversationPref(id, { hidden: false } as ConversationPrefs)
+  }
+  closeConvMenu()
+  flash('已标为未读')
+}
+async function togglePin(id: string) {
+  const next = !isPinned(id)
+  convPrefs.value = { ...convPrefs.value, [id]: { ...convPrefs.value[id], pinned: next } as ConversationPrefs }
+  await setConversationPref(id, { pinned: next })
+  closeConvMenu()
+  flash(next ? t('chatDetail.pinOn') : t('chatDetail.pinOff'))
+}
+function askDeleteConv(id: string) {
+  closeConvMenu()
+  confirmDeleteId.value = id
+}
+async function confirmDeleteConv() {
+  const id = confirmDeleteId.value
+  if (!id) return
+  await delMessagesByConv(id)
+  clearChatDraft(id)
+  delete draftById.value[id]
+  delete store.unread[id]
+  convPrefs.value = { ...convPrefs.value, [id]: { ...convPrefs.value[id], hidden: true } as ConversationPrefs }
+  await setConversationPref(id, { hidden: true } as ConversationPrefs)
+  if (store.activeConv === id && Array.isArray(store.messages)) store.messages.splice(0, store.messages.length)
+  confirmDeleteId.value = ''
+  flash('已删除该聊天')
+}
 
 async function createGroup() {
   showMenu.value = false
@@ -198,8 +294,11 @@ async function startDM(pubkey: string) {
 onMounted(async () => {
   refreshPreview()
   window.addEventListener(PRIVACY_PREFS_EVENT, refreshPreview)
+  window.addEventListener('resize', onConvViewportChange)
+  window.addEventListener('scroll', onConvViewportChange, true)
   await store.refresh()
   convPrefs.value = await listConversationPrefs()
+  refreshDrafts()
   await loadLast()
   // 刚配对完成的轻提示，不拦路
   const notice = sessionStorage.getItem('nochat_pair_notice')
@@ -213,7 +312,10 @@ onMounted(async () => {
 
 onUnmounted(() => {
   if (relayTimer) clearInterval(relayTimer)
+  if (convPressTimer) window.clearTimeout(convPressTimer)
   window.removeEventListener(PRIVACY_PREFS_EVENT, refreshPreview)
+  window.removeEventListener('resize', onConvViewportChange)
+  window.removeEventListener('scroll', onConvViewportChange, true)
 })
 </script>
 
@@ -246,7 +348,7 @@ onUnmounted(() => {
       </label>
 
       <ul v-if="!q" class="nc-list nc-u-mb-3">
-        <li class="nc-list-item nc-list-item--pinned" :class="{ 'is-pinned': isPinned(store.SELF_CONV) }" @click="goChat(store.SELF_CONV)" role="button" tabindex="0">
+        <li v-if="!isHidden(store.SELF_CONV)" class="nc-list-item nc-list-item--pinned" :class="{ 'is-pinned': isPinned(store.SELF_CONV) }" @click="goChat(store.SELF_CONV)" @contextmenu.prevent="onConvContextMenu(store.SELF_CONV, $event)" @touchstart.passive="onConvTouchStart(store.SELF_CONV, $event)" @touchmove.passive="onConvTouchMove" @touchend.passive="onConvTouchEnd" @touchcancel.passive="onConvTouchEnd" role="button" tabindex="0">
           <span class="nc-avatar nc-avatar--tint">
             <NcIcon name="paperclip" :size="22"  />
           </span>
@@ -261,7 +363,7 @@ onUnmounted(() => {
       </ul>
 
       <NcEmptyState
-        v-if="!store.contactList.length && !store.groupList.length"
+        v-if="!matchedContacts.length && !matchedGroups.length && isHidden(store.SELF_CONV)"
         icon="message-square"
         :title="t('msg.empty')"
         :action-label="t('msg.addFirst')"
@@ -288,7 +390,7 @@ onUnmounted(() => {
       </div>
 
       <ul class="nc-list">
-            <li v-for="c in matchedContacts" :key="c.pubkey" class="nc-list-item" :class="{ 'is-pinned': isPinned(c.pubkey), 'is-muted': isMuted(c.pubkey) }" @click="goChat(c.pubkey)" role="button" tabindex="0">
+            <li v-for="c in matchedContacts" :key="c.pubkey" class="nc-list-item" :class="{ 'is-pinned': isPinned(c.pubkey), 'is-muted': isMuted(c.pubkey) }" @click="goChat(c.pubkey)" @contextmenu.prevent="onConvContextMenu(c.pubkey, $event)" @touchstart.passive="onConvTouchStart(c.pubkey, $event)" @touchmove.passive="onConvTouchMove" @touchend.passive="onConvTouchEnd" @touchcancel.passive="onConvTouchEnd" role="button" tabindex="0">
               <span class="nc-avatar">
                 <img v-if="avatarOf(c)" :src="avatarOf(c)" :alt="nameOf(c)" />
                 <template v-else><NcIcon name="user" :size="22" /></template>
@@ -310,7 +412,7 @@ onUnmounted(() => {
         <template v-if="matchedGroups.length">
           <div class="nc-section-title">{{ t('contacts.groups') }}</div>
           <ul class="nc-list">
-            <li v-for="g in matchedGroups" :key="g.id" class="nc-list-item" :class="{ 'is-pinned': isPinned(g.id), 'is-muted': isMuted(g.id) }" @click="goGroup(g.id)" role="button" tabindex="0">
+            <li v-for="g in matchedGroups" :key="g.id" class="nc-list-item" :class="{ 'is-pinned': isPinned(g.id), 'is-muted': isMuted(g.id) }" @click="goGroup(g.id)" @contextmenu.prevent="onConvContextMenu(g.id, $event)" @touchstart.passive="onConvTouchStart(g.id, $event)" @touchmove.passive="onConvTouchMove" @touchend.passive="onConvTouchEnd" @touchcancel.passive="onConvTouchEnd" role="button" tabindex="0">
               <span class="nc-avatar"><NcIcon name="users-round" :size="22" /></span>
               <div class="nc-list-item__body">
                 <div class="nc-list-item__l1">
@@ -377,6 +479,27 @@ onUnmounted(() => {
       </div>
     </div>
 
+    <Teleport to="body">
+      <div v-if="convMenu" class="nc-conv-menu-overlay" @click="closeConvMenu" @contextmenu.prevent="closeConvMenu">
+        <div ref="convMenuEl" class="nc-conv-menu" role="menu" :style="{ left: convMenu.x + 'px', top: convMenu.y + 'px' }" @click.stop>
+          <button type="button" role="menuitem" @click="markUnread(convMenu.id)">标为未读</button>
+          <button type="button" role="menuitem" @click="togglePin(convMenu.id)">{{ isPinned(convMenu.id) ? t('chatDetail.pinOff') : t('chatDetail.pin') }}</button>
+          <button type="button" role="menuitem" class="nc-conv-menu__danger" @click="askDeleteConv(convMenu.id)">{{ t('common.delete') }}</button>
+        </div>
+      </div>
+
+      <div v-if="confirmDeleteId" class="nc-overlay nc-overlay--center" role="dialog" aria-modal="true" @click.self="confirmDeleteId = ''">
+        <div class="nc-sheet nc-conv-delete">
+          <div class="nc-conv-delete__title">{{ t('chatDetail.deleteTitle') }}</div>
+          <div class="nc-conv-delete__desc">{{ t('chatDetail.localRecords') }}</div>
+          <div class="nc-conv-delete__btns">
+            <button type="button" @click="confirmDeleteId = ''">{{ t('common.cancel') }}</button>
+            <button type="button" class="nc-conv-menu__danger" @click="confirmDeleteConv">{{ t('common.delete') }}</button>
+          </div>
+        </div>
+      </div>
+    </Teleport>
+
     <div v-if="toast" class="nc-toast">{{ toast }}</div>
 </section>
 </template>
@@ -400,5 +523,27 @@ onUnmounted(() => {
 .nc-msg-page { position: relative; }
 .nc-header__actions { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 2px; }
 .nc-header__actions .nc-icon-btn { position: static; width: 44px; height: 44px; min-width: 44px; padding: 0; }
+/* 会话长按菜单：Teleport 到 body，按真实视口翻转/钳制，确保手机上不越界 */
+.nc-conv-menu-overlay { position: fixed; inset: 0; z-index: 130; }
+.nc-conv-menu {
+  position: fixed; min-width: 150px; padding: 4px;
+  border: 1px solid var(--border); border-radius: 12px;
+  background: var(--surface); box-shadow: 0 10px 32px rgba(0, 0, 0, .18);
+}
+.nc-conv-menu button {
+  display: block; width: 100%; min-height: 44px; padding: 0 14px;
+  border: 0; border-radius: 8px; background: transparent; color: var(--text);
+  font-family: inherit; font-size: calc(15px * var(--font-scale)); text-align: left; cursor: pointer;
+}
+.nc-conv-menu button:hover { background: var(--surface-tint); }
+.nc-conv-menu__danger { color: var(--danger) !important; }
+.nc-conv-delete { width: min(310px, calc(100vw - 48px)); padding: 20px; border-radius: 14px; }
+.nc-conv-delete__title { font-size: calc(17px * var(--font-scale)); font-weight: 700; color: var(--text); }
+.nc-conv-delete__desc { margin-top: 8px; font-size: calc(13px * var(--font-scale)); color: var(--text-secondary); }
+.nc-conv-delete__btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 20px; }
+.nc-conv-delete__btns button {
+  min-height: 44px; border: 0; border-radius: 10px; background: var(--bg-subtle);
+  color: var(--text); font-family: inherit; font-size: calc(15px * var(--font-scale)); font-weight: 600; cursor: pointer;
+}
 </style>
 

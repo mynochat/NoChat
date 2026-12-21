@@ -10,8 +10,13 @@ const http = require('node:http')
 
 const SMOKE = process.argv.includes('--smoke')
 const UPDATE_CHECK_ONLY = process.argv.includes('--update-check')
-if (process.platform === 'win32') app.setAppUserModelId('app.nochat.desktop')
+// 通知、任务栏分组、窗口图标共用同一应用身份，行为对齐微信的“一个应用一个入口”。
+// 操作系统不开放微信私有气泡样式，这里只保证 appId / 图标 / 角标一致。
+const APP_ID = 'app.nochat.desktop'
+const APP_NAME = 'NoChat'
 const ICON = path.join(__dirname, 'assets', 'icon.png')
+const NOTIFY_ICON = nativeImage.createFromPath(ICON)
+if (process.platform === 'win32') app.setAppUserModelId(APP_ID)
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -86,7 +91,8 @@ function showNativeNotice(title, body, onClick) {
     const notice = new Notification({
       title,
       body,
-      icon: nativeImage.createFromPath(ICON),
+      appId: APP_ID,
+      icon: NOTIFY_ICON.isEmpty() ? undefined : NOTIFY_ICON,
       silent: false
     })
     if (typeof onClick === 'function') notice.on('click', onClick)
@@ -118,6 +124,14 @@ if (!gotLock) {
     })
   })
 
+  // 渲染层按本地未读汇聚设置任务角标；Windows 下由 Electron 映射为任务栏覆盖图标。
+  ipcMain.on('nochat:badge', (event, payload) => {
+    if (!win || event.sender !== win.webContents) return
+    const raw = Number(payload && payload.count)
+    const count = Number.isFinite(raw) ? Math.max(0, Math.min(99, Math.trunc(raw))) : 0
+    try { app.setBadgeCount(count) } catch { /* 平台不支持角标时静默 */ }
+  })
+
   // 自动更新静默安装前避开正在通话的时段：由渲染层上报是否在通话/来电中。
   ipcMain.on('nochat:call-state', (event, active) => {
     if (win && event.sender === win.webContents) callActive = !!active
@@ -146,8 +160,8 @@ if (!gotLock) {
       show: !SMOKE,
       autoHideMenuBar: true,
       backgroundColor: '#2F6FED',
-      icon: ICON,
-      title: 'NoChat',
+      icon: NOTIFY_ICON.isEmpty() ? ICON : NOTIFY_ICON,
+      title: APP_NAME,
       webPreferences: {
         preload: path.join(__dirname, 'preload.cjs'),
         contextIsolation: true,
@@ -276,7 +290,7 @@ if (!gotLock) {
   }
 
   function createTray() {
-    const img = nativeImage.createFromPath(ICON)
+    const img = NOTIFY_ICON
     tray = new Tray(img.isEmpty() ? img : img.resize({ width: 16, height: 16 }))
     tray.setToolTip('NoChat · 在线中（点此打开）')
     rebuildTrayMenu = () => {
@@ -317,6 +331,6 @@ if (!gotLock) {
   })
 
   app.on('window-all-closed', () => { if (!SMOKE) { /* keep alive in tray */ } })
-  app.on('before-quit', () => { quitting = true; for (const t of updateTimers) { clearTimeout(t); clearInterval(t) } updateTimers = []; try { localServer && localServer.close() } catch {} })
+  app.on('before-quit', () => { quitting = true; for (const t of updateTimers) { clearTimeout(t); clearInterval(t) } updateTimers = []; try { app.setBadgeCount(0) } catch {} try { localServer && localServer.close() } catch {} })
   app.on('activate', () => showWindow())
 }

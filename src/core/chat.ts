@@ -4,11 +4,11 @@
 import { getIdentity, getContact, putContact, listContacts, getGroup, putGroup, putMessage, listMessages, getMessage, delMessage, getProfile, putProfile, nextSeq, markSeen, bumpSeqFloor } from './db'
 import { encryptFor, decryptFrom, encryptSym, decryptSym, makeGroupKey, sign, verify } from './crypto'
 import { buildSignedEvent, bodyToJson, jsonToBody, profileCanonical, recallTags, readRoute, verifyEvent, type MessageBody } from './events'
-import { EVENT_KIND, type Message, type MessageStatus, type WireEvent, type Member, type Group } from './types'
+import { EVENT_KIND, TAGS, type Message, type MessageStatus, type WireEvent, type Member, type Group } from './types'
 import { relay, type AckResult } from './relay'
 import { randomUuid } from './capabilities'
 import { publishSelfSync, receiveSelfSync, syncGroupPut, syncGroupDel } from './sync'
-import { loadOutbox, saveOutbox, type OutboxRecord } from './outbox'
+import { loadOutbox, saveOutbox, MAILBOX_REPUBLISH_MS, MAILBOX_MAX_AGE_MS, type OutboxRecord } from './outbox'
 import { applyReadReceipt } from './read-receipts'
 import { getGroupRoles, receiveGroupDismiss, receiveGroupJoinDecide, receiveGroupJoinRequest, receiveGroupMeta, receiveGroupNick, updateGroupMeta } from './group'
 import { applyGroupKeyProof, verifyGroupKeyProof, type GroupKeyProof } from './group-key'
@@ -22,6 +22,8 @@ const RETRY_DELAYS = [1000, 2000, 4000]
 const ACK_WAIT_MS = RETRY_DELAYS[0]
 /** 初始投递 + 3 次退避重试；之后收敛：明确失败才 failed，未确认保持 sending。 */
 const MAX_SEND_ATTEMPTS = RETRY_DELAYS.length + 1
+/** 离线投递：中继 OK 只代表中转站收下，必须等目标设备投递回执才结束。 */
+const isMailboxEvent = (ev: WireEvent) => ev.kind === EVENT_KIND.DM || ev.kind === EVENT_KIND.GROUP
 /** 撤回窗口：发送后 2 分钟内可撤回（含边界 120000ms）。 */
 export const RECALL_WINDOW_MS = 120_000
 
@@ -32,6 +34,7 @@ interface SendTaskBase {
   attempts: number
   nextAttemptAt: number
   token: string
+  deliveredAt?: number
 }
 interface EventTask extends SendTaskBase {
   kind: 'event'
@@ -85,7 +88,7 @@ function relayOnline(): boolean {
 }
 
 function toOutboxRecord(task: SendTask): OutboxRecord {
-  const base = { key: task.key, attempts: task.attempts, nextAttemptAt: task.nextAttemptAt, token: task.token, updatedAt: Date.now() }
+  const base = { key: task.key, attempts: task.attempts, nextAttemptAt: task.nextAttemptAt, token: task.token, deliveredAt: task.deliveredAt, updatedAt: Date.now() }
   if (task.kind === 'self-sync') return { ...base, kind: 'self-sync', packet: task.packet }
   if (task.kind === 'control') return { ...base, kind: 'control', ev: task.ev }
   return { ...base, kind: 'event', ev: task.ev, msg: task.msg }
@@ -103,9 +106,9 @@ export async function restoreSendQueue(): Promise<void> {
     for (const r of records) {
       if (sendQueue.some(t => t.key === r.key)) continue
       let task: SendTask | null = null
-      if (r.kind === 'event' && r.ev) task = { kind: 'event', key: r.key, ev: r.ev, msg: r.msg, attempts: r.attempts || 0, nextAttemptAt: r.nextAttemptAt || 0, token: r.token || randomUuid() }
-      else if (r.kind === 'control' && r.ev) task = { kind: 'control', key: r.key, ev: r.ev, attempts: r.attempts || 0, nextAttemptAt: r.nextAttemptAt || 0, token: r.token || randomUuid() }
-      else if (r.kind === 'self-sync' && r.packet) task = { kind: 'self-sync', key: r.key, packet: r.packet as Parameters<typeof publishSelfSync>[0], attempts: r.attempts || 0, nextAttemptAt: r.nextAttemptAt || 0, token: r.token || randomUuid() }
+      if (r.kind === 'event' && r.ev) task = { kind: 'event', key: r.key, ev: r.ev, msg: r.msg, attempts: r.attempts || 0, nextAttemptAt: r.nextAttemptAt || 0, token: r.token || randomUuid(), deliveredAt: r.deliveredAt }
+      else if (r.kind === 'control' && r.ev) task = { kind: 'control', key: r.key, ev: r.ev, attempts: r.attempts || 0, nextAttemptAt: r.nextAttemptAt || 0, token: r.token || randomUuid(), deliveredAt: r.deliveredAt }
+      else if (r.kind === 'self-sync' && r.packet) task = { kind: 'self-sync', key: r.key, packet: r.packet as Parameters<typeof publishSelfSync>[0], attempts: r.attempts || 0, nextAttemptAt: r.nextAttemptAt || 0, token: r.token || randomUuid(), deliveredAt: r.deliveredAt }
       if (!task) continue
       sendQueue.push(task)
       if (task.kind === 'event' && task.msg) activeTaskByMsgId.set(task.msg.id, task.token)
@@ -224,6 +227,16 @@ function applyOutcome(task: SendTask, outcome: SendOutcome, ack?: AckResult): vo
     if (task.kind === 'event' && task.msg && activeTaskByMsgId.get(task.msg.id) === task.token) {
       queueMessageStatus(task.msg, 'sent')
     }
+    // 单聊/群聊：中继 OK 只说明中转站收下，继续留在邮箱队列等目标设备回执。
+    // 同一签名事件定时重投，好友离线时不会丢；收到回执后立即出队。
+    if (task.kind === 'event' && task.msg && isMailboxEvent(task.ev)) {
+      if (Date.now() - task.msg.ts > MAILBOX_MAX_AGE_MS) { removeTask(task); return }
+      task.attempts = 0
+      task.deliveredAt = task.deliveredAt || Date.now()
+      task.nextAttemptAt = Date.now() + MAILBOX_REPUBLISH_MS
+      persistOutbox()
+      return
+    }
     removeTask(task); return
   }
   if (outcome === 'offline') { task.nextAttemptAt = 0; return } // 只等 onOpen，不计时、不判失败
@@ -241,6 +254,13 @@ function applyOutcome(task: SendTask, outcome: SendOutcome, ack?: AckResult): vo
   }
 
   if (exhausted) {
+    if (task.kind === 'event' && task.msg && isMailboxEvent(task.ev)) {
+      // 离线投递不因短时重试耗尽而丢：降频到 60 秒，继续等对方上线。
+      task.attempts = 0
+      task.nextAttemptAt = Date.now() + MAILBOX_REPUBLISH_MS
+      persistOutbox()
+      return
+    }
     // 收敛：到达上限就退出队列；未确认留 sending（等用户手动重试），明确失败才 failed。
     removeTask(task)
     return
@@ -553,6 +573,35 @@ export async function receiveReadReceipt(ev: WireEvent): Promise<boolean> {
   } catch { return false }
 }
 
+/** 收到消息后补发投递回执：零内容，只带原事件 id，不泄露消息正文。 */
+async function publishDeliveryAck(identity: { edSeedHex: string; edPubHex: string }, ev: WireEvent): Promise<void> {
+  if (!isMailboxEvent(ev)) return
+  const ack = await buildSignedEvent(identity.edSeedHex, identity.edPubHex, EVENT_KIND.MSG_DELIVERED,
+    [[TAGS.recipient, ev.pub], [TAGS.event, ev.id], [TAGS.version, '1']], '')
+  try { relay.publish(ack) } catch { /* 回执尽力而为，不阻断收件 */ }
+}
+
+/** 收到投递回执：只认发给本号、指向本号待投递事件的签名回执。 */
+async function receiveDeliveryAck(ev: WireEvent, myPub: string): Promise<void> {
+  if (!(await verifyEvent(ev))) return
+  const to = ev.tags.find(t => t[0] === TAGS.recipient)?.[1]
+  const targetId = ev.tags.find(t => t[0] === TAGS.event)?.[1]
+  if (to !== myPub || !targetId) return
+  const task = sendQueue.find(t => t.kind === 'event' && t.ev.id === targetId) as EventTask | undefined
+  if (!task || !task.msg) return
+  if (task.ev.kind === EVENT_KIND.DM && task.msg.to !== ev.pub) return
+  if (task.ev.kind === EVENT_KIND.GROUP) {
+    const g = await getGroup(task.msg.convId)
+    if (!g || !g.members.some(m => m.pubkey === ev.pub)) return
+  }
+  // 只代表「至少一台设备收到」：不能结束中转，否则同号另一台离线设备会长期漏收。
+  // 继续保留同一签名事件，按低频重投，直到 TTL 到期；重复投递在接收端按事件 id 去重。
+  task.deliveredAt = Date.now()
+  task.attempts = 0
+  task.nextAttemptAt = Date.now() + MAILBOX_REPUBLISH_MS
+  persistOutbox()
+}
+
 // ---------- 接收事件 ----------
 export async function receiveEvent(ev: WireEvent): Promise<Message | null> {
   const id = await getIdentity()
@@ -584,6 +633,11 @@ export async function receiveEvent(ev: WireEvent): Promise<Message | null> {
   // 已读回执：不产生消息，只更新本机会话已读表。
   if (ev.kind === EVENT_KIND.MSG_READ) {
     await receiveReadReceipt(ev)
+    return null
+  }
+
+  if (ev.kind === EVENT_KIND.MSG_DELIVERED) {
+    await receiveDeliveryAck(ev, id.edPubHex)
     return null
   }
 
@@ -628,7 +682,10 @@ export async function receiveEvent(ev: WireEvent): Promise<Message | null> {
   // 去重：事件 id + clientId + 密文三重保险，重放/回环/重建事件的重复投递只落一条。
   // 注意：seq 由各设备独立生成，不能跨设备比较大小（会误杀），仅作记录与本地排序参考。
   const existing = await listMessages(convId)
-  if (existing.some(m => m.id === ev.id || (!!body.clientId && m.clientId === body.clientId) || m.ciphertext === ev.content)) return null
+  if (existing.some(m => m.id === ev.id || (!!body.clientId && m.clientId === body.clientId) || m.ciphertext === ev.content)) {
+    void publishDeliveryAck(id, ev)
+    return null
+  }
   if (!(await markSeen(convId, 'ev:' + ev.id))) return null
   if (body.clientId && !(await markSeen(convId, 'client:' + body.clientId))) return null
   if (!(await markSeen(convId, 'cipher:' + ev.content))) return null
@@ -641,6 +698,7 @@ export async function receiveEvent(ev: WireEvent): Promise<Message | null> {
     replyTo: body.replyTo, forwarded: body.forwarded === true ? true : undefined, forwardFrom: body.forwardFrom
   }
   await putMessage(msg)
+  void publishDeliveryAck(id, ev)
   return msg
 }
 

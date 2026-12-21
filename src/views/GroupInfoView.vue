@@ -20,6 +20,9 @@ const group = computed(() => store.groupList.find(g => g.id === gid.value) || nu
 const groupName = computed(() => group.value?.name || t('group.defaultName'))
 const members = computed(() => group.value?.members || [])
 const memberCount = computed(() => members.value.length)
+const announcement = computed(() => (group.value?.announcement || '').trim())
+// 微信式九宫格：前 8 位成员 + 末尾「添加」，超过 8 人另给查看全部入口。
+const visibleMembers = computed(() => members.value.slice(0, 8))
 
 // 免打扰 / 置顶仍是本机设置（03 §5.5：本人、本地）；群昵称与角色一律走 core/group.ts。
 const PREFS_KEY = 'nochat-group-prefs'
@@ -118,6 +121,13 @@ onUnmounted(() => { window.removeEventListener('keydown', onKeydown) })
     </header>
 
     <div class="nc-page__body nc-page__scroll g-body">
+      <!-- 群公告置顶提示：有公告时第一眼就能看到，点开进详情 -->
+      <button v-if="announcement" type="button" class="g-notice-banner" @click="go('notice')">
+        <span class="g-notice-banner__label">{{ t('group.notice') }}</span>
+        <span class="g-notice-banner__text">{{ announcement }}</span>
+        <NcIcon name="chevron-right" :size="16" />
+      </button>
+
       <!-- 画布 .profile-hero：白卡、padding 24 18、头像 66 + 名 19-600 + 「N 位成员」13 -->
       <div class="nc-profile-hero">
         <span class="nc-avatar nc-avatar--lg g-hero__av">
@@ -133,7 +143,7 @@ onUnmounted(() => { window.removeEventListener('keydown', onKeydown) })
       <!-- 画布 .mem-grid：5 列、gap 14 8、padding 16 10、白卡 radius 10、底部 16 -->
       <div class="g-mem-grid">
         <button
-          v-for="m in members"
+          v-for="m in visibleMembers"
           :key="m.pubkey"
           class="g-mem"
           @click="m.pubkey === store.myPub ? router.push('/me') : router.push(`/contacts/${m.pubkey}`)"
@@ -151,6 +161,9 @@ onUnmounted(() => { window.removeEventListener('keydown', onKeydown) })
           <span class="g-mem__name">{{ t('group.info.addMember') }}</span>
         </button>
       </div>
+      <button v-if="memberCount > 8" type="button" class="g-mem-more" @click="router.push(`/group/${gid}/members`)">
+        {{ t('group.memberCount', { count: memberCount }) }} ›
+      </button>
 
       <div class="nc-cellgrp">
         <div class="nc-cell nc-u-cursor" role="button" tabindex="0" @click="go('notice')">
@@ -214,10 +227,26 @@ onUnmounted(() => { window.removeEventListener('keydown', onKeydown) })
 .g-hero__av { background: var(--bg-subtle); }
 .g-hero__av svg { width: 100%; height: 100%; }
 
+/* P2-B：成员九宫格（3 列），公告置顶提示 */
+.g-notice-banner {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  min-height: 46px; margin-bottom: 12px; padding: 10px 12px;
+  border: 1px solid var(--border); border-radius: 12px;
+  background: var(--surface-tint); color: var(--text); text-align: left;
+  font-family: inherit; font-size: calc(13px * var(--font-scale)); cursor: pointer;
+}
+.g-notice-banner__label { flex: none; color: var(--primary); font-weight: 600; }
+.g-notice-banner__text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.g-mem-more {
+  display: block; width: 100%; margin: -6px 0 16px; padding: 8px;
+  border: 0; background: transparent; color: var(--text-secondary);
+  font-family: inherit; font-size: calc(13px * var(--font-scale)); cursor: pointer;
+}
+
 /* 画布 .mem-grid / .mem / .mav / .mn */
 .g-mem-grid {
-  display: grid; grid-template-columns: repeat(5, 1fr);
-  gap: 14px 8px; padding: 16px 10px;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px 8px; padding: 16px 10px;
   background: var(--surface); border-radius: 12px; margin-bottom: 16px;
 }
 .g-mem {

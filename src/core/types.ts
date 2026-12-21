@@ -142,6 +142,7 @@ export const EVENT_KIND = Object.freeze({
   SHARD: 1036,                   // 05：分片本体
   WAKE_GRANT: 1037,             // 04：唤醒授权（原 1018 撞号，已挪出）
   MSG_READ: 1038,               // MSG-25：已读回执（1034 已被 SHARD_REQ 占用，改用 1038）
+  MSG_DELIVERED: 1039,          // 投递回执：证明目标设备已收到原事件，发件人据此结束中转
 
   // ---- 1040–1049：群段（03 §5）----
   GROUP_JOIN_REQUEST: 1040,      // 扫码入群申请

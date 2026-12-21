@@ -18,6 +18,7 @@ import { resolvePane } from '../composables/useLayout'
 import { getThemePref, setThemePref, watchSystemTheme, type ThemePref } from '../core/theme'
 import { VERSION } from '../core/update'
 import { useI18n } from '../i18n/composables/useI18n'
+import { FONT_SCALE_ORDER, type FontScale } from '../core/font-size'
 
 const router = useRouter()
 const route = useRoute()
@@ -31,7 +32,7 @@ const pane = computed(() => resolvePane(activePath.value, !!route.query.c))
 function railActive(key: 'messages' | 'contacts' | 'circles' | 'me'): boolean {
   return pane.value.section === key
 }
-const { locale } = useI18n()
+const { t, locale } = useI18n()
 
 const logoSrc = (window as unknown as { __NC_LOGO__?: string }).__NC_LOGO__
   || import.meta.env.BASE_URL + 'nc-logo-vector.svg'
@@ -56,34 +57,29 @@ function winAction(kind: 'min' | 'max' | 'close') {
   } catch { /* 外壳没给这个能力就什么也不做 */ }
 }
 
-type Section = 'general' | 'notify' | 'appearance' | 'about'
+type Section = 'general' | 'notify' | 'about'
 const section = ref<Section>('general')
 
 const SECTIONS: { key: Section; label: string }[] = [
-  { key: 'general', label: '通用' },
+  { key: 'general', label: '通用/外观' },
   { key: 'notify', label: '消息通知' },
-  { key: 'appearance', label: '外观' },
   { key: 'about', label: '关于' }
 ]
 
 const AUTOSTART_KEY = 'nochat-autostart'
 
 const themePref = ref<ThemePref>(getThemePref())
-const dark = ref(getThemePref() === 'dark')
 const notifyOn = ref(typeof Notification !== 'undefined' && Notification.permission === 'granted')
 const notifyBusy = ref(false)
 
-const pushDiag = computed(() => store.pushDiag)
-async function toggleOfflinePush(e: Event) {
-  const want = (e.target as HTMLInputElement).checked
-  await store.setPushAuto(want)
-}
 const autostart = ref(false)
 const toast = ref('')
 let stopSystemWatch: (() => void) | null = null
 let toastTimer: ReturnType<typeof setTimeout> | null = null
 
 const localeLabel = computed(() => (locale.value === 'en' ? 'English' : '简体中文'))
+const fontScales = FONT_SCALE_ORDER
+const fontScaleLabel = computed(() => t(`settings.font.level.${store.fontScale}`))
 const sectionTitle = computed(() => SECTIONS.find(s => s.key === section.value)?.label || '通用')
 
 const themeOptions: { value: ThemePref; label: string }[] = [
@@ -132,28 +128,19 @@ async function toggleNotify(e: Event) {
   } finally { notifyBusy.value = false }
 }
 
-/** 二态开关映射到三态偏好：关 = 浅色（跟随系统会让「关」看起来像开着） */
-function toggleDark(e: Event) {
-  const on = (e.target as HTMLInputElement).checked
-  dark.value = on
-  themePref.value = on ? 'dark' : 'light'
-  setThemePref(on ? 'dark' : 'light')
-  flash(on ? '深色模式已开启' : '深色模式已关闭')
-}
-
 function chooseTheme(v: ThemePref) {
   themePref.value = v
   setThemePref(v)
-  syncDarkState()
   flash(v === 'system' ? '外观跟着系统走' : v === 'dark' ? '深色模式已开启' : '浅色模式已开启')
 }
 
-// 开关显示的是「实际是不是深色」，所以跟随系统时也要跟着系统变
+function chooseFontScale(v: FontScale) {
+  store.setFontScale(v)
+  flash('字体大小已调整')
+}
+
 function syncDarkState() {
-  const pref = getThemePref()
-  themePref.value = pref
-  const prefersDark = typeof matchMedia !== 'undefined' && matchMedia('(prefers-color-scheme: dark)').matches
-  dark.value = pref === 'dark' || (pref === 'system' && prefersDark)
+  themePref.value = getThemePref()
 }
 
 function toggleAutostart(e: Event) {
@@ -166,17 +153,11 @@ onMounted(() => {
   syncNotifyState()
   syncDarkState()
   stopSystemWatch = watchSystemTheme()
-  if (typeof matchMedia !== 'undefined') {
-    matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', syncDarkState)
-  }
   try { autostart.value = localStorage.getItem(AUTOSTART_KEY) === '1' } catch { autostart.value = false }
 })
 
 onUnmounted(() => {
   stopSystemWatch?.()
-  if (typeof matchMedia !== 'undefined') {
-    matchMedia('(prefers-color-scheme: dark)').removeEventListener?.('change', syncDarkState)
-  }
   if (toastTimer) clearTimeout(toastTimer)
 })
 </script>
@@ -232,18 +213,29 @@ onUnmounted(() => {
       <main class="pc-detail">
         <div class="pc-detail__head">我 / {{ sectionTitle }}</div>
 
-        <!-- 通用：画布 #pc-settings 原文三行 -->
+        <!-- 通用/外观：语言、字体、主题只在此处出现，不再拆成重复入口 -->
         <div v-if="section === 'general'" class="nc-cellgrp">
-          <div class="nc-cell nc-cell--switch">
-            <span class="nc-cell__label">深色模式</span>
-            <label class="nc-switch" @click.stop>
-              <input type="checkbox" :checked="dark" @change="toggleDark" />
-              <span class="nc-switch__track"></span>
-            </label>
-          </div>
           <div class="nc-cell" role="button" tabindex="0" @click="router.push('/settings/language')">
             <span class="nc-cell__label">语言</span>
             <span class="nc-cell__value">{{ localeLabel }}<NcIcon name="chevron-right" :size="14" /></span>
+          </div>
+          <div class="nc-cell">
+            <span class="nc-cell__label">字体大小</span>
+            <span class="nc-cell__value">{{ fontScaleLabel }}</span>
+          </div>
+          <div class="nc-theme-picker">
+            <button v-for="f in fontScales" :key="f" class="nc-theme-picker__btn"
+              :class="{ 'nc-theme-picker__btn--on': store.fontScale === f }"
+              @click="chooseFontScale(f)">{{ t(`settings.font.level.${f}`) }}</button>
+          </div>
+          <div class="nc-cell">
+            <span class="nc-cell__label">外观</span>
+            <span class="nc-cell__value">浅色、深色，或跟着系统走</span>
+          </div>
+          <div class="nc-theme-picker">
+            <button v-for="o in themeOptions" :key="o.value"
+              class="nc-theme-picker__btn" :class="{ 'nc-theme-picker__btn--on': themePref === o.value }"
+              @click="chooseTheme(o.value)">{{ o.label }}</button>
           </div>
           <!-- 开机自启：只有桌面外壳才有这个能力；Web 上整行不渲染，不摆假开关 -->
           <div v-if="isDesktopShell" class="nc-cell nc-cell--switch">
@@ -269,21 +261,6 @@ onUnmounted(() => {
             <span class="nc-cell__value">系统通知</span>
           </div>
         </div>
-
-        <!-- 外观：与手机端「我」页同一个三态选择器 -->
-        <template v-else-if="section === 'appearance'">
-          <div class="nc-cellgrp">
-            <div class="nc-cell">
-              <span class="nc-cell__label">外观</span>
-              <span class="nc-cell__value">浅色、深色，或跟着系统走</span>
-            </div>
-            <div class="nc-theme-picker">
-              <button v-for="o in themeOptions" :key="o.value"
-                class="nc-theme-picker__btn" :class="{ 'nc-theme-picker__btn--on': themePref === o.value }"
-                @click="chooseTheme(o.value)">{{ o.label }}</button>
-            </div>
-          </div>
-        </template>
 
         <!-- 关于 -->
         <template v-else>

@@ -22,6 +22,7 @@ import { resolvePane } from '../composables/useLayout'
 import { useAppStore } from '../stores/app'
 import * as db from '../core/db'
 import { compressImage } from '../core/image'
+import { readMyProfileSnapshot, saveMyProfileSnapshot } from '../core/profile-cache'
 import { useI18n } from '../i18n/composables/useI18n'
 import type { Message, Contact } from '../core/types'
 
@@ -77,6 +78,7 @@ const toast = ref('')
 const listEl = ref<HTMLElement | null>(null)
 const lastById = ref<Record<string, Message>>({})
 const myAvatar = ref('')
+const myName = ref('')
 let toastTimer: ReturnType<typeof setTimeout> | null = null
 
 const MAX_CHAT_FILE_BYTES = 25 * 1024 * 1024
@@ -555,8 +557,18 @@ watch(() => store.messages.map(m => m.id).join(','), () => { void scrollBottom()
 onMounted(async () => {
   await store.refresh()
   await loadLast()
+  const snap = await readMyProfileSnapshot()
+  if (snap) {
+    myAvatar.value = snap.avatar
+    myName.value = (snap.displayName || '').trim() || '我'
+  }
   if (store.myPub) {
-    try { myAvatar.value = (await db.getProfile(store.myPub))?.avatar || '' } catch { /* 没头像就用首字 */ }
+    try {
+      const prof = await db.getProfile(store.myPub)
+      myAvatar.value = prof?.avatar || myAvatar.value
+      myName.value = (prof?.displayName || '').trim() || myName.value || '我'
+      if (prof) await saveMyProfileSnapshot({ displayName: myName.value, avatar: myAvatar.value, bio: prof.bio || '' })
+    } catch { /* 没资料就用本机快照 */ }
   }
   const first = store.contactList[0]?.pubkey
     || store.groupList[0]?.id
@@ -718,10 +730,11 @@ onUnmounted(() => {
             <span class="nc-avatar nc-avatar--sm">
               <img v-if="m.from === store.myPub && myAvatar" :src="myAvatar" alt="" />
               <img v-else-if="m.from !== store.myPub && peer?.profile?.avatar" :src="peer.profile.avatar" alt="" />
-              <template v-else>{{ (m.from === store.myPub ? '我' : title).slice(0, 1) }}</template>
+              <template v-else>{{ (m.from === store.myPub ? (myName || '我') : title).slice(0, 1) }}</template>
             </span>
             <div class="nc-msg__body">
-              <div v-if="m.from !== store.myPub" class="nc-msg__sender">{{ title }}</div>
+              <div v-if="m.from === store.myPub" class="nc-msg__sender nc-msg__sender--self">{{ myName || '我' }}</div>
+              <div v-else class="nc-msg__sender">{{ title }}</div>
               <div v-if="m.type === 'text'" class="nc-bubble">{{ m.plaintext }}</div>
               <div v-else-if="m.type === 'emoji'" class="nc-bubble nc-bubble--emoji">{{ m.plaintext }}</div>
               <button v-else-if="m.type === 'image'" type="button" class="nc-bubble nc-bubble--image nc-bubble--attachment" @click="openAttachment(m)">

@@ -165,10 +165,25 @@ async function saveMine(
     likes: [],
     comments: []
   }
+  // 老缓存可能含大图 dataUrl：逐条压成缩略图并缩短保留量，避免 9 图发布时配额失败。
+  const compact = list.slice(0, 29).map((p: any) => ({
+    ...p,
+    imgs: Array.isArray(p.imgs) ? p.imgs.map((im: any) => ({ ...im, src: im.src && im.src.length > 32_000 ? (im.art || '') : im.src })) : [],
+    media: undefined
+  }))
+  const nextList = [post, ...compact].slice(0, 30)
   try {
-    await setKV(LOCAL_KEY, [post, ...list].slice(0, 100))
+    await setKV(LOCAL_KEY, nextList)
     try { localStorage.removeItem(POSTS_KEY) } catch { /* 迁移旧缓存 */ }
-  } catch { flash(t('circle.post.saveFail')); return false }
+  } catch {
+    // 极端设备：IndexedDB 写失败时退到 localStorage，只存缩略图和小列表。
+    try {
+      localStorage.setItem(POSTS_KEY, JSON.stringify(nextList.slice(0, 20)))
+    } catch {
+      flash(t('circle.post.saveFail'))
+      return false
+    }
+  }
   return true
 }
 
@@ -178,7 +193,8 @@ async function publish() {
   if (!canPublish.value) { flash(t('circle.post.empty')); return }
   busy.value = true
   const body = text.value.trim()
-  const pics = imgs.value.map(x => x.src)
+  // 本机展示帖只存缩略图；原图由 circle-media 分片保存，避免 9 张大 dataUrl 把 IndexedDB 写爆。
+  const pics = imgs.value.map(x => x.thumb || x.src)
   const media: CircleMedia[] = imgs.value.map(x => ({
     kind: 'image', mime: 'image/jpeg', size: x.size, w: x.w, h: x.h, blobQ: x.q, key: '', thumb: x.thumb
   }))
@@ -237,7 +253,7 @@ async function publish() {
 
       <div v-if="imgs.length" class="p-grid">
         <span v-for="(im, i) in imgs" :key="i" class="p-thumb">
-          <img :src="im.src" alt="" />
+          <img :src="im.thumb || im.src" alt="" />
           <button class="p-thumb__del" aria-label="移除这张" @click="removeImg(i)"><NcIcon name="x" :size="18" /></button>
         </span>
       </div>

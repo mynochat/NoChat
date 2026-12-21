@@ -41,6 +41,103 @@ export function formatBytes(bytes: number): string {
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`
   return `${(n / 1024 / 1024).toFixed(1)} MB`
 }
+/* ===== 会话摘要 / 时间 / 草稿：消息列表、搜索、聊天详情共用一套微信口径 ===== */
+export const MESSAGE_SUMMARY = Object.freeze({
+  image: '[图片]',
+  voice: '[语音]',
+  file: '[文件]',
+  text: '[消息]',
+  emoji: '[表情]',
+  recall: '撤回了一条消息',
+  recallSelf: '你撤回了一条消息',
+  mention: '[有人@我]',
+  draft: '[草稿]',
+})
+
+export interface MessageSummaryLike {
+  type?: string
+  recalled?: boolean
+  plaintext?: string
+  media?: { fileName?: string }
+}
+
+export interface MessageSummaryOptions {
+  preview?: boolean
+  draft?: string
+  mention?: boolean
+  mine?: boolean
+  translator?: (key: string) => string
+}
+
+function summaryLabel(translator: MessageSummaryOptions['translator'], key: string, fallback: string): string {
+  try {
+    const value = translator?.(key)
+    return value && value !== key ? value : fallback
+  } catch { return fallback }
+}
+
+/** 微信摘要优先级：草稿 > 撤回 > @我 > 媒体占位 > 正文。隐私关预览时只留占位。 */
+export function formatMessageSummary(m: MessageSummaryLike | null | undefined, options: MessageSummaryOptions = {}): string {
+  const draft = (options.draft || '').trim()
+  if (draft) return options.preview === false ? MESSAGE_SUMMARY.draft : `${MESSAGE_SUMMARY.draft} ${draft}`
+  if (!m) return summaryLabel(options.translator, 'msg.empty', '暂无消息')
+  if (m.recalled) {
+    if (options.mine) return MESSAGE_SUMMARY.recallSelf
+    return summaryLabel(options.translator, 'chat.summary.recalled', MESSAGE_SUMMARY.recall)
+  }
+  if (options.mention) return MESSAGE_SUMMARY.mention
+  const showBody = options.preview !== false
+  switch (m.type) {
+    case 'image': return summaryLabel(options.translator, 'msg.summary.image', MESSAGE_SUMMARY.image)
+    case 'voice': return summaryLabel(options.translator, 'msg.summary.voice', MESSAGE_SUMMARY.voice)
+    case 'file': return summaryLabel(options.translator, 'msg.summary.file', MESSAGE_SUMMARY.file)
+    case 'emoji': return showBody ? (m.plaintext || summaryLabel(options.translator, 'msg.summary.emoji', MESSAGE_SUMMARY.emoji)) : MESSAGE_SUMMARY.emoji
+    case 'text': return showBody ? (m.plaintext || summaryLabel(options.translator, 'msg.summary.text', MESSAGE_SUMMARY.text)) : MESSAGE_SUMMARY.text
+    default: return showBody ? (m.plaintext || summaryLabel(options.translator, 'msg.summary.text', MESSAGE_SUMMARY.text)) : MESSAGE_SUMMARY.text
+  }
+}
+
+/** 群聊 @提醒：兼容显式“@我/@所有人”与按昵称/公钥点名的两种写法。 */
+export function isMentionedMessage(m: MessageSummaryLike | null | undefined, myPub = '', myName = ''): boolean {
+  const text = (m?.plaintext || '').toLowerCase()
+  if (!text) return false
+  if (text.includes('@我') || text.includes('@所有人') || text.includes('@all')) return true
+  return [myPub, myName]
+    .filter(Boolean)
+    .some(v => text.includes('@' + String(v).toLowerCase()))
+}
+
+/** 会话行时间：今天 HH:MM、昨天「昨天」、同年 MM-DD、跨年 YYYY/MM/DD。 */
+export function formatConversationTime(ts: number, now = Date.now(), yesterdayLabel = '昨天'): string {
+  const n = Number(ts)
+  if (!Number.isFinite(n) || n <= 0) return ''
+  const d = new Date(n)
+  const base = new Date(now)
+  if (Number.isNaN(d.getTime()) || Number.isNaN(base.getTime())) return ''
+  const pad = (v: number) => String(v).padStart(2, '0')
+  const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
+  const hm = `${pad(d.getHours())}:${pad(d.getMinutes())}`
+  if (sameDay(d, base)) return hm
+  if (sameDay(d, new Date(base.getTime() - 86400000))) return yesterdayLabel
+  if (d.getFullYear() === base.getFullYear()) return `${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+  return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())}`
+}
+
+const DRAFT_PREFIX = 'nochat:draft:'
+export function chatDraftKey(convId: string): string { return DRAFT_PREFIX + convId }
+export function readChatDraft(convId: string): string {
+  if (!convId || typeof localStorage === 'undefined') return ''
+  try { return localStorage.getItem(chatDraftKey(convId)) || '' } catch { return '' }
+}
+export function writeChatDraft(convId: string, text: string): void {
+  if (!convId || typeof localStorage === 'undefined') return
+  try {
+    const key = chatDraftKey(convId)
+    if (text) localStorage.setItem(key, text)
+    else localStorage.removeItem(key)
+  } catch { /* 隐私模式不阻断输入 */ }
+}
+export function clearChatDraft(convId: string): void { writeChatDraft(convId, '') }
 
 export function dataUrlToBlob(dataUrl: string): Blob {
   try {

@@ -68,6 +68,10 @@ export interface GroupIncoming {
   fromXPub: string
   video: boolean
   name: string
+  /** 最近一次邀请的信令类型；列表可据此显示「语音/视频来电」。 */
+  kind?: GroupSignalKind
+  /** 本地收到时间；列表排序与超时清理用。 */
+  receivedAt?: number
 }
 
 /** 同一群的一次通话共用稳定会话 id，便于 s 标签与去重。 */
@@ -735,7 +739,37 @@ export class GroupCallEngine {
 let activeEngine: GroupCallEngine | null = null
 let activeGroupId = ''
 let pendingInvite: GroupIncoming | null = null
+/** P2-D：群来电不再互相覆盖；同一群同一成员只保留一条最新邀请。 */
+export const GROUP_INVITE_TTL_MS = 60 * 1000
+const pendingInvites = new Map<string, GroupIncoming>()
 let groupListenerInstalled = false
+
+function groupInviteKey(invite: Pick<GroupIncoming, 'groupId' | 'fromPub'>): string {
+  return `${invite.groupId}|${invite.fromPub}`
+}
+
+function prunePendingInvites(now = Date.now()): void {
+  for (const [key, invite] of pendingInvites) {
+    if (now - (invite.receivedAt || now) > GROUP_INVITE_TTL_MS) pendingInvites.delete(key)
+  }
+  if (pendingInvite && !pendingInvites.has(groupInviteKey(pendingInvite))) pendingInvite = null
+}
+
+/** 同一群同一成员重复来信令时只更新时间/类型，不把列表刷成多条。 */
+function rememberGroupInvite(next: GroupIncoming): GroupIncoming {
+  const key = groupInviteKey(next)
+  const normalized: GroupIncoming = { ...next, receivedAt: next.receivedAt || Date.now() }
+  const previous = pendingInvites.get(key)
+  if (previous && previous.sid === normalized.sid && previous.kind === normalized.kind && previous.video === normalized.video) {
+    previous.receivedAt = normalized.receivedAt
+    pendingInvite = previous
+    return previous
+  }
+  pendingInvites.set(key, normalized)
+  pendingInvite = normalized
+  prunePendingInvites(normalized.receivedAt)
+  return normalized
+}
 let groupSweepTimer: ReturnType<typeof setInterval> | null = null
 
 let groupStateHandler: ((s: GroupCallState) => void) | null = null
@@ -743,6 +777,7 @@ let groupLocalHandler: ((s: MediaStream | null) => void) | null = null
 let groupRemoteHandler: ((pub: string, s: MediaStream | null) => void) | null = null
 let groupParticipantsHandler: ((members: GroupMember[]) => void) | null = null
 let groupInviteHandler: ((invite: GroupIncoming) => void) | null = null
+let groupInvitesHandler: ((invites: GroupIncoming[]) => void) | null = null
 let groupNoticeHandler: ((message: string) => void) | null = null
 let groupEndedHandler: (() => void) | null = null
 
@@ -751,14 +786,63 @@ export function onGroupLocalStream(cb: (s: MediaStream | null) => void) { groupL
 export function onGroupRemoteStream(cb: (pub: string, s: MediaStream | null) => void) { groupRemoteHandler = cb; return () => { if (groupRemoteHandler === cb) groupRemoteHandler = null } }
 export function onGroupParticipants(cb: (members: GroupMember[]) => void) { groupParticipantsHandler = cb; return () => { if (groupParticipantsHandler === cb) groupParticipantsHandler = null } }
 export function onGroupInvite(cb: (invite: GroupIncoming) => void) { groupInviteHandler = cb; return () => { if (groupInviteHandler === cb) groupInviteHandler = null } }
+export function onGroupInvites(cb: (invites: GroupIncoming[]) => void) { groupInvitesHandler = cb; return () => { if (groupInvitesHandler === cb) groupInvitesHandler = null } }
 export function onGroupNotice(cb: (message: string) => void) { groupNoticeHandler = cb; return () => { if (groupNoticeHandler === cb) groupNoticeHandler = null } }
 export function onGroupEnded(cb: () => void) { groupEndedHandler = cb; return () => { if (groupEndedHandler === cb) groupEndedHandler = null } }
 
 export function getGroupState(): GroupCallState { return activeEngine?.getState() || 'idle' }
 export function getGroupParticipants(): GroupMember[] { return activeEngine?.getParticipants() || [] }
 export function getGroupRemoteStreams(): Map<string, MediaStream> { return activeEngine?.getRemoteStreams() || new Map() }
-export function getPendingGroupInvite(): GroupIncoming | null { return pendingInvite }
-export function clearPendingGroupInvite(): void { pendingInvite = null }
+export function getPendingGroupInvite(): GroupIncoming | null {
+  prunePendingInvites()
+  return pendingInvite
+}
+
+/** P2-D：群来电列表，按最近收到时间倒序；过期邀请自动清除。 */
+export function getPendingGroupInvites(): GroupIncoming[] {
+  prunePendingInvites()
+  return Array.from(pendingInvites.values()).sort((a, b) => (b.receivedAt || 0) - (a.receivedAt || 0))
+}
+
+/** CallView 从路由 query 带回 sid 时，用同一条待处理邀请接听，而不是凭空新开一通。 */
+export function findGroupInvite(sid: string, groupId?: string): GroupIncoming | null {
+  prunePendingInvites()
+  return Array.from(pendingInvites.values()).find(i =>
+    i.sid === sid && (!groupId || i.groupId === groupId)) || null
+}
+
+/** 传 key/邀请对象只清一条；不传参保持旧语义：清空全部。 */
+export function clearPendingGroupInvite(target?: GroupIncoming | string): void {
+  if (target === undefined) {
+    pendingInvites.clear()
+    pendingInvite = null
+    return
+  }
+  const key = typeof target === 'string' ? target : groupInviteKey(target)
+  pendingInvites.delete(key)
+  if (pendingInvite && groupInviteKey(pendingInvite) === key) pendingInvite = Array.from(pendingInvites.values())[0] || null
+}
+
+export function clearPendingGroupInvites(): void { clearPendingGroupInvite() }
+
+/** 拒接：真发一条 leave 给邀请者，让对方停止等待，不是只关 UI。 */
+export async function declineGroupInvite(invite: GroupIncoming): Promise<boolean> {
+  const id = await getIdentity()
+  clearPendingGroupInvite(invite)
+  if (!id) return false
+  const to: GroupMember = { edPub: invite.fromPub, xPub: invite.fromXPub, name: invite.name, joinedAt: 0, lastSeen: 0 }
+  const payload: GroupSignalPayload = {
+    v: '1',
+    groupId: invite.groupId,
+    from: id.edPubHex,
+    fromXPub: id.xPubHex,
+    to: invite.fromPub,
+    kind: 'leave',
+    sid: invite.sid,
+    ts: Date.now()
+  }
+  try { return await publishGroupSignal(to, payload) } catch { return false }
+}
 
 export function groupCallAvailable(): boolean {
   return typeof RTCPeerConnection !== 'undefined' &&
@@ -788,6 +872,10 @@ export interface StartGroupCallOptions {
   participants: GroupParticipantInput[]
   video: boolean
   selfName?: string
+  /** 被邀方接听时沿用邀请方的会话 id，避免同群两通并存。 */
+  sid?: string
+  /** 接听的待处理邀请；成功后只消费这一条。 */
+  invite?: GroupIncoming
 }
 
 /**
@@ -816,6 +904,7 @@ export async function startGroupCall(opts: StartGroupCallOptions): Promise<boole
     groupId: opts.groupId,
     video: opts.video,
     selfName: opts.selfName,
+    sid: opts.sid || groupSessionId(opts.groupId),
     signal: (to, payload) => publishGroupSignal(to, payload),
     iceServers,
     events: {
@@ -841,6 +930,7 @@ export async function startGroupCall(opts: StartGroupCallOptions): Promise<boole
     return false
   }
   startGroupSweep()
+  if (opts.invite) clearPendingGroupInvite(opts.invite)
   return true
 }
 
@@ -899,15 +989,18 @@ export async function handleGroupSignalEvent(ev: WireEvent): Promise<boolean> {
   const engine = activeEngine
   if (!engine || activeGroupId !== payload.groupId || engine.getState() === 'idle' || engine.getState() === 'ended') {
     if (payload.kind === 'join' || payload.kind === 'offer') {
-      pendingInvite = {
+      const invite = rememberGroupInvite({
         groupId: payload.groupId,
         sid: payload.sid,
         fromPub: payload.from,
         fromXPub: payload.fromXPub,
         video: !!payload.video,
-        name: payload.name || payload.from.slice(0, 8)
-      }
-      groupInviteHandler?.(pendingInvite)
+        name: payload.name || payload.from.slice(0, 8),
+        kind: payload.kind,
+        receivedAt: Date.now()
+      })
+      groupInviteHandler?.(invite)
+      groupInvitesHandler?.(getPendingGroupInvites())
       return true
     }
     return false

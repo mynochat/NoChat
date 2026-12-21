@@ -12,6 +12,11 @@ import { useI18n } from './i18n/composables/useI18n'
 import type { IncomingCall } from './core/call'
 import NcIcon from './components/NcIcon.vue'
 
+// P2-A：全局轻提示事件与低版本 iPhone 浅色入口阈值（iOS 16 以下）。
+const TOAST_EVENT = 'nochat:toast'
+const LEGACY_IOS_MAJOR = 16
+const LIGHT_ENTRY_PATHS = ['/identity', '/install', '/add-device', '/recovery']
+
 // 首屏只挂载启动壳；三端布局壳在进入后异步加载，避免阻塞首帧。
 const AppMainLayout = defineAsyncComponent(() => import('./layouts/AppMainLayout.vue'))
 
@@ -77,6 +82,21 @@ function dismissMirrorNotice() {
   mirrorNotice.value = false
   try { sessionStorage.setItem('nochat-mirror-notice-dismissed', '1') } catch { /* noop */ }
 }
+function isLegacyIOS(): boolean {
+  if (typeof navigator === 'undefined') return false
+  const ua = navigator.userAgent
+  if (!/(iPhone|iPad|iPod)/i.test(ua)) return false
+  const m = ua.match(/OS\s+(\d+)[_.]\d+/i)
+  return !!m && Number(m[1]) < LEGACY_IOS_MAJOR
+}
+function isLightEntry(path: string): boolean {
+  return LIGHT_ENTRY_PATHS.some(p => path === p || path.startsWith(p + '/'))
+}
+function syncLegacyIOSLight(path = route.path): void {
+  if (typeof document === 'undefined') return
+  const force = isLegacyIOS() && isLightEntry(path)
+  document.documentElement.dataset.ncForceLight = force ? 'true' : 'false'
+}
 
 const booting = ref(true)
 const phrase = ref('')
@@ -89,6 +109,9 @@ const tutorialOpen = ref(false)
 
 // 直连收到文件时的全局轻提示
 const globalToast = ref('')
+let toastTimer: ReturnType<typeof setTimeout> | null = null
+let lastToastText = ''
+let lastToastAt = 0
 let bannerTimer: ReturnType<typeof setTimeout> | null = null
 async function openBanner() {
   const b = store.banner
@@ -117,15 +140,27 @@ async function openBanner() {
 watch(() => store.banner, b => {
   if (!b) return
   if (route.path === b.path || (b.path.startsWith('/meet/chat/') && route.path === b.path)) {
+    showGlobalToast(b.text)
     store.clearBanner()
     return
   }
   if (bannerTimer) clearTimeout(bannerTimer)
   bannerTimer = setTimeout(() => store.clearBanner(), 3000)
 })
-function showGlobalToast(msg: string) {
+function showGlobalToast(msg: string, duration = 3000) {
+  if (!msg) return
+  const now = Date.now()
+  if (msg === lastToastText && now - lastToastAt < 1000) return
+  lastToastText = msg
+  lastToastAt = now
   globalToast.value = msg
-  setTimeout(() => { if (globalToast.value === msg) globalToast.value = '' }, 3500)
+  if (toastTimer) clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => { if (globalToast.value === msg) globalToast.value = '' }, duration)
+}
+function onGlobalToast(e: Event) {
+  const detail = (e as CustomEvent<string | { message?: string }>).detail
+  const msg = typeof detail === 'string' ? detail : detail?.message || ''
+  showGlobalToast(msg)
 }
 
 // 通话来电浮层：收到 CALL_SIGNAL offer 时弹出，用户决定接听/拒接
@@ -270,6 +305,8 @@ watch(() => store.deviceRemoved, (removed) => {
   // 被移出后主壳不再可用：直接送去设备登录页（重新扫码添加这台设备）
   if (removed) router.replace('/add-device')
 })
+// 低版本 iPhone 在身份/安装入口强制浅色；其它路由与平台不写强制标记。
+watch(() => route.path, (path) => syncLegacyIOSLight(path))
 
 // 层 1：SW 通知点击 → 页面收到 postMessage → 刷新事件流（来电 offer 会在中继重连后到达，App.vue 的来电浮层自动弹出）。
 async function onPushMessage(e: MessageEvent) {
@@ -307,6 +344,8 @@ onMounted(async () => {
     if (sp) stashPendingAdd(sp)
   } catch { /* ignore */ }
   window.addEventListener('nochat:book-call', onBookCall as EventListener)
+  window.addEventListener(TOAST_EVENT, onGlobalToast as EventListener)
+  syncLegacyIOSLight()
   // 通话模块延后加载，不阻塞首屏。
   void ensureCallRuntime()
   navigator.serviceWorker?.addEventListener('message', onPushMessage as unknown as EventListener)
@@ -423,6 +462,9 @@ onUnmounted(() => {
   if (onPushOnline) window.removeEventListener('online', onPushOnline)
   if (onPushVisible) document.removeEventListener('visibilitychange', onPushVisible)
   window.removeEventListener('nochat:book-call', onBookCall as EventListener)
+  window.removeEventListener(TOAST_EVENT, onGlobalToast as EventListener)
+  if (toastTimer) clearTimeout(toastTimer)
+  try { document.documentElement.removeAttribute('data-nc-force-light') } catch { /* noop */ }
   navigator.serviceWorker?.removeEventListener('message', onPushMessage as unknown as EventListener)
   offDesktopNotify?.(); offDesktopNotify = null
   desktopBridge()?.setCallActive?.(false)
@@ -442,7 +484,7 @@ function onRoleButtonKey(e: KeyboardEvent) {
 </script>
 
 <template>
-  <div v-if="booting" class="nc-boot-app" aria-label="NoChat 正在打开"><div class="nc-boot-app__logo"><img :src="logoSrc" alt="" /></div><div class="nc-boot-app__name">NoChat</div><div class="nc-boot-app__hint"><span class="nc-boot-app__spin"></span>通讯连接中…</div></div>
+  <div v-if="booting" class="nc-boot-app" aria-label="NoChat 正在打开"><div class="nc-boot-app__logo"><img :src="logoSrc" alt="" /></div><div class="nc-boot-app__name">NoChat</div><div class="nc-boot-app__hint"><span class="nc-boot-app__spin"></span>通讯连接中…</div><div class="nc-boot-app__skeleton" aria-hidden="true"><span class="nc-skeleton nc-skeleton__line nc-skeleton__line--md"></span><span class="nc-skeleton nc-skeleton__line nc-skeleton__line--sm"></span></div></div>
 
   <!-- 刷脸门禁已移除：手机本机无需刷脸解锁 -->
 
@@ -482,7 +524,7 @@ function onRoleButtonKey(e: KeyboardEvent) {
   </div>
   <!-- 主界面：布局由 AppMainLayout 按视口切换三套壳（电话/平板/PC）；无身份绝不渲染空主壳 -->
   <AppMainLayout v-else-if="store.myPub" />
-  <div v-else class="nc-boot-app" aria-label="NoChat 正在打开"><div class="nc-boot-app__logo"><img :src="logoSrc" alt="" /></div><div class="nc-boot-app__name">NoChat</div><div class="nc-boot-app__hint"><span class="nc-boot-app__spin"></span>通讯连接中…</div></div>
+  <div v-else class="nc-boot-app" aria-label="NoChat 正在打开"><div class="nc-boot-app__logo"><img :src="logoSrc" alt="" /></div><div class="nc-boot-app__name">NoChat</div><div class="nc-boot-app__hint"><span class="nc-boot-app__spin"></span>通讯连接中…</div><div class="nc-boot-app__skeleton" aria-hidden="true"><span class="nc-skeleton nc-skeleton__line nc-skeleton__line--md"></span><span class="nc-skeleton nc-skeleton__line nc-skeleton__line--sm"></span></div></div>
 
   <div v-if="mirrorNotice" class="nc-mirror-note" role="status">
     <span class="nc-mirror-note__text">{{ t('fork.mirrorNote') }}</span>
@@ -494,10 +536,12 @@ function onRoleButtonKey(e: KeyboardEvent) {
     <button type="button" class="nc-social-banner__x" :aria-label="t('aria.close')" @click.stop="store.clearBanner()"><NcIcon name="x" :size="16" /></button>
   </div>
 
-  <div v-if="globalToast" class="nc-toast">{{ globalToast }}</div>
+  <Transition name="nc-toast">
+    <div v-if="globalToast" class="nc-toast" role="status" aria-live="polite">{{ globalToast }}</div>
+  </Transition>
 
   <!-- 通话来电浮层：收到对端 offer，用户决定接听/拒接（绝不自动接听） -->
-  <transition name="nc-call-fade">
+  <Transition name="nc-sheet">
     <div v-if="incoming" class="nc-incoming" role="dialog" aria-label="来电">
       <div class="nc-incoming__card">
         <div class="nc-incoming__ic" aria-hidden="true">
@@ -512,7 +556,7 @@ function onRoleButtonKey(e: KeyboardEvent) {
         </div>
       </div>
     </div>
-  </transition>
+  </Transition>
 </template>
 
 <style scoped>
@@ -530,16 +574,16 @@ function onRoleButtonKey(e: KeyboardEvent) {
 /* 通话来电浮层 */
 .nc-incoming {
   position: fixed; inset: 0; z-index: 200;
-  display: flex; align-items: flex-start; justify-content: center;
-  padding-top: 96px;
+  display: flex; align-items: flex-end; justify-content: center;
+  padding: 0 var(--space-4) calc(24px + var(--safe-bottom));
   background: rgba(0, 0, 0, 0.45);
   backdrop-filter: blur(3px);
 }
 .nc-incoming__card {
   width: min(340px, calc(100% - 40px));
   background: var(--surface);
-  border-radius: 20px;
-  padding: 32px 24px 24px;
+  border-radius: var(--radius-sheet) var(--radius-sheet) var(--radius-card) var(--radius-card);
+  padding: 32px var(--space-5) var(--space-5);
   text-align: center;
   border: 1px solid var(--border);
 }
@@ -559,8 +603,6 @@ function onRoleButtonKey(e: KeyboardEvent) {
 .nc-incoming__acts button:disabled { opacity: .5; cursor: default; }
 .nc-incoming__reject { background: var(--danger); color: var(--on-danger); }
 .nc-incoming__accept { background: var(--primary); color: var(--on-primary); }
-.nc-call-fade-enter-active, .nc-call-fade-leave-active { transition: opacity 0.2s; }
-.nc-call-fade-enter-from, .nc-call-fade-leave-to { opacity: 0; }
 .nc-mirror-note { position: fixed; top: 0; left: 0; right: 0; z-index: 259; display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: #fff8e5; color: #7a5b00; font-size: calc(12px * var(--font-scale)); }
 .nc-mirror-note__text { flex: 1; min-width: 0; }
 .nc-mirror-note__x { border: 0; background: transparent; color: #7a5b00; font-size: calc(18px * var(--font-scale)); cursor: pointer; }
@@ -574,11 +616,13 @@ function onRoleButtonKey(e: KeyboardEvent) {
 }
 .nc-social-banner__text { flex: 1; min-width: 0; }
 .nc-social-banner__x { border: 0; background: transparent; color: var(--text-tertiary); font-size: calc(20px * var(--font-scale)); line-height: 1; cursor: pointer; }
-.nc-boot-app { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: linear-gradient(160deg, #67C9F7 0%, #2F6FED 52%, #183AF0 100%); color: #fff; }
+.nc-boot-app { position: fixed; inset: 0; z-index: var(--z-sheet); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-3); background: var(--primary); color: var(--on-primary); }
 .nc-boot-app__logo { width: 96px; height: 96px; border-radius: 22px; background: rgba(255,255,255,.18); display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .nc-boot-app__logo img { width: 96px; height: 96px; object-fit: contain; display: block; }
 .nc-boot-app__name { font-size: calc(26px * var(--font-scale)); font-weight: 700; letter-spacing: .5px; }
 .nc-boot-app__hint { font-size: calc(13px * var(--font-scale)); opacity: .9; display: inline-flex; align-items: center; gap: 8px; }
+.nc-boot-app__skeleton { width: min(260px, 72vw); display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-2); }
+.nc-boot-app__skeleton .nc-skeleton { background: rgba(255,255,255,.24); border-color: rgba(255,255,255,.28); }
 .nc-boot-app__spin { width: 15px; height: 15px; border-radius: 50%; border: 2px solid rgba(255,255,255,.32); border-top-color: #fff; animation: nc-boot-app-spin .8s linear infinite; }
 @keyframes nc-boot-app-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .nc-boot-app__spin { animation: none; } }

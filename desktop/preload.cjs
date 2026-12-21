@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('nochatDesktop', {
       path: payload && typeof payload.path === 'string' ? payload.path : '/messages'
     })
   },
+  setBadgeCount: (count) => ipcRenderer.send('nochat:badge', { count }),
   onNotificationClick: (callback) => {
     const handler = (_event, payload) => {
       try { callback(payload || {}) } catch { /* 页面回调错误不影响主进程 */ }

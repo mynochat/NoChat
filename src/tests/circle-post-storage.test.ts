@@ -9,7 +9,7 @@ describe('圈子本机动态存储（#1047）', () => {
     expect(post).toContain("const LOCAL_KEY = 'circle-posts-local'")
     expect(post).toContain('await setKV(LOCAL_KEY')
     expect(post).toContain('await saveMine(')
-    expect(post).not.toContain("localStorage.setItem(POSTS_KEY")
+    expect(post).toContain("localStorage.setItem(POSTS_KEY") // 仅 IndexedDB 失败时的缩略图降级
   })
   it('动态页优先从 IndexedDB 读回（含图片），并兼容旧 localStorage 缓存', () => {
     expect(view).toContain('await getKV<CirclePost[]>(LOCAL_KEY)')

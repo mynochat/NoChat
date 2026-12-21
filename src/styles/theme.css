@@ -138,6 +138,25 @@
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
+
+  /* P2-A：全局动效 / 层级 token（克制 120–160ms；reduced-motion 已有全局降级）。 */
+  --duration-fast: 120ms;
+  --duration-normal: 160ms;
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+  --route-shift: 100%;
+  --route-leave-shift: -24%;
+  --sheet-shift: 100%;
+  --z-toast: 110;
+  --z-sheet: 100;
+  --shadow-none: none;
+
+  /* P2-A：圆角 / 骨架屏语义别名（统一 8 / 12 / 16 三档，无渐变、无阴影）。 */
+  --radius-control: var(--radius-sm);
+  --radius-card: var(--radius-md);
+  --radius-sheet: var(--radius-lg);
+  --skeleton-bg: var(--surface-tint);
+  --skeleton-ink: var(--border);
+  --skeleton-radius: var(--radius-sm);
 }
 
 * { box-sizing: border-box; }
@@ -320,17 +339,17 @@ svg { display: block; flex: none; }
   position: relative; width: fit-content; max-width: 100%;
   padding: 10px 14px 11px;
   border-radius: 4px 16px 16px 16px;
-  background: #fffdf9;
-  border: 1px solid #e0d8cc; color: #353a3e;
-  box-shadow: 0 2px 6px rgba(67, 53, 36, .06);
+  background: var(--bubble-other);
+  border: 1px solid var(--bubble-other-line); color: var(--bubble-other-ink);
+  box-shadow: var(--shadow-none);
   font-size: calc(14.5px * var(--font-scale)); line-height: 1.65; word-break: break-word; overflow-wrap: anywhere; white-space: pre-wrap;
 }
 .nc-msg--self .nc-bubble {
   border-radius: 16px 4px 16px 16px;
-  border-color: #ad4b2e;
-  background: linear-gradient(145deg, #c86140, #b74f31);
-  box-shadow: 0 8px 22px rgba(171, 73, 44, .18);
-  color: #fff9f4;
+  border-color: var(--bubble-self-line);
+  background: var(--bubble-self);
+  box-shadow: var(--shadow-none);
+  color: var(--bubble-self-ink);
 }
 .nc-bubble::after, .nc-msg--self .nc-bubble::after, .nc-msg:not(.nc-msg--self) .nc-bubble::after { display: none; }
 /* #1105：图片/表情/撤回气泡保持自身样式（不受左右气泡底色/圆角影响） */
@@ -904,12 +923,47 @@ svg { display: block; flex: none; }
 .nc-loading { text-align: center; color: var(--text-tertiary); padding: var(--space-7); font-size: var(--font-sm); }
 .nc-toast {
   position: fixed; left: 50%; bottom: calc(88px + var(--safe-bottom));
-  transform: translateX(-50%); z-index: 80;
+  transform: translateX(-50%); z-index: var(--z-toast);
   max-width: 86vw; padding: 10px var(--space-4);
   background: var(--toast-bg); color: var(--toast-ink);
   border-radius: var(--radius-pill); font-size: var(--font-sm);
   white-space: nowrap;
 }
+/* P2-A：路由转场——iOS 右滑 push，Android/PC 轻淡入；弹层底部上滑。 */
+.nc-route-enter-active, .nc-route-leave-active {
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+.nc-route-enter-from, .nc-route-leave-to { opacity: 0; }
+.nc-route-ios-enter-active, .nc-route-ios-leave-active {
+  transition: transform var(--duration-normal) var(--ease-out), opacity var(--duration-normal) var(--ease-out);
+}
+.nc-route-ios-enter-from { transform: translate3d(var(--route-shift), 0, 0); opacity: .6; }
+.nc-route-ios-leave-to { transform: translate3d(var(--route-leave-shift), 0, 0); opacity: 0; }
+.nc-route-fade-enter-active, .nc-route-fade-leave-active {
+  transition: opacity var(--duration-normal) var(--ease-out);
+}
+.nc-route-fade-enter-from, .nc-route-fade-leave-to { opacity: 0; }
+.nc-sheet-enter-active, .nc-sheet-leave-active {
+  transition: transform var(--duration-normal) var(--ease-out), opacity var(--duration-normal) var(--ease-out);
+}
+.nc-sheet-enter-from, .nc-sheet-leave-to { transform: translate3d(0, var(--sheet-shift), 0); opacity: 0; }
+.nc-toast-enter-active, .nc-toast-leave-active {
+  transition: transform var(--duration-normal) var(--ease-out), opacity var(--duration-normal) var(--ease-out);
+}
+.nc-toast-enter-from, .nc-toast-leave-to { opacity: 0; transform: translate(-50%, 8px); }
+/* P2-A：全局骨架屏——一次性淡入给加载反馈，不使用循环动画。 */
+.nc-skeleton {
+  display: block; background: var(--skeleton-bg);
+  border: 1px solid var(--skeleton-ink); border-radius: var(--skeleton-radius);
+  animation: nc-skeleton-in var(--duration-normal) var(--ease-out) both;
+}
+.nc-skeleton__line { height: 12px; margin: var(--space-2) 0; }
+.nc-skeleton__line--sm { width: 42%; }
+.nc-skeleton__line--md { width: 68%; }
+.nc-skeleton__line--lg { width: 100%; }
+.nc-skeleton__circle { width: 44px; height: 44px; border-radius: 50%; }
+.nc-skeleton__card { padding: var(--space-4); border-radius: var(--radius-card); }
+@keyframes nc-skeleton-in { from { opacity: .35; } to { opacity: 1; } }
 
 /* ---------- 工具类：收敛散落内联样式 ---------- */
 .nc-u-strong { font-weight: 700; }
@@ -1422,8 +1476,8 @@ svg { display: block; flex: none; }
   --link: #9dbdff;
 
   --text: #E8EAED;
-  --text-secondary: #8A9099;
-  --text-tertiary: #6E757F;
+  --text-secondary: #A0A6B0;
+  --text-tertiary: #8A9099;
   --text-inverse: #0b0d12;
   /* 暗色下主按钮是浅蓝底 → 按钮上的字必须是深色 */
   --on-primary: #0B0D10;
@@ -1470,6 +1524,23 @@ svg { display: block; flex: none; }
   --shadow-card: none;
   --shadow-raised: none;
   --shadow-onbrand: none;
+
+  /* P2-A：动效 / 层级 / 骨架屏 token 在暗色沿用同一尺度，骨架底色随暗色表面。 */
+  --duration-fast: 120ms;
+  --duration-normal: 160ms;
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+  --route-shift: 100%;
+  --route-leave-shift: -24%;
+  --sheet-shift: 100%;
+  --z-toast: 110;
+  --z-sheet: 100;
+  --shadow-none: none;
+  --radius-control: var(--radius-sm);
+  --radius-card: var(--radius-md);
+  --radius-sheet: var(--radius-lg);
+  --skeleton-bg: var(--surface-tint);
+  --skeleton-ink: var(--border);
+  --skeleton-radius: var(--radius-sm);
 }
 
 /* 深色下顶部/底部栏统一走 --topbar-bg / --tabbar-bg 的实色（画布 #151922），
@@ -1655,8 +1726,9 @@ svg { display: block; flex: none; }
 .nc-sw--on::after { left: 20px; }
 
 /* #1105：暗色主题下 AgentChat 同款气泡（自家气泡保持暖橙渐变） */
-html[data-theme="dark"] .nc-bubble { background: #262a30; border-color: #3a4048; color: #eef0f3; box-shadow: 0 2px 6px rgba(0,0,0,.25); }
-html[data-theme="dark"] .nc-msg--self .nc-bubble { background: linear-gradient(145deg, #c86140, #b74f31); border-color: #ad4b2e; color: #fff9f4; box-shadow: 0 8px 22px rgba(0,0,0,.32); }
+/* P2-A：深色气泡复用语义 token，去掉硬编码渐变与投影。 */
+html[data-theme="dark"] .nc-bubble { background: var(--bubble-other); border-color: var(--bubble-other-line); color: var(--bubble-other-ink); box-shadow: var(--shadow-none); }
+html[data-theme="dark"] .nc-msg--self .nc-bubble { background: var(--bubble-self); border-color: var(--bubble-self-line); color: var(--bubble-self-ink); box-shadow: var(--shadow-none); }
 
 /* 成品口径：除 12 字身份码安全提示外，隐藏开发者说明/科普长文；功能错误与状态不受影响。 */
 .nc-honest:not(.nc-keep-identity-note),
@@ -1677,4 +1749,124 @@ html[data-theme="dark"] .nc-msg--self .nc-bubble { background: linear-gradient(1
 .nc-u-hint-flush,
 .nc-hint:not(.nc-warn):not(.nc-error):not(.nc-warning-copy):not(.nc-keep-identity-note) {
   display: none !important;
+}
+/* P2-A：低版本 iPhone 身份/安装入口固定浅色。App.vue 按 UA 写 data-nc-force-light。 */
+:root[data-nc-force-light="true"] {
+  color-scheme: light;
+  --primary: #2F6FED;
+  --primary-strong: #245bcf;
+  --primary-deep: #245bcf;
+  --primary-soft: #eef3ff;
+  --primary-wash: #f6f9ff;
+  --brand-line: #cddcf6;
+  --brand-deep-bg: #1f3a63;
+  --accent: #2f6fed;
+  --ember: #5a6472;
+  --ember-soft: #f2f4f7;
+  --bg: #FFFFFF;
+  --bg-subtle: #F5F6F8;
+  --phone-bg: #ededed;
+  --surface: #FFFFFF;
+  --surface-raised: #FFFFFF;
+  --surface-tint: #F5F6F8;
+  --surface-1: var(--surface);
+  --surface-2: var(--surface-tint);
+  --border: #E5E7EB;
+  --border-strong: #c8c8c8;
+  --row-line: #f0f0f0;
+  --list-bg: #ffffff;
+  --row-bg: #ffffff;
+  --topbar-bg: #ededed;
+  --tabbar-bg: #f7f7f7;
+  --tabbar-line: #e3e3e3;
+  --search-bg: #e9e9e9;
+  --chat-bg: #ededed;
+  --form-bg: #ededed;
+  --link: #2f6fed;
+  --text: #111318;
+  --text-secondary: #5C636E;
+  --text-tertiary: #8A9099;
+  --text-inverse: #FFFFFF;
+  --on-primary: #FFFFFF;
+  --on-danger: #FFFFFF;
+  --bubble-self: #2f6fed;
+  --bubble-self-line: #2f6fed;
+  --bubble-self-ink: #ffffff;
+  --bubble-other: #FFFFFF;
+  --bubble-other-line: #ececec;
+  --bubble-other-ink: #1a1a1a;
+  --danger: #C9383B;
+  --danger-soft: #fdeeee;
+  --danger-border: #f1cdcd;
+  --danger-ink: #c93532;
+  --success: #22a06b;
+  --success-soft: #eafaf1;
+  --qr-fg: #111318;
+  --qr-bg: #FFFFFF;
+  --overlay-scrim: rgba(0, 0, 0, .4);
+  --bar-glass: rgba(250, 250, 250, .92);
+  --bar-glass-strong: rgba(255, 255, 255, .96);
+  --toast-bg: rgba(0, 0, 0, .82);
+  --toast-ink: #FFFFFF;
+  --on-brand: #1a1a1a;
+  --on-brand-soft: rgba(26, 26, 26, .6);
+  --brand-ink: #2f6fed;
+  --brand-ink-strong: #245bcf;
+  --brand-ink-dim: #6f93e8;
+  --tint-install: #2f6fed;
+  --ember-ink: #5a6472;
+  --relay-ok: #22a06b;
+  --relay-wait: #d99b1c;
+  --relay-off: #e2564d;
+  --switch-knob: #FFFFFF;
+  --focus-ring: rgba(47, 111, 237, .16);
+  --radius-xs: 8px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 12px;
+  --radius-xl: 12px;
+  --radius-pill: 999px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 40px;
+  --space-8: 56px;
+  --font-scale: 1;
+  --font-xs: calc(12px * var(--font-scale));
+  --font-sm: calc(13px * var(--font-scale));
+  --font-14: calc(14px * var(--font-scale));
+  --font-md: calc(16px * var(--font-scale));
+  --font-lg: calc(18px * var(--font-scale));
+  --font-xl: calc(20px * var(--font-scale));
+  --font-2xl: calc(24px * var(--font-scale));
+  --font-3xl: calc(30px * var(--font-scale));
+  --font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI",
+    "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --shadow-xs: none;
+  --shadow-card: none;
+  --shadow-raised: none;
+  --shadow-onbrand: none;
+  --tap-target: 44px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --duration-fast: 120ms;
+  --duration-normal: 160ms;
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+  --route-shift: 100%;
+  --route-leave-shift: -24%;
+  --sheet-shift: 100%;
+  --z-toast: 110;
+  --z-sheet: 100;
+  --shadow-none: none;
+  --radius-control: var(--radius-sm);
+  --radius-card: var(--radius-md);
+  --radius-sheet: var(--radius-lg);
+  --skeleton-bg: var(--surface-tint);
+  --skeleton-ink: var(--border);
+  --skeleton-radius: var(--radius-sm);
 }

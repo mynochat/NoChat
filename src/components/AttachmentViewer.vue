@@ -32,8 +32,23 @@ function onSave() { downloadDataUrl(props.dataUrl, displayName.value, mimeText.v
 function onShare() { void shareDataUrl(props.dataUrl, displayName.value, mimeText.value) }
 function onKey(e: KeyboardEvent) { if (e.key === 'Escape') emit('close') }
 
+/** 大图页长按/右键图片直接保存，省一步点击底部按钮。 */
+let imagePressTimer: number | undefined
+function startImagePress() {
+  if (!isPressSupported()) return
+  endImagePress()
+  imagePressTimer = window.setTimeout(() => { imagePressTimer = undefined; onSave() }, 600)
+}
+function endImagePress() {
+  if (imagePressTimer) { window.clearTimeout(imagePressTimer); imagePressTimer = undefined }
+}
+function isPressSupported(): boolean { return typeof window !== 'undefined' && props.isImage }
+
 onMounted(() => { if (typeof window !== 'undefined') window.addEventListener('keydown', onKey) })
-onUnmounted(() => { if (typeof window !== 'undefined') window.removeEventListener('keydown', onKey) })
+onUnmounted(() => {
+  endImagePress()
+  if (typeof window !== 'undefined') window.removeEventListener('keydown', onKey)
+})
 </script>
 
 <template>
@@ -46,7 +61,7 @@ onUnmounted(() => { if (typeof window !== 'undefined') window.removeEventListene
     </div>
 
     <div class="av__stage" @click.self="emit('close')">
-      <img v-if="isImage" class="av__image" :src="dataUrl" :alt="displayName" />
+      <img v-if="isImage" class="av__image" :src="dataUrl" :alt="displayName" @touchstart.passive="startImagePress" @touchmove.passive="endImagePress" @touchend.passive="endImagePress" @touchcancel.passive="endImagePress" @contextmenu.prevent="onSave" />
       <div v-else class="av__filecard">
         <span class="av__fileicon"><NcIcon name="file" :size="34" /></span>
         <span class="av__filename">{{ displayName }}</span>

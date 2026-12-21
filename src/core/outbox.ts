@@ -8,6 +8,10 @@ const OUTBOX_CAP = 300
 
 export type OutboxKind = 'event' | 'control' | 'self-sync'
 
+/** 已完成中继收下但等目标设备投递回执的消息，保持原事件 ID 定时重投。 */
+export const MAILBOX_REPUBLISH_MS = 60_000
+export const MAILBOX_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000
+
 export interface OutboxRecord {
   key: string
   kind: OutboxKind
@@ -17,6 +21,8 @@ export interface OutboxRecord {
   attempts: number
   nextAttemptAt: number
   token: string
+  /** 已收到至少一台设备的投递回执；仍继续低频重投，让同号其他设备补齐。 */
+  deliveredAt?: number
   updatedAt: number
 }
 

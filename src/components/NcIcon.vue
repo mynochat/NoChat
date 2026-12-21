@@ -80,6 +80,7 @@ const props = withDefaults(defineProps<{ name: IconName; size?: number | string 
 
 <template>
   <svg
+    class="nc-icon"
     :width="size" :height="size" viewBox="0 0 24 24" fill="none"
     stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"
     aria-hidden="true" focusable="false"
@@ -87,3 +88,8 @@ const props = withDefaults(defineProps<{ name: IconName; size?: number | string 
     <path v-for="(d, i) in ICON_PATHS[props.name]" :key="i" :d="d" />
   </svg>
 </template>
+
+<style scoped>
+/* P2-A：统一线性图标的盒模型；描边几何继续以 24 网格 / 1.5 描边为唯一真源。 */
+.nc-icon { display: inline-block; flex: 0 0 auto; vertical-align: middle; }
+</style>

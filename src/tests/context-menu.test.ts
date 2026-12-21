@@ -85,3 +85,33 @@ describe('聊天消息菜单 · 接线契约', () => {
     expect(chat).toContain('function closeTransMenu() { menuSeq++; transMenu.value = null }')
   })
 })
+
+describe('会话长按菜单 · 接线契约', () => {
+  const messages = read('src/views/MessagesView.vue')
+
+  it('会话行同时支持右键与长按，菜单定位仍走 placeContextMenu', () => {
+    for (const s of [
+      '@contextmenu.prevent="onConvContextMenu(c.pubkey, $event)"',
+      '@touchstart.passive="onConvTouchStart(c.pubkey, $event)"',
+      '@touchmove.passive="onConvTouchMove"',
+      '@touchend.passive="onConvTouchEnd"',
+      'placeContextMenu({',
+      'convMenuEl',
+    ]) expect(messages, s).toContain(s)
+  })
+
+  it('菜单真实落本机：标为未读 / 置顶 / 删除会话', () => {
+    for (const s of [
+      'function markUnread(', 'store.unread[id] = Math.max(1',
+      'function togglePin(', 'setConversationPref(id, { pinned: next })',
+      'function confirmDeleteConv(', 'delMessagesByConv(id)', 'clearChatDraft(id)',
+      'setConversationPref(id, { hidden: true }',
+    ]) expect(messages, s).toContain(s)
+  })
+
+  it('删除有二次确认，避免误删本机聊天记录', () => {
+    expect(messages).toContain('confirmDeleteId')
+    expect(messages).toContain('role="dialog" aria-modal="true"')
+    expect(messages).toContain('t(\'chatDetail.deleteTitle\')')
+  })
+})

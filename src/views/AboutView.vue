@@ -16,11 +16,10 @@ import { VERSION } from '../core/update'
 import { useI18n } from '../i18n/composables/useI18n'
 
 const router = useRouter()
-const { t, locale } = useI18n()
+const { t } = useI18n()
 
 const toast = ref('')
 
-const REPO_URL = 'https://github.com/mynochat/NoChat'
 /** 品牌页（欢迎页）地址：别人扫码/点开就能看到安装引导。 */
 const brandUrl = installUrl()
 const brandQr = ref('')
@@ -31,9 +30,9 @@ async function copyBrandUrl() {
     await navigator.clipboard.writeText(brandUrl)
     copiedUrl.value = true
     setTimeout(() => { copiedUrl.value = false }, 2200)
-    flash(t('about.repo.copied'))
+    flash('官网地址已复制')
   } catch {
-    flash(t('about.repo.copyFailed'))
+    flash('复制没成功，请手动复制')
   }
 }
 
@@ -53,15 +52,6 @@ async function shareBrand() {
 function flash(msg: string) {
   toast.value = msg
   setTimeout(() => { if (toast.value === msg) toast.value = '' }, 3000)
-}
-
-async function copyRepo() {
-  try {
-    await navigator.clipboard.writeText(REPO_URL)
-    flash(t('about.repo.copied'))
-  } catch {
-    flash(t('about.repo.copyFailed'))
-  }
 }
 
 // 2026-12-14 老板手机实测：以前这里 window.open 外部浏览器，那边是另一份存储、没有身份，
@@ -91,25 +81,10 @@ onMounted(() => {
           <span class="nc-cell__value">v{{ VERSION }}</span>
           <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
         </div>
-        <div class="nc-cell">
-          <NcIcon class="nc-cell__ico" name="shield-check" :size="20" />
-          <span class="nc-cell__label">{{ t('about.e2ee') }}</span>
-          <span class="nc-cell__value">{{ t('about.e2ee.desc') }}</span>
-          <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
-        </div>
-        <div class="nc-cell">
-          <NcIcon class="nc-cell__ico" name="file" :size="20" />
-          <span class="nc-cell__label">{{ t('about.license') }}</span>
-          <span class="nc-cell__value">MIT</span>
-          <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
-        </div>
-      </div>
-
-      <div class="nc-cellgrp">
-        <div class="nc-cell" role="button" tabindex="0" @click="copyRepo">
+        <div class="nc-cell" role="button" tabindex="0" @click="copyBrandUrl">
           <NcIcon class="nc-cell__ico" name="copy" :size="20" />
-          <span class="nc-cell__label">{{ t('about.repo') }}</span>
-          <span class="nc-cell__value">{{ t('about.repo.copyHint') }}</span>
+          <span class="nc-cell__label">官网</span>
+          <span class="nc-cell__value">{{ brandUrl }}</span>
           <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
         </div>
       </div>
@@ -121,9 +96,23 @@ onMounted(() => {
           <div class="a-brand__label">{{ t('about.share') }}</div>
           <div class="a-brand__url">{{ brandUrl }}</div>
           <div class="a-brand__acts">
-            <button class="nc-btn nc-btn--secondary nc-btn--sm" @click="copyBrandUrl">{{ copiedUrl ? t('about.repo.copied') : t('common.copy') }}</button>
+            <button class="nc-btn nc-btn--secondary nc-btn--sm" @click="copyBrandUrl">{{ copiedUrl ? '已复制' : t('common.copy') }}</button>
             <button class="nc-btn nc-btn--primary nc-btn--sm" @click="shareBrand">{{ t('about.share') }}</button>
           </div>
+        </div>
+      </div>
+
+      <!-- 技术说明保留在代码中，但用户侧不展示（P2-C）。 -->
+      <div v-if="false" class="nc-cellgrp" aria-hidden="true">
+        <div class="nc-cell">
+          <NcIcon class="nc-cell__ico" name="shield-check" :size="20" />
+          <span class="nc-cell__label">{{ t('about.e2ee') }}</span>
+          <span class="nc-cell__value">{{ t('about.e2ee.desc') }}</span>
+        </div>
+        <div class="nc-cell">
+          <NcIcon class="nc-cell__ico" name="file" :size="20" />
+          <span class="nc-cell__label">{{ t('about.license') }}</span>
+          <span class="nc-cell__value">MIT</span>
         </div>
       </div>
     </div>

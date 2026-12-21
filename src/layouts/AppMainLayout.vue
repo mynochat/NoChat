@@ -21,6 +21,14 @@ const totalUnread = computed(() => Object.values(store.unread || {}).reduce((n, 
 function badgeText(n: number) { return n > 99 ? '99+' : String(n) }
 const pane = computed(() => resolvePane(route.path, !!route.query.c))
 const title = computed(() => String((route.meta as Record<string, unknown>).title || ''))
+const ua = typeof navigator !== 'undefined' ? navigator.userAgent : ''
+const isIOS = /iPhone|iPad|iPod/i.test(ua) || (typeof navigator !== 'undefined' && /Macintosh/.test(ua) && (navigator as any).maxTouchPoints > 1)
+const routeKey = computed(() => route.fullPath)
+const routeTransitionName = computed(() => {
+  const meta = route.meta as Record<string, unknown>
+  if (meta.sheet === true || meta.dialog === true) return 'nc-sheet'
+  return isIOS ? 'nc-route-ios' : 'nc-route-fade'
+})
 const quickTabs = [
   { path: '/messages', label: '消息', key: 'messages', icon: 'message-square' },
   { path: '/contacts', label: '通讯录', key: 'contacts', icon: 'users' },
@@ -53,7 +61,7 @@ function goTab(path: string) {
   <PcShell v-if="isPc" :title="title" :aside="pane.aside">
     <template #rail><AppSideNav /></template>
     <template #list><AppListPane :list="pane.list" /></template>
-    <template #main><AppDetailPane /></template>
+    <template #main><Transition :name="routeTransitionName" mode="out-in"><AppDetailPane :key="routeKey" /></Transition></template>
     <template #aside><ChatAside v-if="pane.aside" /></template>
   </PcShell>
 
@@ -74,11 +82,11 @@ function goTab(path: string) {
       </button>
     </template>
     <template #list><AppListPane :list="pane.list" /></template>
-    <template #main><AppDetailPane /></template>
+    <template #main><Transition :name="routeTransitionName" mode="out-in"><AppDetailPane :key="routeKey" /></Transition></template>
   </TabletShell>
 
   <div v-else class="nc-shell">
-    <AppDetailPane />
+    <Transition :name="routeTransitionName" mode="out-in"><AppDetailPane :key="routeKey" /></Transition>
     <nav v-if="!hideTabbar" class="nc-tabbar">
       <button v-for="tab in tabs" :key="tab.path" type="button" class="nc-tab"
         :class="{ 'nc-tab--active': tabActive(tab.key) }" :aria-label="tab.label" @click="goTab(tab.path)">

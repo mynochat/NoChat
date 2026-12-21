@@ -621,6 +621,19 @@ export function callAvailable(): boolean {
   return typeof RTCPeerConnection !== 'undefined' && !!(navigator.mediaDevices?.getUserMedia)
 }
 
+/**
+ * P2-D：来电接听能力边界（只报告，不造入口）。
+ * - 原生壳：系统级全屏来电页由 callkeep 桥提供，Web 层不重复画假页面；
+ * - PWA：没有常驻进程/系统来电页，必须明确提示「打开应用接听」。
+ */
+export type CallAnswerSurface = 'native-fullscreen' | 'pwa-app'
+export function callAnswerSurface(): CallAnswerSurface {
+  return callkeepAvailable() ? 'native-fullscreen' : 'pwa-app'
+}
+export function incomingAnswerHint(): string {
+  return callkeepAvailable() ? '原生壳显示全屏来电页' : 'PWA 请打开应用接听'
+}
+
 
 
 

@@ -12,6 +12,7 @@ import * as db from '../core/db'
 import type { Contact, Message } from '../core/types'
 import { useI18n } from '../i18n/composables/useI18n'
 import { readPrivacyPrefs, PRIVACY_PREFS_EVENT } from '../core/privacy-prefs'
+import { formatMessageSummary, formatConversationTime } from '../core/attachment'
 
 const router = useRouter()
 const store = useAppStore()
@@ -76,8 +77,19 @@ const matchedMessages = computed(() => {
     .slice(0, 30)
 })
 
+// 文件单独成组：按文件名/正文匹配，不受「显示消息内容预览」影响（文件名不是聊天正文）。
+const matchedFiles = computed(() => {
+  if (!hasQuery.value) return []
+  return allMessages.value
+    .filter(m => m.type === 'file')
+    .filter(m => ((m.media?.fileName || m.plaintext || '') + ' ' + (m.plaintext || '')).toLowerCase().includes(q.value))
+    .sort((a, b) => b.ts - a.ts)
+    .slice(0, 30)
+})
+
 const nothing = computed(() =>
-  hasQuery.value && !matchedContacts.value.length && !matchedGroups.value.length && !matchedMessages.value.length
+  hasQuery.value && !matchedContacts.value.length && !matchedGroups.value.length &&
+  !matchedMessages.value.length && !matchedFiles.value.length
 )
 
 // 高亮：把命中片段切成 [{ text, hit }]，交给模板逐段渲染（不用 v-html）
@@ -110,21 +122,11 @@ function convLabel(id: string): string {
 }
 
 function timeOf(ts: number): string {
-  const d = new Date(ts)
-  const now = new Date()
-  const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
-  const sameDay = d.toDateString() === now.toDateString()
-  if (sameDay) return hm
-  const y = new Date(now.getTime() - 86400000)
-  if (d.toDateString() === y.toDateString()) return t('time.yesterday') + ' ' + hm
-  return `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  return formatConversationTime(ts, Date.now(), t('time.yesterday'))
 }
 
 function summaryOf(m: Message): string {
-  if (m.type === 'image') return t('chat.image.placeholder')
-  if (m.type === 'voice') return t('msg.summary.voice')
-  if (m.type === 'file') return t('chat.file.placeholder')
-  return m.plaintext || t('chat.msg.placeholder')
+  return formatMessageSummary(m, { translator: (key: string) => (t as (k: string) => string)(key) })
 }
 
 function openContact(c: Contact) { router.push('/contacts/' + c.pubkey) }
@@ -211,6 +213,18 @@ onUnmounted(() => {
             <div v-for="m in matchedMessages" :key="m.id" class="nc-cell nc-u-cursor" @click="openMessage(m)" role="button" tabindex="0">
               <span class="nc-cell__label nc-search__text">
                 <template v-for="(s, i) in segments(summaryOf(m))" :key="i"><b v-if="s.hit" class="nc-search__hit">{{ s.text }}</b><template v-else>{{ s.text }}</template></template>
+              </span>
+              <span class="nc-cell__value nc-search__meta">{{ convLabel(m.convId) }} · {{ timeOf(m.ts) }}</span>
+            </div>
+          </div>
+        </template>
+
+        <template v-if="matchedFiles.length">
+          <div class="nc-section-h">{{ t('msg.summary.file') }}（{{ matchedFiles.length }}）</div>
+          <div class="nc-cellgrp">
+            <div v-for="m in matchedFiles" :key="m.id" class="nc-cell nc-u-cursor" @click="openMessage(m)" role="button" tabindex="0">
+              <span class="nc-cell__label nc-search__text">
+                <template v-for="(s, i) in segments(m.media?.fileName || summaryOf(m))" :key="i"><b v-if="s.hit" class="nc-search__hit">{{ s.text }}</b><template v-else>{{ s.text }}</template></template>
               </span>
               <span class="nc-cell__value nc-search__meta">{{ convLabel(m.convId) }} · {{ timeOf(m.ts) }}</span>
             </div>

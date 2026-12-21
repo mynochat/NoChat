@@ -17,6 +17,7 @@ import NcIcon from '../components/NcIcon.vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAppStore } from '../stores/app'
 import { delMessagesByConv } from '../core/db'
+import { clearChatDraft } from '../core/attachment'
 import { useI18n } from '../i18n/composables/useI18n'
 
 const route = useRoute()
@@ -87,6 +88,7 @@ async function clearMessages() {
   busy.value = true
   try {
     await delMessagesByConv(convId.value)
+    clearChatDraft(convId.value)
     await store.loadMessages(convId.value)
     msgCount.value = 0
     sheet.value = ''
@@ -103,6 +105,9 @@ async function deleteAndExit() {
   busy.value = true
   try {
     await delMessagesByConv(convId.value)
+    clearChatDraft(convId.value)
+    delete store.unread[convId.value]
+    await setConversationPref(convId.value, { hidden: true } as ConversationPrefs)
     await store.loadMessages(convId.value)
     msgCount.value = 0
     sheet.value = ''

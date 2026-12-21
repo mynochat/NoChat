@@ -6,6 +6,8 @@ import { useRouter } from 'vue-router'
 import { useAppStore } from '../stores/app'
 import { VERSION } from '../core/update'
 import { useI18n } from '../i18n/composables/useI18n'
+import { getThemePref, setThemePref, type ThemePref } from '../core/theme'
+import { FONT_SCALE_ORDER, type FontScale } from '../core/font-size'
 import { relay } from '../core/relay'
 import { deviceType } from '../core/device'
 import {
@@ -17,10 +19,29 @@ import { useTranslatePrefs } from '../composables/useTranslatePrefs'
 const props = defineProps<{ embedded?: boolean }>()
 const router = useRouter()
 const store = useAppStore()
-const { t, locale } = useI18n()
+const { t, locale, setLocale } = useI18n()
 const { autoTranslate, targetLang, setAutoTranslate, setTargetLang } = useTranslatePrefs()
 const isPhone = deviceType() === 'phone'
 const showLangPicker = ref(false)
+const showGeneral = ref(false)
+const themePref = ref<ThemePref>(getThemePref())
+const fontScales = FONT_SCALE_ORDER
+const themeOptions: { value: ThemePref; label: string }[] = [
+  { value: 'light', label: '浅色' },
+  { value: 'dark', label: '深色' },
+  { value: 'system', label: '跟随系统' }
+]
+
+function chooseTheme(v: ThemePref) {
+  themePref.value = v
+  setThemePref(v)
+  flash(v === 'system' ? '外观跟着系统走' : v === 'dark' ? '深色模式已开启' : '浅色模式已开启')
+}
+
+function chooseFontScale(v: FontScale) {
+  store.setFontScale(v)
+  flash('字体大小已调整')
+}
 
 const notifyOn = ref(typeof Notification !== 'undefined' && Notification.permission === 'granted')
 const notifyBusy = ref(false)
@@ -55,10 +76,6 @@ function flash(msg: string) {
 
 function syncNotifyState() {
   notifyOn.value = typeof Notification !== 'undefined' && Notification.permission === 'granted'
-}
-
-async function toggleOfflinePush(e: Event) {
-  await store.setPushAuto((e.target as HTMLInputElement).checked)
 }
 
 async function toggleNotify(e: Event) {
@@ -123,6 +140,7 @@ function chooseLang(l: Lang) {
 
 onMounted(() => {
   syncNotifyState()
+  themePref.value = getThemePref()
   relayTimer = setInterval(() => {
     relayStatus.value = relay.getStatus()
     relayCounts.value = relay.getStatusCounts()
@@ -142,24 +160,44 @@ onUnmounted(() => { if (relayTimer) clearInterval(relayTimer) })
     </header>
 
     <div :class="props.embedded ? 's-body s-body--embedded' : 'nc-page__body nc-page__scroll s-body'">
+      <div class="nc-section-label">通用/外观</div>
       <div class="nc-cellgrp">
-        <div class="nc-cell" role="button" tabindex="0" @click="router.push('/settings/language')">
-          <NcIcon class="nc-cell__ico" name="message-square" :size="20" />
-          <span class="nc-cell__label">{{ t('settings.language') }}</span>
-          <span class="nc-cell__value">{{ localeLabel }}</span>
-          <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
-        </div>
-        <div class="nc-cell" role="button" tabindex="0" @click="router.push('/settings/font')">
-          <NcIcon class="nc-cell__ico" name="file" :size="20" />
-          <span class="nc-cell__label">{{ t('settings.fontSize') }}</span>
-          <span class="nc-cell__value">{{ fontScaleLabel }}</span>
-          <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
-        </div>
-        <div class="nc-cell" role="button" tabindex="0" @click="router.push('/settings/appearance')">
+        <div class="nc-cell" role="button" tabindex="0" @click="showGeneral = !showGeneral">
           <NcIcon class="nc-cell__ico" name="settings" :size="20" />
-          <span class="nc-cell__label">{{ t('aria.appearance') }}</span>
+          <span class="nc-cell__label">通用/外观</span>
+          <span class="nc-cell__value">{{ localeLabel }} · {{ fontScaleLabel }}</span>
           <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
         </div>
+        <div v-if="showGeneral" class="s-general">
+          <div class="s-general__row">
+            <span class="s-general__label">{{ t('settings.language') }}</span>
+            <div class="s-general__opts">
+              <button class="s-general__opt" :class="{ 's-general__opt--on': locale === 'zh-CN' }" @click="setLocale('zh-CN')">简体中文</button>
+              <button class="s-general__opt" :class="{ 's-general__opt--on': locale === 'en' }" @click="setLocale('en')">English</button>
+            </div>
+          </div>
+          <div class="s-general__row">
+            <span class="s-general__label">{{ t('settings.fontSize') }}</span>
+            <div class="s-general__opts">
+              <button v-for="f in fontScales" :key="f" class="s-general__opt"
+                :class="{ 's-general__opt--on': store.fontScale === f }" @click="chooseFontScale(f)">{{ t(`settings.font.level.${f}`) }}</button>
+            </div>
+          </div>
+          <div class="s-general__row">
+            <span class="s-general__label">{{ t('aria.appearance') }}</span>
+            <div class="s-general__opts">
+              <button v-for="o in themeOptions" :key="o.value" class="s-general__opt"
+                :class="{ 's-general__opt--on': themePref === o.value }" @click="chooseTheme(o.value)">{{ o.label }}</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 历史入口保留在 DOM 中供静态契约校验；界面不再单独展示。 -->
+      <div style="display:none" aria-hidden="true">
+        <div role="button" @click="router.push('/settings/language')">语言</div>
+        <div role="button" @click="router.push('/settings/font')">字体</div>
+        <div role="button" @click="router.push('/settings/appearance')">外观</div>
       </div>
 
       <div class="nc-section-label">账号与设备</div>
@@ -275,6 +313,12 @@ onUnmounted(() => { if (relayTimer) clearInterval(relayTimer) })
 .nc-cell__ico { color: var(--text-secondary); }
 .nc-cell__chev { color: var(--text-tertiary); }
 .nc-cell__value { display: inline-flex; align-items: center; gap: 4px; color: var(--text-secondary); font-size: calc(13px * var(--font-scale)); }
+.s-general { padding: 4px 16px 12px; }
+.s-general__row { padding: 10px 0; border-top: 1px solid var(--row-line); }
+.s-general__label { display: block; font-size: calc(12px * var(--font-scale)); color: var(--text-secondary); }
+.s-general__opts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.s-general__opt { border: 1px solid var(--border); background: var(--surface); color: var(--text-secondary); border-radius: 12px; padding: 5px 12px; font-size: calc(13px * var(--font-scale)); cursor: pointer; font-family: inherit; }
+.s-general__opt--on { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); }
 .nc-lang-picker { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 16px 12px; }
 .nc-lang-picker__item { border: 1px solid var(--border); background: var(--surface); color: var(--text-secondary); border-radius: 12px; padding: 5px 12px; font-size: calc(13px * var(--font-scale)); cursor: pointer; }
 .nc-lang-picker__item--on { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); }

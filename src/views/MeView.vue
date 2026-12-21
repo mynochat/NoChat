@@ -17,15 +17,6 @@ const myBio = ref('')
 const myAvatar = ref('')
 const displayNC = computed(() => store.myNC)
 
-// 离线提醒入口已下沉设置页；这里仅保留真实开关状态，界面不展示。
-const pushOn = computed(() => store.pushAuto)
-const pushBusy = ref(false)
-async function togglePush() {
-  if (pushBusy.value) return
-  pushBusy.value = true
-  try { await store.setPushAuto(!pushOn.value) } finally { pushBusy.value = false }
-}
-
 function loadMyProfile() {
   if (!store.myPub) return
   getProfile(store.myPub).then(p => {
@@ -53,6 +44,10 @@ onActivated(loadMyProfile)
           <div class="nc-profile-hero__name">{{ myName || t('me.title') }}</div>
           <div class="nc-profile-hero__id">{{ displayNC ? `${t('me.nc.label')} · ${displayNC}` : myBio }}</div>
         </div>
+        <span class="nc-profile-hero__qr" role="button" tabindex="0" :aria-label="t('me.myQr')"
+          @click.stop="router.push('/me/qr')">
+          <NcIcon name="qr-code" :size="22" />
+        </span>
       </div>
 
       <div class="nc-cellgrp nc-u-mt-3">
@@ -97,17 +92,16 @@ onActivated(loadMyProfile)
 
 <style scoped>
 /* 我页直接承载全部设置；不再折叠到单独的“设置”入口。 */
-.nc-profile-hero { border: 1px solid var(--border); border-radius: 12px; }
+.nc-profile-hero { display: flex; align-items: center; gap: 12px; border: 1px solid var(--border); border-radius: 12px; }
+.nc-profile-hero .nc-avatar--lg { flex: none; }
+.nc-profile-hero__meta { flex: 1; min-width: 0; }
 .nc-profile-hero__name { font-size: calc(16px * var(--font-scale)); }
-.nc-profile-hero__id { font-size: calc(12px * var(--font-scale)); }
+.nc-profile-hero__id { font-size: calc(12px * var(--font-scale)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nc-profile-hero__qr { flex: none; width: 38px; height: 38px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--border); border-radius: 10px; color: var(--text-secondary); cursor: pointer; }
+.nc-profile-hero__qr:hover { color: var(--primary); border-color: var(--primary); }
 .nc-cellgrp .nc-cell { min-height: 52px; font-size: calc(15px * var(--font-scale)); }
 .nc-me__settings { margin-top: var(--space-3); }
 .nc-cell__ico { color: var(--text-secondary); }
 .nc-cell__value { color: var(--text-secondary); font-size: calc(13px * var(--font-scale)); }
-.nc-push-cell { display: flex; align-items: center; }
-.nc-push-switch { width: 44px; height: 26px; margin-left: auto; padding: 0; border: 0; border-radius: 13px; background: var(--border-strong); cursor: pointer; position: relative; transition: background 0.2s; flex: none; }
-.nc-push-switch.is-on { background: var(--primary); }
-.nc-push-switch__dot { position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: left 0.2s; }
-.nc-push-switch.is-on .nc-push-switch__dot { left: 21px; }
 </style>
 

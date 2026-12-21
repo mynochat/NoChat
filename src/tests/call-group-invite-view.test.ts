@@ -6,6 +6,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 
 const h = vi.hoisted(() => ({
   callback: null as ((invite: any) => void) | null,
+  listener: null as (() => void) | null,
   pending: null as any,
   clear: vi.fn()
 }))
@@ -15,8 +16,15 @@ vi.mock('../core/call-group', () => ({
     h.callback = cb
     return () => { if (h.callback === cb) h.callback = null }
   }),
+  onGroupInvites: vi.fn((cb: () => void) => {
+    h.listener = cb
+    return () => { if (h.listener === cb) h.listener = null }
+  }),
   getPendingGroupInvite: vi.fn(() => h.pending),
-  clearPendingGroupInvite: h.clear
+  getPendingGroupInvites: vi.fn(() => (h.pending ? [h.pending] : [])),
+  findGroupInvite: vi.fn(() => h.pending),
+  clearPendingGroupInvite: vi.fn((invite?: any) => { h.pending = null; h.clear(invite) }),
+  declineGroupInvite: vi.fn(async (invite?: any) => { h.pending = null; h.clear(invite); return true })
 }))
 vi.mock('../stores/app', () => ({
   useAppStore: () => ({

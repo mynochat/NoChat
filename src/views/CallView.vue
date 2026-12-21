@@ -24,6 +24,9 @@ import {
   type GroupCallState,
 } from '../core/call-group'
 import CallGroupInvite from '../components/CallGroupInvite.vue'
+// P2-D：可选能力用命名空间调用，旧 mock 只导出部分函数时也不会炸。
+import * as callCore from '../core/call'
+import * as groupCore from '../core/call-group'
 
 const route = useRoute()
 const router = useRouter()
@@ -35,6 +38,16 @@ const convId = computed(() => String(route.params.convId || ''))
 const isVideo = ref(String(route.query.video || '') === '1')
 /** 被叫接听后跳进来：会话已在 App.vue 的 acceptIncoming 建立，本页不再发 offer。 */
 const isIncoming = computed(() => String(route.query.incoming || '') === '1')
+/** 群来电：从 CallGroupInvite 带 sid/from 进来，必须沿用同一会话接听。 */
+const isGroupIncoming = computed(() => isGroup.value && isIncoming.value && String(route.query.groupInvite || '') === '1')
+const groupInviteSid = computed(() => String(route.query.sid || ''))
+const groupInviteFrom = computed(() => String(route.query.from || ''))
+const answerHint = computed(() => {
+  if (typeof callCore.callAnswerSurface !== 'function') return 'PWA 请打开应用接听'
+  return callCore.callAnswerSurface() === 'native-fullscreen'
+    ? '原生壳显示全屏来电页'
+    : 'PWA 请打开应用接听'
+})
 /** convId 命中本地群记录 → 走多人 mesh；否则完全沿用原 1:1 路径。 */
 const group = computed(() => store.groupList.find(g => g.id === convId.value))
 const isGroup = computed(() => !!group.value)
@@ -290,12 +303,21 @@ async function startGroupFlow() {
   if (!g) return
   if (!callAvailable()) { applyState('error'); flash('当前环境不支持群通话'); return }
 
+  const invite = isGroupIncoming.value && groupInviteSid.value && typeof groupCore.findGroupInvite === 'function'
+    ? groupCore.findGroupInvite(groupInviteSid.value, convId.value)
+    : null
+
   const others = g.members.filter(m => m.pubkey !== store.myPub)
   const callable = others.map(m => ({
     edPub: m.pubkey,
-    xPub: contactOf(m.pubkey)?.profile?.xpub || '',
+    xPub: contactOf(m.pubkey)?.profile?.xpub || (m.pubkey === groupInviteFrom.value ? invite?.fromXPub || '' : ''),
     name: nameOf(m.pubkey)
   })).filter(p => !!p.xPub)
+
+  // 邀请者不在本地群成员表时，仍用邀请信令里的 xPub 建一条真实连接。
+  if (invite && !callable.some(p => p.edPub === invite.fromPub) && invite.fromXPub) {
+    callable.unshift({ edPub: invite.fromPub, xPub: invite.fromXPub, name: invite.name || nameOf(invite.fromPub) })
+  }
 
   const skipped = others.length - callable.length
   if (skipped > 0) flash(`${skipped} 位成员还没公开加密公钥，已跳过`)
@@ -304,7 +326,13 @@ async function startGroupFlow() {
   const invited = callable.slice(0, MAX_GROUP_SIZE - 1)
   if (callable.length > MAX_GROUP_SIZE - 1) flash(`群通话最多 ${MAX_GROUP_SIZE} 人，已邀请前 ${MAX_GROUP_SIZE - 1} 位成员`)
 
-  const ok = await startGroupCall({ groupId: convId.value, participants: invited, video: isVideo.value })
+  const ok = await startGroupCall({
+    groupId: convId.value,
+    participants: invited,
+    video: invite?.video ?? isVideo.value,
+    sid: invite?.sid || groupInviteSid.value || undefined,
+    invite: invite || undefined
+  })
   if (!ok) { applyState('error'); flash('群通话启动失败，请检查麦克风/摄像头权限'); return }
   rebuildGroupTiles()
   await nextTick(bindGroupMedia)
@@ -449,27 +477,30 @@ onUnmounted(() => {
         <button class="call__retry-btn" type="button" @click="retry">重拨</button>
         <button class="call__retry-btn call__retry-btn--primary" type="button" @click="sendBookMsg">发消息预约</button>
       </div>
+      <div v-if="isIncoming" class="call__answer-hint">{{ answerHint }}</div>
     </div>
 
-    <!-- 操作条 -->
+    <!-- 操作条：微信式图标 + 可见文字，状态一眼可读 -->
     <div class="call__acts">
-      <button class="call__btn" :class="{ 'call__btn--on': !muted }" :aria-label="t('call.mute')" @click="toggleMute">
-        <NcIcon v-if="!muted" name="mic" :size="24" />
-        <NcIcon v-else name="mic-off" :size="24" />
+      <button class="call__btn" :class="{ 'call__btn--on': !muted }" :aria-label="muted ? '取消静音' : '静音'" @click="toggleMute">
+        <span class="call__btn-ico"><NcIcon v-if="!muted" name="mic" :size="24" /><NcIcon v-else name="mic-off" :size="24" /></span>
+        <span class="call__btn-label">{{ muted ? '取消静音' : '静音' }}</span>
       </button>
-      <button class="call__btn" :class="{ 'call__btn--on': speakerOn }" :aria-label="t('call.speaker')" @click="toggleSpeaker">
-        <NcIcon v-if="speakerOn" name="volume-2" :size="24" />
-        <NcIcon v-else name="volume-x" :size="24" />
+      <button class="call__btn" :class="{ 'call__btn--on': speakerOn }" :aria-label="speakerOn ? '免提' : '听筒'" @click="toggleSpeaker">
+        <span class="call__btn-ico"><NcIcon v-if="speakerOn" name="volume-2" :size="24" /><NcIcon v-else name="volume-x" :size="24" /></span>
+        <span class="call__btn-label">{{ speakerOn ? '免提' : '听筒' }}</span>
       </button>
-      <button v-if="isVideo" class="call__btn" :class="{ 'call__btn--on': flipped }" :aria-label="t('call.flip')" @click="toggleFlip">
-        <NcIcon name="video" :size="24" />
+      <button v-if="isVideo" class="call__btn" :class="{ 'call__btn--on': flipped }" aria-label="摄像头" @click="toggleFlip">
+        <span class="call__btn-ico"><NcIcon name="video" :size="24" /></span>
+        <span class="call__btn-label">摄像头</span>
       </button>
-      <button class="call__btn call__btn--switch" :aria-label="isVideo ? '切到语音' : '切到视频'" @click="switchMode">
-        <NcIcon v-if="isVideo" name="video-off" :size="24" />
-        <NcIcon v-else name="video" :size="24" />
+      <button class="call__btn call__btn--switch" :aria-label="isVideo ? '切到语音' : '摄像头'" @click="switchMode">
+        <span class="call__btn-ico"><NcIcon v-if="isVideo" name="video-off" :size="24" /><NcIcon v-else name="video" :size="24" /></span>
+        <span class="call__btn-label">{{ isVideo ? '语音' : '摄像头' }}</span>
       </button>
-      <button class="call__btn call__btn--hang" :aria-label="t('call.hangup')" @click="hangup">
-        <NcIcon name="phone-off" :size="24" />
+      <button class="call__btn call__btn--hang" aria-label="挂断" @click="hangup">
+        <span class="call__btn-ico"><NcIcon name="phone-off" :size="24" /></span>
+        <span class="call__btn-label">挂断</span>
       </button>
     </div>
 
@@ -518,7 +549,7 @@ onUnmounted(() => {
 .call__name { font-size: calc(19px * var(--font-scale)); font-weight: 600; }
 .call__sub { font-size: calc(13px * var(--font-scale)); color: rgba(255, 255, 255, 0.82); margin-top: 4px; }
 .call__avatar {
-  width: 118px; height: 118px; border-radius: 50%; overflow: hidden;
+  width: 132px; height: 132px; border-radius: 24px; overflow: hidden;
   background: var(--primary-soft); display: flex; align-items: center; justify-content: center;
 }
 .call__avatar img { width: 100%; height: 100%; object-fit: cover; }
@@ -534,23 +565,33 @@ onUnmounted(() => {
 .call__retry-btn { min-width: 112px; height: 40px; border: 1px solid var(--border-strong); border-radius: 20px; background: var(--surface); color: var(--text-secondary); font-size: calc(14px * var(--font-scale)); cursor: pointer; }
 .call__retry-btn--primary { border-color: var(--primary); background: var(--primary); color: var(--on-primary); }
 .call__acts {
-  flex: 0 0 104px; height: 104px;
-  display: flex; align-items: center; justify-content: center; gap: 26px;
+  flex: 0 0 116px; min-height: 116px;
+  display: flex; align-items: center; justify-content: center; gap: 18px;
   background: var(--surface);
   border-top: 1px solid var(--row-line);
-  padding-bottom: var(--safe-bottom);
+  padding: 6px 10px calc(6px + var(--safe-bottom));
 }
 .call__btn {
-  width: 56px; height: 56px; flex: none;
-  display: flex; align-items: center; justify-content: center;
-  border: 0; border-radius: 50%;
-  background: var(--primary-soft); color: var(--text);
+  width: 62px; flex: none;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  border: 0; background: transparent; color: var(--text-secondary);
   cursor: pointer;
 }
-.call__btn svg { width: 24px; height: 24px; }
-.call__btn--on { background: var(--primary); color: var(--on-primary); }
-.call__btn--hang { background: var(--danger); color: var(--on-danger); }
-.call__btn--switch { background: var(--surface-2, var(--primary-soft)); }
+.call__btn-ico {
+  width: 52px; height: 52px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--primary-soft); color: var(--text);
+}
+.call__btn-label { font-size: calc(11px * var(--font-scale)); color: var(--text-secondary); white-space: nowrap; }
+.call__btn--on .call__btn-ico { background: var(--primary); color: var(--on-primary); }
+.call__btn--hang .call__btn-ico { background: var(--danger); color: var(--on-danger); }
+.call__btn--switch .call__btn-ico { background: var(--surface-2, var(--primary-soft)); }
+.call__answer-hint {
+  position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%);
+  padding: 4px 10px; border-radius: 12px;
+  background: var(--surface-tint); color: var(--text-secondary);
+  font-size: calc(11px * var(--font-scale)); white-space: nowrap;
+}
 .call--video .call__acts { border-top-color: var(--border); }
 .call__toast {
   position: absolute; left: 50%; bottom: 130px; transform: translateX(-50%);
