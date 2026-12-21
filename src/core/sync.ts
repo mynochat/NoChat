@@ -13,17 +13,18 @@ import {
   getIdentity, listContacts, getContact, putContact, delContact,
   listGroups, getGroup, putGroup, delGroup, delMessagesByConv,
   listRelays, putRelay, getMsgBackupEnabled, setMsgBackupEnabled,
-  listDevices, saveDevices, getDeviceId,
+  listDevices, saveDevices, getDeviceId, getProfile, putProfile, getKV, setKV,
   getSyncRev, setSyncRev, maxSyncRev, getPendingSyncOps, savePendingSyncOps, setLastSyncAt,
   putMessage, listMessages, listMessagesByClientId, markSeen, bumpSeqFloor
 } from './db'
-import { encryptFor, decryptFrom } from './crypto'
-import { buildSignedEvent } from './events'
+import { encryptFor, decryptFrom, verify } from './crypto'
+import { buildSignedEvent, profileCanonical } from './events'
 import { EVENT_KIND } from './types'
 import type {
-  WireEvent, Contact, Group, DeviceInfo, Message, MessageType,
+  WireEvent, Contact, Group, DeviceInfo, Message, MessageType, Profile,
   SyncOp, SyncSnapshot, SyncSettingKey, SelfSyncPacket, SelfSyncMsg, SelfSyncNote
 } from './types'
+import { saveMyProfileSnapshot } from './profile-cache'
 import { DIST_EVENT_KIND, POST_PLAINTEXT_MAX_BYTES, SHARD_MAX_BYTES, tag } from './distributed-constants'
 import { relay } from './relay'
 import { getThemePref, setThemePref } from './theme'
@@ -198,6 +199,7 @@ async function receiveSelfSyncSerial(ev: WireEvent): Promise<Message | null> {
     media: body.media
       ? { mime: body.media.mime, dataUrl: body.media.dataUrl, durationMs: body.media.durationMs, fileName: body.media.fileName, cipher: p.orig?.content }
       : undefined,
+    location: body.location ? { ...body.location } : undefined,
     ciphertext: p.orig?.content || '',
     ts, status: 'sent',
     seq: typeof body.seq === 'number' ? body.seq : undefined,
@@ -233,6 +235,7 @@ function opKey(op: SyncOp): string {
     case 'group': return 'group:' + (op.act === 'put' ? op.entry.id : op.id)
     case 'setting': return 'setting:' + op.key
     case 'device': return 'device:' + op.entry.id
+    case 'profile': return 'profile'
     default: return 'other'
   }
 }
@@ -275,6 +278,9 @@ export function enqueueSync(op: SyncOp, opts: { immediate?: boolean } = {}): voi
 /** 组装全量快照（新设备首次接入 / 离线太久补拉）。 */
 export async function buildSnapshot(): Promise<SyncSnapshot> {
   const device = await myDeviceId()
+  const id = await getIdentity()
+  const profile = id ? await getProfile(id.edPubHex) : undefined
+  const cover = await getKV<string>('circle-cover').catch(() => '')
   return {
     op: 'snapshot',
     contacts: await listContacts(),
@@ -282,9 +288,11 @@ export async function buildSnapshot(): Promise<SyncSnapshot> {
     settings: {
       theme: getThemePref(),
       msgBackupEnabled: await getMsgBackupEnabled(),
-      relays: await listRelays()
+      relays: await listRelays(),
+      circleCover: typeof cover === 'string' ? cover : ''
     },
     devices: await listDevices(),
+    profile,
     rev: await maxSyncRev(),
     device
   }
@@ -373,6 +381,9 @@ export async function receiveSyncPacket(packet: SyncPacketLike): Promise<boolean
       return mergeSetting(packet)
     case 'device':
       return mergeDevice(packet)
+    case 'profile':
+      if (packet.device === myDevice) return false
+      return mergeProfile(packet)
     case 'snapshot':
       if (packet.device === myDevice) return false
       return applySnapshot(packet)
@@ -532,7 +543,31 @@ export async function mergeSetting(op: Extract<SyncOp, { op: 'setting' }>): Prom
     }
     return changed
   }
+  if (op.key === 'circleCover') {
+    const v = typeof op.value === 'string' && op.value.startsWith('data:image/') ? op.value : ''
+    if (!v) return false
+    const cur = await getKV<string>('circle-cover').catch(() => '')
+    if (cur === v) return false
+    await setKV('circle-cover', v)
+    return true
+  }
   return false
+}
+
+/** 本人资料合并：验签 + updatedAt 大者赢；让手机改的头像/昵称同步到 PC/平板。 */
+export async function mergeProfile(op: Extract<SyncOp, { op: 'profile' }>): Promise<boolean> {
+  const entry = op.entry
+  if (!entry || typeof entry.pubkey !== 'string' || typeof entry.sig !== 'string') return false
+  try {
+    if (!(await verify(entry.pubkey, entry.sig, profileCanonical(entry)))) return false
+  } catch { return false }
+  const local = await getProfile(entry.pubkey)
+  if (local && (local.updatedAt || 0) >= (entry.updatedAt || 0)) return false
+  if (!(await shouldAcceptSync('profile', op.rev, op.device))) return false
+  await putProfile(entry)
+  await saveMyProfileSnapshot({ displayName: entry.displayName, avatar: entry.avatar, bio: entry.bio })
+  await setSyncRev('profile', op.rev)
+  return true
 }
 
 /** 设备清单合并：同一设备取 rev 大者的 status（移出不可被旧数据"复活"）。 */
@@ -597,6 +632,12 @@ export async function applySnapshot(snap: SyncSnapshot): Promise<boolean> {
   if (Array.isArray(settings.relays)) {
     if (await mergeSetting({ op: 'setting', key: 'relays', value: settings.relays, rev: snap.rev || Date.now(), device: dev })) changed = true
   }
+  if (typeof settings.circleCover === 'string' && settings.circleCover.startsWith('data:image/')) {
+    if (await mergeSetting({ op: 'setting', key: 'circleCover', value: settings.circleCover, rev: snap.rev || Date.now(), device: dev })) changed = true
+  }
+  if (snap.profile) {
+    if (await mergeProfile({ op: 'profile', entry: snap.profile, rev: snap.rev || snap.profile.updatedAt || Date.now(), device: dev })) changed = true
+  }
   await setLastSyncAt(Date.now())
   return changed
 }
@@ -644,7 +685,16 @@ export function syncGroupDel(id: string): void {
   })
 }
 
-/** 设置变更（theme / msgBackupEnabled / relays）。 */
+/** 本人资料变更：同步给同号其他端（手机改头像/昵称，PC 立即跟随）。 */
+export function syncProfilePut(entry: Profile): void {
+  const rev = Number(entry.updatedAt) || Date.now()
+  void myDeviceId().then(device => {
+    void setSyncRev('profile', rev)
+    enqueueSync({ op: 'profile', entry, rev, device })
+  })
+}
+
+/** 设置变更（theme / msgBackupEnabled / relays / circleCover）。 */
 export function syncSetting(key: SyncSettingKey, value: any): void {
   const rev = Date.now()
   void myDeviceId().then(device => {

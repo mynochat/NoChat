@@ -10,16 +10,20 @@ describe('P2-C 设置与通知入口收敛', () => {
     expect(me).toContain("@click.stop=\"router.push('/me/qr')\"")
   })
 
-  it('语言/字体/外观收敛到通用/外观，历史入口仅隐藏保留', () => {
+  it('通用/外观恢复三项平铺：语言 / 字体大小 / 外观，不再折叠', () => {
     const s = read('src/views/SettingsView.vue')
     expect(s).toContain('通用/外观')
-    expect(s).toContain('showGeneral')
-    expect(s).toContain('FONT_SCALE_ORDER')
-    expect(s).toContain('chooseTheme')
-    const hidden = s.slice(s.indexOf('style="display:none"'))
+    expect(s).not.toContain('showGeneral')
     for (const p of ['/settings/language', '/settings/font', '/settings/appearance']) {
-      expect(hidden).toContain(`router.push('${p}')`)
+      expect(s).toContain(`router.push('${p}')`)
     }
+  })
+
+  it('设置页不再出现通用/外观折叠开关，三项直接平铺', () => {
+    const s = read('src/views/SettingsView.vue')
+    expect(s).not.toContain('showGeneral')
+    expect(s).not.toContain('s-general__opt')
+    for (const p of ["/settings/language", '/settings/font', '/settings/appearance']) expect(s).toContain(p)
   })
 
   it('PC 设置不再重复外观分区', () => {

@@ -21,7 +21,7 @@ describe('发现页（#1044）', () => {
   it('#1045 封面头像边显示用户昵称（资料昵称，缺省为「我」）', () => {
     const c = readFileSync('src/views/CircleView.vue', 'utf8')
     expect(c).toContain('class="c-cover__name">{{ myName }}')
-    expect(c).toContain('myName.value = (prof?.displayName')
+    expect(c).toContain('prof?.displayName || snap?.displayName')
     expect(c).toContain('.c-cover__name')
   })
   it('#1050 封面可更换：换封面按钮+文件选择+压缩存 IndexedDB+启动读回', () => {

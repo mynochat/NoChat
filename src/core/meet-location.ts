@@ -85,19 +85,26 @@ async function fetchJson(url: string, timeoutMs = 6000): Promise<any> {
 
 /** 读取设备定位并解析成四级区域；失败时抛错，由 UI 保留手动选择。 */
 export async function locateCurrentArea(): Promise<CoarseArea> {
+  const place = await locateCurrentPlace()
+  if (!place.area.area) throw new Error('unmapped-area')
+  return place.area
+}
+
+/** 聊天发送位置：返回真实经纬度 + 可读地区名。只有用户点「发送位置」才会调用。 */
+export async function locateCurrentPlace(): Promise<{ lat: number; lng: number; area: CoarseArea; name: string }> {
   const pos = await currentPosition()
   const lat = Number(pos.coords?.latitude)
   const lon = Number(pos.coords?.longitude)
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) throw new Error('invalid-position')
-
   let data: any = null
   try {
     data = await fetchJson(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=zh`)
   } catch { /* fallback */ }
   if (!data) {
-    data = await fetchJson(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&accept-language=zh-CN&zoom=10`)
+    try { data = await fetchJson(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&accept-language=zh-CN&zoom=10`) } catch { data = null }
   }
   const area = coarseAreaFromReverse(data)
-  if (!area.area) throw new Error('unmapped-area')
-  return area
+  const fallback = `${lat.toFixed(5)}, ${lon.toFixed(5)}`
+  const name = area.area || fallback
+  return { lat, lng: lon, area, name }
 }

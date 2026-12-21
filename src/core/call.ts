@@ -88,10 +88,11 @@ export interface MissedCall {
   direction: 'in' | 'out'
 }
 let outgoingTimer: ReturnType<typeof setTimeout> | null = null
+let offerRetryTimer: ReturnType<typeof setInterval> | null = null
 let prewarmPc: RTCPeerConnection | null = null
 
 // P0-2：iceServers 缓存（避免每次 newPeerConnection 都 await IndexedDB）。
-let cachedIceServers: RTCIceServer[] = [{ urls: 'stun:stun.l.google.com:19302' }]
+let cachedIceServers: RTCIceServer[] = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.qq.com:3478' }, { urls: 'stun:stun.miwifi.com:3478' }]
 
 /** 刷新 iceServers（启动时调一次；用户在设置页改 TURN 后调一次）。 */
 export async function refreshIceServers(): Promise<void> {
@@ -108,6 +109,7 @@ async function reportQuality(pc: RTCPeerConnection) {
 
 function clearOutgoingTimer() {
   if (outgoingTimer) { clearTimeout(outgoingTimer); outgoingTimer = null }
+  if (offerRetryTimer) { clearInterval(offerRetryTimer); offerRetryTimer = null }
 }
 
 /** 记一条未接来电（双方各记各的，打开 App 后消息列表可见，一键回拨）。 */
@@ -147,7 +149,7 @@ export function prewarmIce(): void {
   if (!callAvailable() || prewarmPc) return
   void refreshIceServers() // P0-2：预热时刷新
   try {
-    prewarmPc = newPeerConnection()
+    prewarmPc = newPeerConnection(false)
     // 无媒体 offer，只为触发 ICE 收集
     prewarmPc.createDataChannel('prewarm')
     void prewarmPc.createOffer().then(async o => {
@@ -276,13 +278,34 @@ async function publishSignal(sig: Signal): Promise<boolean> {
   // V080-call-04 / F1：在第一个 await 前捕获目标；endCall/rejectIncoming 之后会同步 reset() 清空 peer。
   const target = peer
   if (!target) return false
+  const ev = await buildSignalEvent(sig, target)
+  return ev ? sendSignalEvent(ev) : false
+}
+
+async function buildSignalEvent(sig: Signal, target: CallPeer | null = peer): Promise<WireEvent | null> {
+  if (!target) return null
   const id = await getIdentity()
-  if (!id) return false
-  if (!(await ensureRelay())) return false
+  if (!id) return null
+  if (!(await ensureRelay())) return null
   const content = await encryptFor(target.xPub, JSON.stringify(sig))
-  const ev = await buildSignedEvent(id.edSeedHex, id.edPubHex, EVENT_KIND.CALL_SIGNAL,
+  return buildSignedEvent(id.edSeedHex, id.edPubHex, EVENT_KIND.CALL_SIGNAL,
     [[TAGS.recipient, target.edPub], [TAGS.shard, sig.sid], [TAGS.version, '1']], content)
-  return relay.publish(ev)
+}
+
+async function sendSignalEvent(ev: WireEvent): Promise<boolean> {
+  // 信令不能只写进 socket 就丢：优先等中继 OK，失败用同一 event id 重投，接收端按 id 去重。
+  for (let i = 0; i < 3; i++) {
+    try {
+      const ackFn = (relay as unknown as { publishWithAck?: (e: WireEvent, ms?: number) => Promise<{ status?: string }> }).publishWithAck
+      if (typeof ackFn === 'function') {
+        const ack = await ackFn.call(relay, ev, 900)
+        if (ack && (ack.status === 'delivered' || ack.status === 'unconfirmed')) return true
+      }
+      if (relay.publish(ev)) return true
+    } catch { /* 下一轮重试 */ }
+    await new Promise(r => setTimeout(r, 180 + i * 220))
+  }
+  return false
 }
 
 /** 等待 ICE 收集完成（有超时兜底，避免弱网卡死）。 */
@@ -304,27 +327,48 @@ function waitIce(connection: RTCPeerConnection, ms = 4000): Promise<void> {
   })
 }
 
-function newPeerConnection(): RTCPeerConnection {
-  // P0-2：异步获取合并后的 iceServers（STUN 池 + 用户自填 TURN）。
-  // newPeerConnection 本身是同步的——这里改成由调用方先 await getIceServers 再传入。
-  // 为了最小改动：保持函数签名同步，在内部用缓存的 iceServers（首次调用后生效）。
+function newPeerConnection(enableSignal = true): RTCPeerConnection {
   const conn = new RTCPeerConnection({ iceServers: cachedIceServers })
+  const markConnected = () => {
+    if (currentState === 'connecting' || currentState === 'connected') {
+      clearOutgoingTimer()
+      if (currentState !== 'connected') {
+        setState('connected')
+        void reportQuality(conn)
+      }
+    }
+  }
   conn.onicecandidate = (e) => {
-    if (e.candidate && peer) {
+    if (enableSignal && e.candidate && peer) {
       void publishSignal({ t: 'ice', sid: mySession, candidate: e.candidate.toJSON() })
     }
   }
   conn.oniceconnectionstatechange = () => {
-    if (conn.iceConnectionState === 'connected') {
-      setState('connected')
-      void reportQuality(conn) // P0-2：连上后读 getStats，通知 UI 显示质量徽标
+    const st = conn.iceConnectionState
+    if (st === 'connected' || (st as string) === 'completed') { markConnected(); return }
+    if (st === 'failed') { clearOutgoingTimer(); setState(currentState === 'connected' ? 'ended' : 'error'); return }
+    if (st === 'disconnected') {
+      setTimeout(() => {
+        if (conn.iceConnectionState === 'disconnected' && currentState === 'connected') setState('ended')
+      }, 4000)
     }
-    else if (conn.iceConnectionState === 'failed' || conn.iceConnectionState === 'disconnected') {
-      if (currentState === 'connected') setState('ended')
+  }
+  conn.onconnectionstatechange = () => {
+    const st = conn.connectionState
+    if (st === 'connected') markConnected()
+    else if (st === 'failed' || st === 'closed') {
+      if (currentState === 'connecting' || currentState === 'connected') {
+        clearOutgoingTimer()
+        setState(currentState === 'connected' ? 'ended' : 'error')
+      }
     }
   }
   conn.ontrack = (e) => {
-    remoteStream = e.streams[0]
+    if (e.streams && e.streams[0]) remoteStream = e.streams[0]
+    else {
+      if (!remoteStream) remoteStream = new MediaStream()
+      try { remoteStream.addTrack(e.track) } catch { /* noop */ }
+    }
     remoteHandler?.(remoteStream)
   }
   return conn
@@ -332,11 +376,7 @@ function newPeerConnection(): RTCPeerConnection {
 
 /** 收到通话信令：只处理发给本机、且 kind 为 CALL_SIGNAL 的事件。 */
 async function handleCallSignal(ev: WireEvent): Promise<boolean> {
-  if (ev.id) {
-    if (seenCallSignalIds.has(ev.id)) return false
-    seenCallSignalIds.add(ev.id)
-    if (seenCallSignalIds.size > 512) { const first = seenCallSignalIds.values().next().value; if (first) seenCallSignalIds.delete(first) }
-  }
+  if (seenCallSignalIds.has(ev.id)) return false
   const id = await getIdentity()
   if (!id || ev.pub === id.edPubHex) return false // 自己发的，忽略
   if (ev.kind !== EVENT_KIND.CALL_SIGNAL) return false
@@ -344,6 +384,11 @@ async function handleCallSignal(ev: WireEvent): Promise<boolean> {
   if (to !== id.edPubHex) return false
   let sig: Signal
   try { sig = JSON.parse(await decryptFrom(id.xSeedHex, ev.content)) } catch { return false }
+  // 只有成功解密并识别为通话信令后才记入去重，启动早期身份未就绪时不能把重投的 offer 永久吞掉。
+  if (ev.id) {
+    seenCallSignalIds.add(ev.id)
+    if (seenCallSignalIds.size > 512) { const first = seenCallSignalIds.values().next().value; if (first) seenCallSignalIds.delete(first) }
+  }
 
   if (sig.t === 'offer') {
     // 同一会话的新 offer = 通话中切换语音/视频的重协商，不是新来电。
@@ -356,10 +401,14 @@ async function handleCallSignal(ev: WireEvent): Promise<boolean> {
         setVideoMode(!!sig.video)
         const answer = await pc.createAnswer()
         await pc.setLocalDescription(answer)
-        await waitIce(pc)
         await publishSignal({ t: 'answer', sid: mySession, sdp: JSON.stringify(pc.localDescription) })
         return true
       } catch { setState('error'); return false }
+    }
+    // 同会话重复 offer（主叫没收到 answer 重发）：还在响铃就只刷新 SDP，不重复弹来电。
+    if (!pc && pendingOfferSdp && sig.sid === mySession) {
+      pendingOfferSdp = sig.sdp
+      return true
     }
     // 正在通话中：直接拒接新来电（不覆盖当前会话）
     if (currentState === 'connecting' || currentState === 'connected') {
@@ -455,11 +504,15 @@ export async function startOutgoing(opts: { video: boolean; peer: CallPeer }): P
   for (const track of localStream.getTracks()) pc.addTrack(track, localStream)
   const offer = await pc.createOffer()
   await pc.setLocalDescription(offer)
-  await waitIce(pc)
-  const ok = await publishSignal({ t: 'offer', sid: mySession, sdp: JSON.stringify(pc.localDescription), fromXPub: id.xPubHex, video: opts.video })
+  const offerEvent = await buildSignalEvent({ t: 'offer', sid: mySession, sdp: JSON.stringify(pc.localDescription), fromXPub: id.xPubHex, video: opts.video })
+  const ok = offerEvent ? await sendSignalEvent(offerEvent) : false
   if (!ok) { setState('error'); return false }
-  // 层 0：主叫超时检测——30 秒无 answer 自动结束，UI 给出「预约通话」建议。
+  // 层 0：主叫超时检测——30 秒无 answer 自动结束；期间每 3.5 秒用同一事件重发 offer（接收端按 ev.id 去重）。
   clearOutgoingTimer()
+  if (offerEvent) offerRetryTimer = setInterval(() => {
+    if (currentState !== 'connecting') { clearOutgoingTimer(); return }
+    try { relay.publish(offerEvent) } catch { /* 下一轮 */ }
+  }, 3500)
   outgoingTimer = setTimeout(() => {
     if (currentState === 'connecting') {
       const peerPub = peer?.edPub || ''
@@ -499,7 +552,6 @@ export async function acceptIncoming(): Promise<boolean> {
     pendingCandidates = []
     const answer = await pc.createAnswer()
     await pc.setLocalDescription(answer)
-    await waitIce(pc)
     const ok = await publishSignal({ t: 'answer', sid: mySession, sdp: JSON.stringify(pc.localDescription) })
     if (!ok) { setState('error'); return false }
     pendingOfferSdp = ''
@@ -608,6 +660,7 @@ export function endCall(): void {
 
 export function reset(emitIdle = true) {
   clearOutgoingTimer()
+  if (offerRetryTimer) { clearInterval(offerRetryTimer); offerRetryTimer = null }
   try { localStream?.getTracks().forEach(t => t.stop()) } catch { /* noop */ }
   try { pc?.close() } catch { /* noop */ }
   pc = null; localStream = null; remoteStream = null; peer = null; mySession = ''

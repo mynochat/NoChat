@@ -68,6 +68,8 @@ const status = ref<CallState>(getState())
 const toast = ref('')
 const localVideo = ref<HTMLVideoElement | null>(null)
 const remoteVideo = ref<HTMLVideoElement | null>(null)
+const remoteAudio = ref<HTMLAudioElement | null>(null)
+const audioBlocked = ref(false)
 
 // 群通话网格状态：每个远端一格，stream 一到就挂到对应的 video/audio 元素上。
 interface GroupTile { edPub: string; name: string; avatar: string; stream: MediaStream | null }
@@ -163,6 +165,17 @@ function applyState(s: CallState) {
   }
 }
 
+function tryPlay(el: HTMLMediaElement | null): void {
+  if (!el) return
+  const ret = el.play?.()
+  if (ret && typeof ret.catch === 'function') {
+    ret.then(() => { audioBlocked.value = false }).catch(() => { audioBlocked.value = true })
+  }
+}
+function enableRemoteAudio(): void {
+  tryPlay(remoteAudio.value)
+  tryPlay(remoteVideo.value)
+}
 function bindStreams() {
   if (localVideo.value) {
     const s = getLocalStream()
@@ -170,7 +183,14 @@ function bindStreams() {
   }
   if (remoteVideo.value) {
     const s = getRemoteStream()
-    if (s) remoteVideo.value.srcObject = s
+    if (s) { remoteVideo.value.srcObject = s; tryPlay(remoteVideo.value) }
+  }
+  if (remoteAudio.value) {
+    const s = getRemoteStream()
+    if (s && remoteAudio.value.srcObject !== s) {
+      remoteAudio.value.srcObject = s
+      tryPlay(remoteAudio.value)
+    }
   }
 }
 
@@ -368,7 +388,13 @@ onMounted(async () => {
   offVideo = onVideoMode(v => { isVideo.value = v; void nextTick(bindStreams) })
   offQuality = onCallQuality(q => { callQuality.value = q })
   offLocal = onLocalStream(s => { if (localVideo.value && s) localVideo.value.srcObject = s })
-  offRemote = onRemoteStream(s => { if (remoteVideo.value && s) remoteVideo.value.srcObject = s })
+  offRemote = onRemoteStream(s => {
+    if (remoteVideo.value && s) { remoteVideo.value.srcObject = s; tryPlay(remoteVideo.value) }
+    if (remoteAudio.value && s) {
+      if (remoteAudio.value.srcObject !== s) remoteAudio.value.srcObject = s
+      tryPlay(remoteAudio.value)
+    }
+  })
 
   if (isIncoming.value) {
     // 被叫：会话已在 App.vue 接听时建好，只回填状态与流
@@ -461,6 +487,7 @@ onUnmounted(() => {
 
       <!-- 语音：竖排头像 + 名字 + 状态 -->
       <template v-else>
+        <audio ref="remoteAudio" class="call__remote-audio" autoplay playsinline />
         <div class="call__avatar">
           <img v-if="peerAvatar" :src="peerAvatar" alt="" />
           <span v-else class="call__avatar-ph">{{ peerName.slice(0, 1) }}</span>
@@ -472,6 +499,9 @@ onUnmounted(() => {
         </div>
       </template>
 
+      <button v-if="audioBlocked" type="button" class="call__audio-tap" @click.stop="enableRemoteAudio">
+        <NcIcon name="volume-2" :size="16" /> 点击开启通话声音
+      </button>
       <!-- CALL-13/14：未接通或结束后可重拨 / 发消息预约；文案直写中文 -->
       <div v-if="showRetry" class="call__retry">
         <button class="call__retry-btn" type="button" @click="retry">重拨</button>
@@ -644,4 +674,7 @@ onUnmounted(() => {
 .call__group-hint { text-align: center; color: var(--muted); font-size: calc(13px * var(--font-scale)); padding-bottom: 28px; }
 .fade-enter-active, .fade-leave-active { transition: opacity 0.2s; }
 .fade-enter-from, .fade-leave-to { opacity: 0; }
+
+.call__remote-audio { position: absolute; width: 0; height: 0; opacity: 0; pointer-events: none; }
+.call__audio-tap { position: absolute; left: 50%; bottom: 118px; transform: translateX(-50%); z-index: 4; display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border: 1px solid rgba(255,255,255,.28); border-radius: 999px; background: rgba(20,26,38,.82); color: #fff; font-family: inherit; font-size: calc(13px * var(--font-scale)); cursor: pointer; }
 </style>

@@ -36,7 +36,7 @@
         {
           "id": 4258412,
           "name": "NoChat-0.8.16-Setup-x64.exe.blockmap",
-          "deleted": false
+          "deleted": true
         },
         {
           "id": 4258411,
@@ -51,12 +51,12 @@
         {
           "id": 4260468,
           "name": "NoChat-0.8.17-Setup-x64.exe.blockmap",
-          "deleted": false
+          "deleted": true
         },
         {
           "id": 4260492,
           "name": "NoChat-0.8.17-Setup-x64.exe",
-          "deleted": false
+          "deleted": true
         }
       ]
     },
@@ -71,6 +71,21 @@
         {
           "id": 4265766,
           "name": "NoChat-0.8.18-Setup-x64.exe.blockmap",
+          "deleted": false
+        }
+      ]
+    },
+    "v0.8.19": {
+      "release_id": 1490268,
+      "assets": [
+        {
+          "id": 4270856,
+          "name": "NoChat-0.8.19-Setup-x64.exe",
+          "deleted": false
+        },
+        {
+          "id": 4270858,
+          "name": "NoChat-0.8.19-Setup-x64.exe.blockmap",
           "deleted": false
         }
       ]

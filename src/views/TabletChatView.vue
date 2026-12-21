@@ -14,10 +14,19 @@ import { compressImage } from '../core/image'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '../stores/app'
 import * as db from '../core/db'
-import type { Message, Contact, Group } from '../core/types'
+import { mapTilePrimary, mapTileFallback, openMapUrl, formatCoord } from '../core/location-map'
+import type { Message, Contact, Group, LocationPayload } from '../core/types'
 
 const store = useAppStore()
 const router = useRouter()
+function mapSrc(loc: LocationPayload): string { return mapTilePrimary(loc) }
+function onMapError(e: Event, loc: LocationPayload) {
+  const img = e.target as HTMLImageElement | null
+  if (!img || img.dataset.fallback === '1') return
+  img.dataset.fallback = '1'; img.src = mapTileFallback(loc)
+}
+function openLocation(loc: LocationPayload) { try { window.open(openMapUrl(loc), '_blank', 'noopener,noreferrer') } catch { /* ignore */ } }
+function coordText(loc: LocationPayload): string { return formatCoord(loc) }
 const logoSrc = (window as unknown as { __NC_LOGO__?: string }).__NC_LOGO__
   || (import.meta.env.BASE_URL + 'nc-logo-vector.svg')
 
@@ -650,8 +659,18 @@ onUnmounted(() => {
             </span>
             <div class="nc-msg__body">
               <div v-if="m.from !== store.myPub && activeGroup" class="nc-msg__sender">{{ active?.name }}</div>
+              <button v-if="m.location" type="button" class="nc-bubble tc__location" @click="openLocation(m.location)">
+                <span class="nc-location__map">
+                  <img :src="mapSrc(m.location)" alt="" loading="lazy" @error="onMapError($event, m.location!)" />
+                  <span class="nc-location__pin"><NcIcon name="location" :size="20" /></span>
+                </span>
+                <span class="nc-location__meta">
+                  <span class="nc-location__name">{{ m.location.name || m.plaintext }}</span>
+                  <span class="nc-location__coord">{{ coordText(m.location) }}</span>
+                </span>
+              </button>
               <button
-                v-if="m.type === 'image' && m.media?.dataUrl"
+                v-else-if="m.type === 'image' && m.media?.dataUrl"
                 type="button"
                 class="nc-bubble tc__imgbtn"
                 @click="openAttachment(m)"
@@ -1031,4 +1050,12 @@ onUnmounted(() => {
   color: var(--text-tertiary); text-align: center;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+
+.tc__location { display: flex; flex-direction: column; width: 220px; padding: 0 !important; overflow: hidden; text-align: left; cursor: pointer; }
+.nc-location__map { position: relative; display: block; width: 100%; height: 110px; background: linear-gradient(135deg, #dbe8f7, #c7d9ee); overflow: hidden; }
+.nc-location__map img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.nc-location__pin { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -60%); width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: rgba(47,111,237,.95); color: #fff; box-shadow: 0 4px 12px rgba(0,0,0,.25); }
+.nc-location__meta { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; color: inherit; }
+.nc-location__name { font-size: calc(14px * var(--font-scale)); font-weight: 600; }
+.nc-location__coord { font-size: calc(11px * var(--font-scale)); opacity: .72; }
 </style>

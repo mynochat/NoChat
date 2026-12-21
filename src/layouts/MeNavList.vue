@@ -1,11 +1,12 @@
 <script setup lang="ts">
 // 「我」列表列（PC/平板）：资料头 + 二级页入口。
 // 与手机 /me 页共用同一份 store，不重复请求；头像/昵称读本机 profile。
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import NcIcon from '../components/NcIcon.vue'
 import { useAppStore } from '../stores/app'
 import { getProfile } from '../core/db'
+import { readMyProfileSnapshot } from '../core/profile-cache'
 
 const store = useAppStore()
 const router = useRouter()
@@ -20,15 +21,28 @@ function go(path: string) {
 }
 
 async function loadProfile() {
+  const snap = await readMyProfileSnapshot()
+  if (snap) {
+    myAvatar.value = snap.avatar || myAvatar.value
+    myName.value = snap.displayName.trim() || myName.value || '我'
+  }
   if (!store.myPub) return
   try {
     const p = await getProfile(store.myPub)
-    myAvatar.value = p?.avatar || ''
-    myName.value = p?.displayName || '我'
+    myAvatar.value = p?.avatar || myAvatar.value
+    myName.value = p?.displayName || myName.value || '我'
   } catch { /* 还没资料 */ }
 }
 
-onMounted(loadProfile)
+onMounted(() => {
+  void loadProfile()
+  window.addEventListener('nochat:profile-updated', loadProfile)
+  window.addEventListener('nochat:sync-applied', loadProfile)
+})
+onUnmounted(() => {
+  window.removeEventListener('nochat:profile-updated', loadProfile)
+  window.removeEventListener('nochat:sync-applied', loadProfile)
+})
 // 资料编辑回来刷新列表头，不重建整个壳
 watch(() => route.path, p => { if (p === '/me' || p.startsWith('/profile')) void loadProfile() })
 </script>

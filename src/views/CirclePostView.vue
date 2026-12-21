@@ -87,26 +87,44 @@ async function onPick(e: Event) {
 }
 
 const FULL_BUDGET = 360 * 1024
-const THUMB_BUDGET = 12 * 1024
+// 9 张图都要把缩略图塞进同一条 160KiB 加密正文，单张缩略图压到 ≤6KiB，避免 9 图时整帖超限。
+const THUMB_BUDGET = 6 * 1024
 
-/** 自动压缩工具：原图压到长边 1080 / ≤360KiB，缩略图压到长边 360 / ≤12KiB；两者都失败才提示。 */
+function readAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader()
+    r.onload = () => resolve(String(r.result || ''))
+    r.onerror = () => reject(new Error('读取失败'))
+    r.readAsDataURL(file)
+  })
+}
+
+/** 自动压缩工具：原图压到长边 1080 / ≤360KiB，缩略图压到长边 360 / ≤6KiB；解码失败时保留原图预览，至少不吞图。 */
 async function shrink(file: File): Promise<Pic> {
-  if (!/^image\//.test(file.type)) throw new Error('非图片文件')
+  // 某些手机相册返回的 File.type 为空串：不再用 MIME 直接拒绝，交给图片解码判断。
+  const looksImage = !file.type || /^image\//i.test(file.type) || /\.(jpe?g|png|webp|gif|heic|heif|bmp)$/i.test(file.name || '')
+  if (!looksImage) throw new Error('非图片文件')
   compressing.value = file.name || '图片'
   try {
     const full = await compressImageToBudget(file, {
       maxEdge: 1080, minEdge: 480, quality: 0.78, budgetBytes: FULL_BUDGET
     })
-    if (!full.dataUrl.startsWith('data:image/')) throw new Error('压缩失败')
     const thumb = await compressImageToBudget(file, {
-      maxEdge: 360, minEdge: 160, quality: 0.58, budgetBytes: THUMB_BUDGET
+      maxEdge: 360, minEdge: 96, quality: 0.58, budgetBytes: THUMB_BUDGET
     })
+    if (!full.dataUrl.startsWith('data:image/')) throw new Error('压缩失败')
+    const thumbUrl = thumb.dataUrl.startsWith('data:image/') ? thumb.dataUrl : full.dataUrl
     return {
       src: full.dataUrl,
-      thumb: thumb.dataUrl.startsWith('data:image/') ? thumb.dataUrl : full.dataUrl,
+      thumb: thumbUrl,
       size: full.bytes, w: full.width || 1080, h: full.height || 1080,
       q: await circleMediaQ(full.dataUrl)
     }
+  } catch (err) {
+    // 浏览器解不了（如部分 Android 的 HEIC）时退到原始 dataURL：先让预览与其他功能可用，不静默丢图。
+    const raw = await readAsDataUrl(file)
+    if (!raw.startsWith('data:image/')) throw err
+    return { src: raw, thumb: raw, size: raw.length, w: 0, h: 0, q: await circleMediaQ(raw) }
   } finally {
     compressing.value = ''
   }
@@ -165,11 +183,17 @@ async function saveMine(
     likes: [],
     comments: []
   }
-  // 老缓存可能含大图 dataUrl：逐条压成缩略图并缩短保留量，避免 9 图发布时配额失败。
+  // 老缓存可能含大图 dataUrl：只规范 src，绝不能把 blobQ 哈希写进 img.src；media 元数据保留，
+  // 否则缩略图丢失后无法再按 blobQ 回解原图。
   const compact = list.slice(0, 29).map((p: any) => ({
     ...p,
-    imgs: Array.isArray(p.imgs) ? p.imgs.map((im: any) => ({ ...im, src: im.src && im.src.length > 32_000 ? (im.art || '') : im.src })) : [],
-    media: undefined
+    imgs: Array.isArray(p.imgs) ? p.imgs.map((im: any, idx: number) => {
+      const src = typeof im?.src === 'string' && im.src.startsWith('data:image/')
+        ? im.src
+        : (typeof p?.media?.[idx]?.thumb === 'string' && p.media[idx].thumb.startsWith('data:image/') ? p.media[idx].thumb : '')
+      return { ...im, src }
+    }) : [],
+    media: Array.isArray(p.media) ? p.media : undefined
   }))
   const nextList = [post, ...compact].slice(0, 30)
   try {

@@ -8,7 +8,7 @@ describe('圈子图片自动压缩与预览', () => {
     const post = read('src/views/CirclePostView.vue')
     expect(post).toContain("import { compressImageToBudget } from '../core/image'")
     expect(post).toContain('const FULL_BUDGET = 360 * 1024')
-    expect(post).toContain('const THUMB_BUDGET = 12 * 1024')
+    expect(post).toContain('const THUMB_BUDGET = 6 * 1024')
     expect(post).toContain('thumb: x.thumb')
     expect(post).toContain('v-if="compressing"')
   })

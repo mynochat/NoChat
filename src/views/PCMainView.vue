@@ -25,7 +25,8 @@ import * as db from '../core/db'
 import { compressImage } from '../core/image'
 import { readMyProfileSnapshot, saveMyProfileSnapshot } from '../core/profile-cache'
 import { useI18n } from '../i18n/composables/useI18n'
-import type { Message, Contact } from '../core/types'
+import { mapTilePrimary, mapTileFallback, openMapUrl, formatCoord } from '../core/location-map'
+import type { Message, Contact, LocationPayload } from '../core/types'
 
 /** logo 与 App / 欢迎页同一约定：外壳可覆盖，否则用内置圆标 */
 const logoSrc = (window as unknown as { __NC_LOGO__?: string }).__NC_LOGO__
@@ -33,6 +34,14 @@ const logoSrc = (window as unknown as { __NC_LOGO__?: string }).__NC_LOGO__
 
 const store = useAppStore()
 const router = useRouter()
+function mapSrc(loc: LocationPayload): string { return mapTilePrimary(loc) }
+function onMapError(e: Event, loc: LocationPayload) {
+  const img = e.target as HTMLImageElement | null
+  if (!img || img.dataset.fallback === '1') return
+  img.dataset.fallback = '1'; img.src = mapTileFallback(loc)
+}
+function openLocation(loc: LocationPayload) { try { window.open(openMapUrl(loc), '_blank', 'noopener,noreferrer') } catch { /* ignore */ } }
+function coordText(loc: LocationPayload): string { return formatCoord(loc) }
 const route = useRoute()
 const { t } = useI18n()
 const activePath = computed(() => {
@@ -593,12 +602,7 @@ function call(kind: 'voice' | 'video') {
 
 watch(() => store.messages.map(m => m.id).join(','), () => { void scrollBottom() })
 
-onMounted(async () => {
-  window.addEventListener('keydown', onScreenshotShortcut)
-  const desktop = (window as unknown as { nochatDesktop?: { onScreenshotShortcut?: (cb: () => void) => () => void } }).nochatDesktop
-  offScreenshotShortcut = desktop?.onScreenshotShortcut?.(() => { void captureScreen() }) || null
-  await store.refresh()
-  await loadLast()
+async function reloadMyProfile() {
   const snap = await readMyProfileSnapshot()
   if (snap) {
     myAvatar.value = snap.avatar
@@ -612,6 +616,25 @@ onMounted(async () => {
       if (prof) await saveMyProfileSnapshot({ displayName: myName.value, avatar: myAvatar.value, bio: prof.bio || '' })
     } catch { /* 没资料就用本机快照 */ }
   }
+}
+function onProfileUpdated() { void reloadMyProfile() }
+function onSyncApplied() { void reloadMyProfile() }
+
+onMounted(async () => {
+  window.addEventListener('keydown', onScreenshotShortcut)
+  window.addEventListener('nochat:profile-updated', onProfileUpdated)
+  window.addEventListener('nochat:sync-applied', onSyncApplied)
+  const desktop = (window as unknown as { nochatDesktop?: { onScreenshotShortcut?: (cb: () => void) => () => void } }).nochatDesktop
+  offScreenshotShortcut = desktop?.onScreenshotShortcut?.(() => { void captureScreen() }) || null
+  const snap = await readMyProfileSnapshot()
+  if (snap) {
+    myAvatar.value = snap.avatar
+    myName.value = (snap.displayName || '').trim() || '我'
+  }
+  void reloadMyProfile()
+  await store.refresh()
+  await loadLast()
+  await reloadMyProfile()
   const first = store.contactList[0]?.pubkey
     || store.groupList[0]?.id
     || store.SELF_CONV
@@ -619,6 +642,8 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
+  window.removeEventListener('nochat:profile-updated', onProfileUpdated)
+  window.removeEventListener('nochat:sync-applied', onSyncApplied)
   if (toastTimer) clearTimeout(toastTimer)
   viewer.value = null
   window.removeEventListener('keydown', onScreenshotShortcut)
@@ -780,7 +805,17 @@ onUnmounted(() => {
             <div class="nc-msg__body">
               <div v-if="m.from === store.myPub" class="nc-msg__sender nc-msg__sender--self">{{ myName || '我' }}</div>
               <div v-else class="nc-msg__sender">{{ title }}</div>
-              <div v-if="m.type === 'text'" class="nc-bubble">{{ m.plaintext }}</div>
+              <button v-if="m.location" type="button" class="nc-bubble pc-location" @click="openLocation(m.location)">
+                <span class="nc-location__map">
+                  <img :src="mapSrc(m.location)" alt="" loading="lazy" @error="onMapError($event, m.location!)" />
+                  <span class="nc-location__pin"><NcIcon name="location" :size="20" /></span>
+                </span>
+                <span class="nc-location__meta">
+                  <span class="nc-location__name">{{ m.location.name || m.plaintext }}</span>
+                  <span class="nc-location__coord">{{ coordText(m.location) }}</span>
+                </span>
+              </button>
+              <div v-else-if="m.type === 'text'" class="nc-bubble">{{ m.plaintext }}</div>
               <div v-else-if="m.type === 'emoji'" class="nc-bubble nc-bubble--emoji">{{ m.plaintext }}</div>
               <button v-else-if="m.type === 'image'" type="button" class="nc-bubble nc-bubble--image nc-bubble--attachment" @click="openAttachment(m)">
                 <img v-if="m.media?.dataUrl" :src="m.media.dataUrl" alt="图片消息" />
@@ -1130,4 +1165,12 @@ onUnmounted(() => {
   .pc-list { flex-basis: 320px; }
   .pc-info { flex-basis: 300px; }
 }
+
+.pc-location { display: flex; flex-direction: column; width: 210px; padding: 0 !important; overflow: hidden; text-align: left; cursor: pointer; }
+.nc-location__map { position: relative; display: block; width: 100%; height: 100px; background: linear-gradient(135deg, #dbe8f7, #c7d9ee); overflow: hidden; }
+.nc-location__map img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.nc-location__pin { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -60%); width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: rgba(47,111,237,.95); color: #fff; box-shadow: 0 4px 12px rgba(0,0,0,.25); }
+.nc-location__meta { display: flex; flex-direction: column; gap: 2px; padding: 7px 10px; color: inherit; }
+.nc-location__name { font-size: calc(13px * var(--font-scale)); font-weight: 600; }
+.nc-location__coord { font-size: calc(10px * var(--font-scale)); opacity: .72; }
 </style>

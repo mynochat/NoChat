@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import NcEmptyState from '../components/NcEmptyState.vue'
-import { locateCurrentArea } from '../core/meet-location'
+import { locateCurrentPlace } from '../core/meet-location'
+import { mapTilePrimary, mapTileFallback, openMapUrl, formatCoord } from '../core/location-map'
 import NcIcon from '../components/NcIcon.vue'
 import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAppStore } from '../stores/app'
 import { compressImage } from '../core/image'
 import { getGroupRoles, requestGroupJoin, type GroupRoles, type GroupInviteInfo } from '../core/group'
-import type { Message, Contact } from '../core/types'
+import type { Message, Contact, LocationPayload } from '../core/types'
 import { useI18n } from '../i18n/composables/useI18n'
 
 const store = useAppStore()
@@ -280,13 +281,24 @@ function toggleVoiceMode() {
 
 async function shareLocation() {
   try {
-    const area = await locateCurrentArea()
-    if (!area.area) throw new Error('empty-area')
-    await store.send(gid.value, { type: 'text', text: t('chat.tools.locationShare', { area: area.area }) })
+    const place = await locateCurrentPlace()
+    await store.send(gid.value, {
+      type: 'text',
+      text: t('chat.tools.locationShare', { area: place.name }),
+      location: { lat: place.lat, lng: place.lng, name: place.name }
+    })
     showTools.value = false
     await scrollBottom(true)
   } catch { flash(t('meet.setup.locateFail')) }
 }
+function mapSrc(loc: LocationPayload): string { return mapTilePrimary(loc) }
+function onMapError(e: Event, loc: LocationPayload) {
+  const img = e.target as HTMLImageElement | null
+  if (!img || img.dataset.fallback === '1') return
+  img.dataset.fallback = '1'; img.src = mapTileFallback(loc)
+}
+function openLocation(loc: LocationPayload) { try { window.open(openMapUrl(loc), '_blank', 'noopener,noreferrer') } catch { /* ignore */ } }
+function coordText(loc: LocationPayload): string { return formatCoord(loc) }
 
 async function onImage(e: Event) {
   const input = e.target as HTMLInputElement
@@ -514,7 +526,17 @@ onUnmounted(() => {
         <span class="nc-avatar nc-avatar--sm">{{ memberName(m.from).slice(0,1) }}</span>
         <div class="nc-msg__body">
           <div v-if="m.from !== store.myPub" class="nc-msg__sender">{{ memberName(m.from) }}</div>
-          <div v-if="m.type === 'text'" class="nc-bubble">{{ m.plaintext }}</div>
+          <button v-if="m.location" type="button" class="nc-bubble nc-location" @click="openLocation(m.location)">
+            <span class="nc-location__map">
+              <img :src="mapSrc(m.location)" alt="" loading="lazy" @error="onMapError($event, m.location!)" />
+              <span class="nc-location__pin"><NcIcon name="location" :size="20" /></span>
+            </span>
+            <span class="nc-location__meta">
+              <span class="nc-location__name">{{ m.location.name || m.plaintext }}</span>
+              <span class="nc-location__coord">{{ coordText(m.location) }}</span>
+            </span>
+          </button>
+          <div v-else-if="m.type === 'text'" class="nc-bubble">{{ m.plaintext }}</div>
           <div v-else-if="m.type === 'emoji'" class="nc-bubble nc-bubble--emoji">{{ m.plaintext }}</div>
           <div v-else-if="m.type === 'image'" class="nc-bubble nc-bubble--image">
             <img v-if="m.media?.dataUrl" :src="m.media.dataUrl" :alt="t('group.chat.imageAlt')" /><span v-else>{{ t('group.chat.imagePlaceholder') }}</span>
@@ -587,14 +609,6 @@ onUnmounted(() => {
             <button type="button" class="nc-compose__tool" @click="shareLocation">
               <span class="nc-compose__toolicon"><NcIcon name="location" :size="26" /></span>
               <span>{{ t('chat.tools.location') }}</span>
-            </button>
-            <button type="button" class="nc-compose__tool" @click="router.push('/add-friend/no'); showTools = false">
-              <span class="nc-compose__toolicon"><NcIcon name="user-plus" :size="26" /></span>
-              <span>{{ t('friend.add.title') }}</span>
-            </button>
-            <button type="button" class="nc-compose__tool" @click="router.push('/search'); showTools = false">
-              <span class="nc-compose__toolicon"><NcIcon name="search" :size="26" /></span>
-              <span>{{ t('common.search') }}</span>
             </button>
           </div>
         </div>
@@ -775,5 +789,15 @@ onUnmounted(() => {
   background: var(--border-strong, var(--border)); cursor: pointer;
 }
 .nc-compose__dot.is-on { width: 14px; border-radius: 3px; background: var(--text-secondary); }
+
+.nc-location { display: flex; flex-direction: column; width: min(220px, 64vw); padding: 0 !important; overflow: hidden; text-align: left; cursor: pointer; }
+.nc-location__map { position: relative; display: block; width: 100%; height: 110px; background: linear-gradient(135deg, #dbe8f7, #c7d9ee); overflow: hidden; }
+.nc-location__map img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.nc-location__pin { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -60%); width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: rgba(47,111,237,.95); color: #fff; box-shadow: 0 4px 12px rgba(0,0,0,.25); }
+.nc-location__pin svg { width: 20px; height: 20px; }
+.nc-location__meta { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; color: inherit; }
+.nc-location__name { font-size: calc(14px * var(--font-scale)); font-weight: 600; line-height: 1.35; }
+.nc-location__coord { font-size: calc(11px * var(--font-scale)); opacity: .72; }
+.nc-page--chat .nc-bubble.nc-location::after { display: none; }
 </style>
 

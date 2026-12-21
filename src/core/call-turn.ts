@@ -14,11 +14,28 @@ export interface TurnConfig {
 
 const TURN_KEY = 'call-turn-config'
 
-/** 默认 STUN 池：Google + Cloudflare + Twilio（3 个足够，多了拖慢 ICE 收集）。 */
+/** 默认 STUN 池：国际 + 国内可达，任何一个通就能收 srflx 候选。 */
 export const DEFAULT_STUN: RTCIceServer[] = [
   { urls: 'stun:stun.l.google.com:19302' },
   { urls: 'stun:stun.cloudflare.com:3478' },
-  { urls: 'stun:global.stun.twilio.com:3478' }
+  { urls: 'stun:global.stun.twilio.com:3478' },
+  { urls: 'stun:stun.qq.com:3478' },
+  { urls: 'stun:stun.miwifi.com:3478' },
+  { urls: 'stun:stun.chat.bilibili.com:3478' }
+]
+
+/** 无自建/自填 TURN 时的公共中继兜底（Metered Open Relay 公开演示凭证，尽力而为）。 */
+export const PUBLIC_TURN_FALLBACK: RTCIceServer[] = [
+  {
+    urls: [
+      'turn:global.relay.metered.ca:80',
+      'turn:global.relay.metered.ca:80?transport=tcp',
+      'turn:global.relay.metered.ca:443',
+      'turns:global.relay.metered.ca:443?transport=tcp'
+    ],
+    username: 'openrelayproject',
+    credential: 'openrelayproject'
+  }
 ]
 
 export async function getTurnConfig(): Promise<TurnConfig | null> {
@@ -63,14 +80,12 @@ export async function discoverTurnConfig(): Promise<TurnConfig | null> {
   return discoveredCache
 }
 
-/** 合并 STUN 池 + 用户 TURN + 同源发现的 TURN → 完整 iceServers。 */
+/** 合并 STUN 池 + 公共 TURN 兜底 + 用户/同源 TURN → 完整 iceServers。 */
 export async function getIceServers(): Promise<RTCIceServer[]> {
   const turn = await getTurnConfig() || await discoverTurnConfig()
-  if (!turn) return DEFAULT_STUN
-  return [
-    ...DEFAULT_STUN,
-    { urls: turn.urls, username: turn.username, credential: turn.credential }
-  ]
+  const out = [...DEFAULT_STUN, ...PUBLIC_TURN_FALLBACK]
+  if (turn) out.push({ urls: turn.urls, username: turn.username, credential: turn.credential })
+  return out
 }
 
 /**

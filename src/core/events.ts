@@ -2,7 +2,7 @@
 //
 // 标签纪律（03 §2.4）：这里只允许出现 TAGS.xxx，禁止裸写 'p' / 'g' / 'v' 之类的字符串。
 // 新增标签字母前必须先改 types.ts 的 TAGS 与 03 篇 §2.4.1/§2.4.2。
-import { PROTOCOL_VERSION, TAGS, firstTag, tagValues, type WireEvent, type Profile } from './types'
+import { PROTOCOL_VERSION, TAGS, firstTag, tagValues, type WireEvent, type Profile, type LocationPayload } from './types'
 import { sign, verify, toHex, fromHex } from './crypto'
 
 export interface MessageBody {
@@ -10,6 +10,7 @@ export interface MessageBody {
   type: 'text' | 'voice' | 'image' | 'emoji' | 'file' | 'group-key'
   text?: string
   media?: { mime: string; dataUrl: string; durationMs?: number; fileName?: string }
+  location?: LocationPayload
   clientId: string
   seq?: number        // 会话内递增序号，接收端据此防重放/乱序（老消息无此字段）
   groupId?: string   // group-key 分发的群 id

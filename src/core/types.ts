@@ -49,6 +49,12 @@ export type MessageStatus = 'sending' | 'sent' | 'failed' | 'retrying'
 export type MessageType = 'text' | 'voice' | 'image' | 'emoji' | 'file'
 
 // 媒体载荷（图片/语音在发送前加密，明文仅本地留存用于展示）
+export interface LocationPayload {
+  lat: number
+  lng: number
+  name: string
+}
+
 export interface MediaPayload {
   mime: string
   dataUrl: string     // 本地明文 dataURL（仅本机存储展示）
@@ -67,6 +73,7 @@ export interface Message {
   type: MessageType     // 文字/语音/图片/表情
   plaintext: string     // 文本或表情；图片的 dataURL 见 media
   media?: MediaPayload  // 图片/语音载荷
+  location?: LocationPayload // 位置消息（明文文本 + 坐标）
   ciphertext: string    // 原始密文（审计/重解用）
   ts: number            // 唯一排序依据（ev.created_at * 1000，秒级）
   status: MessageStatus
@@ -290,9 +297,10 @@ export type SyncOp =
   | { op: 'group'; act: 'del'; id: string; rev: number; device: string }
   | { op: 'setting'; key: SyncSettingKey; value: any; rev: number; device: string }
   | { op: 'device'; entry: DeviceInfo; rev: number; device: string }
+  | { op: 'profile'; entry: Profile; rev: number; device: string }
 
 /** 会跨端同步的设置项（外观是 localStorage，由 theme.ts 单独走 setting 通道） */
-export type SyncSettingKey = 'theme' | 'msgBackupEnabled' | 'relays'
+export type SyncSettingKey = 'theme' | 'msgBackupEnabled' | 'relays' | 'circleCover'
 
 /** 全量快照：新设备首次接入 / 离线太久补拉 */
 export interface SyncSnapshot {
@@ -301,6 +309,7 @@ export interface SyncSnapshot {
   groups: Group[]
   settings: Partial<Record<SyncSettingKey, any>>
   devices: DeviceInfo[]
+  profile?: Profile
   rev: number
   device: string
 }
@@ -312,7 +321,7 @@ export interface SelfSyncMsg {
   conv: string                      // 对方pub / groupId / 'self'
   kind: 'dm' | 'group' | 'note'
   from: string                      // = myPub
-  body: { v: string; type: MessageType | 'group-key'; text?: string; media?: MediaPayload; clientId: string; seq?: number; replyTo?: string; forwarded?: boolean; forwardFrom?: string }
+  body: { v: string; type: MessageType | 'group-key'; text?: string; media?: MediaPayload; location?: LocationPayload; clientId: string; seq?: number; replyTo?: string; forwarded?: boolean; forwardFrom?: string }
   orig?: { kind: number; tags: string[][]; content: string }  // 原始对外事件（审计/重签）
   ts: number
 }
@@ -324,7 +333,7 @@ export interface SelfSyncNote {
   conv: string
   kind: 'note'
   from: string
-  body: { v: string; type: MessageType | 'group-key'; text?: string; media?: MediaPayload; clientId: string; seq?: number; replyTo?: string; forwarded?: boolean; forwardFrom?: string }
+  body: { v: string; type: MessageType | 'group-key'; text?: string; media?: MediaPayload; location?: LocationPayload; clientId: string; seq?: number; replyTo?: string; forwarded?: boolean; forwardFrom?: string }
   orig?: { kind: number; tags: string[][]; content: string }
   ts: number
 }

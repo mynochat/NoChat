@@ -10,11 +10,12 @@ import { useAppStore } from '../stores/app'
 import { compressImage } from '../core/image'
 import { getProfile } from '../core/db'
 import { recallMessage, deleteMessageLocal, RECALL_WINDOW_MS, sendReadReceipt } from '../core/chat'
-import { locateCurrentArea } from '../core/meet-location'
+import { locateCurrentPlace } from '../core/meet-location'
+import { mapTilePrimary, mapTileFallback, openMapUrl, formatCoord } from '../core/location-map'
 import { saveMyProfileSnapshot } from '../core/profile-cache'
 import { loadReadTable, countReadersAt, type ReadTable } from '../core/read-receipts'
 import { readPrivacyPrefs } from '../core/privacy-prefs'
-import type { Contact, Message } from '../core/types'
+import type { Contact, Message, LocationPayload } from '../core/types'
 import { useI18n } from '../i18n/composables/useI18n'
 import {
   translateText, makeTranslationRecord, checkNeverTranslate,
@@ -616,13 +617,28 @@ function startCall(video: boolean) {
 
 async function shareLocation() {
   try {
-    const area = await locateCurrentArea()
-    if (!area.area) throw new Error('empty-area')
-    await store.send(id.value, { type: 'text', text: t('chat.tools.locationShare', { area: area.area }) })
+    const place = await locateCurrentPlace()
+    await store.send(id.value, {
+      type: 'text',
+      text: t('chat.tools.locationShare', { area: place.name }),
+      location: { lat: place.lat, lng: place.lng, name: place.name }
+    })
     showTools.value = false
     await scrollBottom(true)
   } catch { flash(t('meet.setup.locateFail')) }
 }
+
+function mapSrc(loc: LocationPayload): string { return mapTilePrimary(loc) }
+function onMapError(e: Event, loc: LocationPayload) {
+  const img = e.target as HTMLImageElement | null
+  if (!img || img.dataset.fallback === '1') return
+  img.dataset.fallback = '1'
+  img.src = mapTileFallback(loc)
+}
+function openLocation(loc: LocationPayload) {
+  try { window.open(openMapUrl(loc), '_blank', 'noopener,noreferrer') } catch { /* 浏览器拦截则忽略 */ }
+}
+function coordText(loc: LocationPayload): string { return formatCoord(loc) }
 
 function openDirect() {
   directOpen.value = true
@@ -929,8 +945,19 @@ onUnmounted(() => {
               <span class="nc-fwd-badge">{{ t('chat.menu.forward') }}</span>
               <span v-if="m.forwardFrom" class="nc-fwd-from">{{ m.forwardFrom }}</span>
             </div>
+            <!-- 位置：真实坐标 + 地图预览；点击用系统/高德地图打开 -->
+            <button v-if="m.location" type="button" class="nc-bubble nc-location" @click.stop="openLocation(m.location)">
+              <span class="nc-location__map">
+                <img :src="mapSrc(m.location)" alt="" loading="lazy" @error="onMapError($event, m.location!)" />
+                <span class="nc-location__pin"><NcIcon name="location" :size="20" /></span>
+              </span>
+              <span class="nc-location__meta">
+                <span class="nc-location__name">{{ m.location.name || m.plaintext }}</span>
+                <span class="nc-location__coord">{{ coordText(m.location) }}</span>
+              </span>
+            </button>
             <!-- text（长按可翻译，1:1 微信：气泡内译文细线分隔 + 原文/译文切换） -->
-            <div v-if="m.type === 'text'" class="nc-bubble" :class="{ 'nc-bubble--forwarded': m.forwarded }">
+            <div v-else-if="m.type === 'text'" class="nc-bubble" :class="{ 'nc-bubble--forwarded': m.forwarded }">
               <div>{{ m.plaintext }}</div>
               <template v-if="transRecords.has(m.id) && transViews.get(m.id) !== 'original'">
                 <div class="nc-bubble__trans">
@@ -1042,14 +1069,6 @@ onUnmounted(() => {
               <span class="nc-compose__toolicon"><NcIcon name="scan-line" :size="26" /></span>
               <span>{{ t('aria.scan') }}</span>
             </button>
-            <button type="button" class="nc-compose__tool" @click="router.push('/me/qr'); showTools = false">
-              <span class="nc-compose__toolicon"><NcIcon name="qr-code" :size="26" /></span>
-              <span>{{ t('me.myQr') }}</span>
-            </button>
-            <button type="button" class="nc-compose__tool" @click="router.push('/v'); showTools = false">
-              <span class="nc-compose__toolicon"><NcIcon name="play" :size="26" /></span>
-              <span>{{ t('video.feed.title') }}</span>
-            </button>
           </div>
           <div v-show="toolPage === 1" class="nc-compose__grid">
             <button type="button" class="nc-compose__tool" @click="startCall(false); showTools = false">
@@ -1059,22 +1078,6 @@ onUnmounted(() => {
             <button type="button" class="nc-compose__tool" @click="showEmoji = true; showTools = false">
               <span class="nc-compose__toolicon"><NcIcon name="smile" :size="26" /></span>
               <span>{{ t('aria.emoji') }}</span>
-            </button>
-            <button type="button" class="nc-compose__tool" @click="openDirect(); showTools = false">
-              <span class="nc-compose__toolicon"><NcIcon name="monitor" :size="26" /></span>
-              <span>{{ t('home.self') }}</span>
-            </button>
-            <button type="button" class="nc-compose__tool" @click="router.push('/add-friend/no'); showTools = false">
-              <span class="nc-compose__toolicon"><NcIcon name="user-plus" :size="26" /></span>
-              <span>{{ t('friend.add.title') }}</span>
-            </button>
-            <button type="button" class="nc-compose__tool" @click="router.push('/search'); showTools = false">
-              <span class="nc-compose__toolicon"><NcIcon name="search" :size="26" /></span>
-              <span>{{ t('common.search') }}</span>
-            </button>
-            <button type="button" class="nc-compose__tool" @click="router.push('/circle/feed'); showTools = false">
-              <span class="nc-compose__toolicon"><NcIcon name="users" :size="26" /></span>
-              <span>{{ t('home.tab.circle') }}</span>
             </button>
           </div>
         </div>
@@ -1365,6 +1368,16 @@ onUnmounted(() => {
 .nc-page--chat .nc-bubble.nc-bubble--image::after,
 .nc-page--chat .nc-bubble.nc-bubble--emoji::after,
 .nc-page--chat .nc-bubble.nc-bubble--recalled::after { display: none; }
+
+.nc-location { display: flex; flex-direction: column; width: min(220px, 64vw); padding: 0 !important; overflow: hidden; text-align: left; cursor: pointer; }
+.nc-location__map { position: relative; display: block; width: 100%; height: 110px; background: linear-gradient(135deg, #dbe8f7, #c7d9ee); overflow: hidden; }
+.nc-location__map img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.nc-location__pin { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -60%); width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: rgba(47,111,237,.95); color: #fff; box-shadow: 0 4px 12px rgba(0,0,0,.25); }
+.nc-location__pin svg { width: 20px; height: 20px; }
+.nc-location__meta { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; color: inherit; }
+.nc-location__name { font-size: calc(14px * var(--font-scale)); font-weight: 600; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.nc-location__coord { font-size: calc(11px * var(--font-scale)); opacity: .72; }
+.nc-page--chat .nc-bubble.nc-location::after { display: none; }
 </style>
 
 

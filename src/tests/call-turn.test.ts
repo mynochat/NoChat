@@ -2,17 +2,17 @@ import { describe, expect, it, beforeEach } from 'vitest'
 import { clearAll } from '../core/db'
 import {
   getTurnConfig, saveTurnConfig, clearTurnConfig, getIceServers,
-  DEFAULT_STUN, type TurnConfig
+  DEFAULT_STUN, PUBLIC_TURN_FALLBACK, type TurnConfig
 } from '../core/call-turn'
 
 describe('P0-2 通话真实化 · TURN 配置', () => {
   beforeEach(async () => { await clearAll() })
 
-  it('默认无 TURN 时，iceServers 只有 STUN 池', async () => {
+  it('默认无自填 TURN 时，iceServers 含 STUN 池 + 公共 TURN 兜底', async () => {
     expect(await getTurnConfig()).toBeNull()
     const servers = await getIceServers()
-    expect(servers).toEqual(DEFAULT_STUN)
-    expect(servers.length).toBe(3)
+    expect(servers).toEqual([...DEFAULT_STUN, ...PUBLIC_TURN_FALLBACK])
+    expect(DEFAULT_STUN.some(s => String(s.urls).includes('stun.qq.com'))).toBe(true)
   })
 
   it('保存 TURN 后，iceServers 包含 STUN 池 + TURN', async () => {
@@ -22,18 +22,18 @@ describe('P0-2 通话真实化 · TURN 配置', () => {
       credential: 'testpass'
     })
     const servers = await getIceServers()
-    expect(servers.length).toBe(4) // 3 STUN + 1 TURN (urls 合并为一条)
-    const turn = servers.find(s => s.urls.toString().includes('turn:'))
+    expect(servers.length).toBe(DEFAULT_STUN.length + PUBLIC_TURN_FALLBACK.length + 1)
+    const turn = servers.find(s => s.urls.toString().includes('turn.example.com'))
     expect(turn?.username).toBe('testuser')
     expect(turn?.credential).toBe('testpass')
   })
 
-  it('清除 TURN 后恢复纯 STUN', async () => {
+  it('清除 TURN 后恢复 STUN + 公共 TURN 兜底', async () => {
     await saveTurnConfig({ urls: ['turn:a:3478'], username: 'u', credential: 'p' })
     expect(await getTurnConfig()).toBeTruthy()
     await clearTurnConfig()
     expect(await getTurnConfig()).toBeNull()
-    expect(await getIceServers()).toEqual(DEFAULT_STUN)
+    expect(await getIceServers()).toEqual([...DEFAULT_STUN, ...PUBLIC_TURN_FALLBACK])
   })
 
   it('空 URL 列表视为清除', async () => {

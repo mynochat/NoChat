@@ -1,13 +1,21 @@
-// NoChat 桌面壳预加载桥：只暴露本机通知能力，不开放 Node.js / 文件系统给网页。
+// NoChat 桌面壳预加载桥：只暴露本机通知/截图/剪贴板能力，不开放 Node.js / 文件系统给网页。
+// 注意：sandbox:true 下预加载不能 require('os')/相对 JSON；主机信息从主进程同步 IPC 取。
 const { contextBridge, ipcRenderer } = require('electron')
-const os = require('os')
-let appVersion = ''
-try { appVersion = require('./package.json').version } catch { /* 打包后取不到就用空串 */ }
+let deviceInfo = { name: '我的电脑', platform: process.platform, arch: process.arch, version: '' }
+try {
+  const info = ipcRenderer.sendSync('nochat:device-info')
+  if (info && typeof info === 'object') deviceInfo = { ...deviceInfo, ...info }
+} catch { /* IPC 不可用时退回安全默认值 */ }
 
 contextBridge.exposeInMainWorld('nochatDesktop', {
   isDesktop: true,
-  platform: process.platform,
-  deviceInfo: { name: os.hostname() || '我的电脑', platform: process.platform, arch: process.arch, version: appVersion },
+  platform: deviceInfo.platform || process.platform,
+  deviceInfo: {
+    name: deviceInfo.name || '我的电脑',
+    platform: deviceInfo.platform || process.platform,
+    arch: deviceInfo.arch || process.arch,
+    version: deviceInfo.version || ''
+  },
   setCallActive: (active) => ipcRenderer.send('nochat:call-state', !!active),
   notify: (payload) => {
     ipcRenderer.send('nochat:notify', {

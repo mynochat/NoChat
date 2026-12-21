@@ -315,7 +315,8 @@ export const useAppStore = defineStore('app', () => {
 
   function configureRelay() {
     db.listRelays().then(rs => relay.configure(
-      myPub.value, rs, contactList.value.map(c => c.pubkey),
+      myPub.value, rs,
+      Array.from(new Set([myPub.value, ...contactList.value.map(c => c.pubkey)].filter(Boolean))),
       meetArea.value ? [meetArea.value] : [],
       meetTempPub.value ? [meetTempPub.value] : []
     ))
@@ -500,7 +501,7 @@ export const useAppStore = defineStore('app', () => {
     setInterval(pump, 60000)
   }
 
-  async function send(convId: string, body: { type: 'text'|'voice'|'image'|'emoji'; text?: string; media?: any }) {
+  async function send(convId: string, body: { type: 'text'|'voice'|'image'|'emoji'|'file'; text?: string; media?: any; location?: { lat: number; lng: number; name: string } }) {
     if (convId === chat.SELF_CONV) {
       const msg = await chat.sendSelfNote(body)
       messages.value.push(msg)
@@ -735,7 +736,9 @@ export const useAppStore = defineStore('app', () => {
   const directAvailable = direct.directAvailable()
 
   async function updateProfile(p: { displayName: string; realName: string; avatar: string; bio: string }) {
-    return saveAndPublishProfile(p)
+    const prof = await saveAndPublishProfile(p)
+    sync.syncProfilePut(prof)
+    return prof
   }
 
   // ---------------------------------------------------------------------------

@@ -608,7 +608,7 @@ export class GroupCallEngine {
       this.events.onRemoteStream?.(pub, stream)
     }
     const onConn = () => {
-      entry.connected = pc.connectionState === 'connected' || pc.iceConnectionState === 'connected'
+      entry.connected = pc.connectionState === 'connected' || pc.iceConnectionState === 'connected' || (pc.iceConnectionState as string) === 'completed'
       if (pc.connectionState === 'failed' || pc.connectionState === 'closed' ||
           pc.iceConnectionState === 'failed' || pc.iceConnectionState === 'disconnected') {
         entry.connected = false

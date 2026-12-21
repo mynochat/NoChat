@@ -155,11 +155,24 @@ function askRemove() {
   if (contact.value) removeOpen.value = true
 }
 
+function forgetLocal(key: string, pub: string) {
+  try {
+    const map = readJSON<unknown>(key)
+    if (Object.prototype.hasOwnProperty.call(map, pub)) {
+      delete map[pub]
+      localStorage.setItem(key, JSON.stringify(map))
+    }
+  } catch { /* 本机记录清理失败不影响删除 */ }
+}
+
 async function confirmRemove() {
   const target = contact.value
   if (!target) return
   try {
     await store.removeFriend(target.pubkey)
+    // 删除后清掉旧的「已发出申请」/待生效备注，避免再次扫码时还误显示等待验证。
+    forgetLocal(SENT_KEY, target.pubkey)
+    forgetLocal(REMARK_KEY, target.pubkey)
     removeOpen.value = false
     flash(t('contacts.removed'))
     router.push('/contacts')

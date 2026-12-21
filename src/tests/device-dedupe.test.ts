@@ -32,11 +32,14 @@ describe('我的设备：同一台电脑去重并显示基本信息', () => {
     expect(v).toContain('class="nc-device__detail"')
   })
 
-  it('桌面壳提供真实主机名与平台信息', () => {
+  it('桌面壳提供真实主机名与平台信息（主进程取值，sandbox 预加载走 IPC）', () => {
+    const main = readFileSync('desktop/main.cjs', 'utf8')
     const preload = readFileSync('desktop/preload.cjs', 'utf8')
-    expect(preload).toContain("os.hostname()")
+    expect(main).toContain('os.hostname()')
+    expect(main).toContain("nochat:device-info")
     expect(preload).toContain("deviceInfo: {")
     expect(preload).toContain("process.arch")
+    expect(preload).toContain("sendSync('nochat:device-info')")
   })
 })
 

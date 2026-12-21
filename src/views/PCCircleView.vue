@@ -11,12 +11,12 @@ import NcEmptyState from '../components/NcEmptyState.vue'
 // 没有任何示例动态、示例点赞数或伪造同步状态；无数据时走空态。
 //
 // 窗口按钮只在桌面外壳里出现（§4.5 第 6 条），Web 上整条不渲染。
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '../stores/app'
 import { getKV, getProfile, setKV } from '../core/db'
 import { loadCirclePosts, fetchCircleInteractions, resolveCircleImage, saveCircleImageFile, type CirclePost as CoreCirclePost, type CircleVisibility } from '../core/circle'
-import { readCircleAuthorSnapshot, saveCircleAuthorSnapshot } from '../core/circle-media'
+import { readCircleAuthorSnapshot, saveCircleAuthorSnapshot, readLocalCircleImage } from '../core/circle-media'
 import { readMyProfileSnapshot } from '../core/profile-cache'
 
 const router = useRouter()
@@ -113,6 +113,8 @@ const corePosts = ref<CirclePost[]>([])
 const scope = ref<'all' | 'mine'>('all')
 const myAvatar = ref('')
 const myName = ref('我')
+const COVER_KEY = 'circle-cover'
+const coverSrc = ref('')
 
 const meAvatar = computed(() => myAvatar.value || logoSrc)
 
@@ -199,12 +201,52 @@ function saveViewerImage() {
 }
 
 async function applyAuthorSnapshots(list: CirclePost[]): Promise<void> {
-  for (const p of list) {
-    if (!p.owner) continue
+  await Promise.all(list.map(async p => {
+    if (!p.owner) return
+    if (p.owner === store.myPub) {
+      if (myName.value) p.name = myName.value
+      if (myAvatar.value) p.art = myAvatar.value
+      return
+    }
     const snap = await readCircleAuthorSnapshot(p.owner)
-    if (!snap) continue
+    if (!snap) return
     p.name = snap.name || p.name
     p.art = snap.avatar || p.art
+  }))
+}
+
+async function hydrateLocalImages(list: CirclePost[]): Promise<void> {
+  for (const p of list) {
+    const media = p.media || []
+    if (!p.imgs?.length && media.length) p.imgs = media.map(m => ({ art: m.blobQ, src: m.thumb || '' }))
+    if (!p.imgs?.length) continue
+    for (let i = 0; i < p.imgs.length; i++) {
+      const im = p.imgs[i]
+      const m = media[i]
+      if (im.src && !im.src.startsWith('data:image/') && !/^https?:/i.test(im.src)) im.src = ''
+      if (!im.src && m?.thumb?.startsWith('data:image/')) im.src = m.thumb
+      if (im.src) continue
+      const blobQ = m?.blobQ || im.art || ''
+      if (!blobQ || blobQ.startsWith('demo:')) continue
+      try {
+        const local = await readLocalCircleImage(blobQ)
+        if (local?.dataUrl) im.src = local.dataUrl
+      } catch { /* ignore */ }
+    }
+  }
+}
+
+async function loadMyProfileNow(): Promise<void> {
+  const [snap, prof] = await Promise.all([
+    readMyProfileSnapshot(),
+    store.myPub ? getProfile(store.myPub).catch(() => null) : Promise.resolve(null)
+  ])
+  const name = (prof?.displayName || snap?.displayName || '').trim() || '我'
+  const avatar = prof?.avatar || snap?.avatar || ''
+  myName.value = name
+  myAvatar.value = avatar
+  for (const p of localPosts.value) {
+    if (p.owner === store.myPub) { p.name = name; p.art = avatar }
   }
 }
 async function rememberVisibleAuthors(): Promise<void> {
@@ -261,25 +303,45 @@ async function mergeFromCore(): Promise<void> {
   }
 }
 
-onMounted(async () => {
-  localPosts.value = await readMine()
-  const mySnap = await readMyProfileSnapshot()
-  if (mySnap) {
-    myAvatar.value = mySnap.avatar
-    myName.value = (mySnap.displayName || '').trim() || '我'
-  }
+async function onProfileUpdated() {
+  await loadMyProfileNow()
   await applyAuthorSnapshots(localPosts.value)
-  try { await store.refresh() } catch { /* 离线也能看本机内容 */ }
-  if (store.myPub) {
-    try {
-      const prof = await getProfile(store.myPub)
-      myAvatar.value = prof?.avatar || ''
-      myName.value = (prof?.displayName || '').trim() || '我'
-    } catch { /* 读不到就用 logo */ }
-  }
   await rememberVisibleAuthors()
+}
+async function onSyncApplied() {
+  await loadMyProfileNow()
+  try {
+    const c = await getKV<string>(COVER_KEY)
+    if (typeof c === 'string' && c.startsWith('data:image/')) coverSrc.value = c
+  } catch { /* ignore */ }
+}
+
+onMounted(async () => {
+  const [savedCover, local] = await Promise.all([
+    getKV<string>(COVER_KEY).catch(() => ''),
+    readMine()
+  ])
+  if (typeof savedCover === 'string' && savedCover.startsWith('data:image/')) coverSrc.value = savedCover
+  localPosts.value = local
+  await loadMyProfileNow()
   await applyAuthorSnapshots(localPosts.value)
-  await mergeFromCore()
+  void hydrateLocalImages(localPosts.value)
+  window.addEventListener('nochat:profile-updated', onProfileUpdated)
+  window.addEventListener('nochat:sync-applied', onSyncApplied)
+  // 网络刷新不阻塞本地封面/头像/昵称/图片
+  void (async () => {
+    try { await store.refresh() } catch { /* 离线也能看本机内容 */ }
+    await loadMyProfileNow()
+    await applyAuthorSnapshots(localPosts.value)
+    await rememberVisibleAuthors()
+    await mergeFromCore()
+    await hydrateLocalImages(localPosts.value)
+  })()
+})
+
+onUnmounted(() => {
+  window.removeEventListener('nochat:profile-updated', onProfileUpdated)
+  window.removeEventListener('nochat:sync-applied', onSyncApplied)
 })
 </script>
 
@@ -321,6 +383,18 @@ onMounted(async () => {
 
       <!-- 左列表 230 -->
       <aside class="pc-list">
+        <div class="pc-circle-card">
+          <div class="pc-circle-cover" :class="{ 'has-cover': !!coverSrc }">
+            <img v-if="coverSrc" :src="coverSrc" alt="圈子封面" />
+          </div>
+          <div class="pc-circle-me">
+            <span class="pc-circle-av">
+              <img v-if="myAvatar" :src="myAvatar" alt="" />
+              <NcIcon v-else name="user" :size="18" />
+            </span>
+            <span class="pc-circle-name">{{ myName }}</span>
+          </div>
+        </div>
         <div class="pc-list__title">圈子</div>
         <button class="pc-cell" :class="{ 'pc-cell--on': scope === 'all' }" @click="scope = 'all'">
           <span class="pc-cell__label">全部动态</span>
@@ -514,4 +588,12 @@ onMounted(async () => {
 @media (max-width: 759px) {
   .pc-list { display: none; }
 }
+
+.pc-circle-card { margin: 12px 12px 4px; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); background: var(--surface); }
+.pc-circle-cover { height: 92px; background: linear-gradient(135deg, #dfeaff 0%, #9db8e6 55%, #5f7fb3 100%); position: relative; overflow: hidden; }
+.pc-circle-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pc-circle-me { display: flex; align-items: center; gap: 8px; padding: 0 10px 10px; margin-top: -18px; position: relative; }
+.pc-circle-av { width: 40px; height: 40px; flex: 0 0 40px; border-radius: 10px; overflow: hidden; background: var(--primary-soft); color: var(--primary); display: grid; place-items: center; border: 2px solid var(--surface); box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+.pc-circle-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pc-circle-name { font-size: calc(14px * var(--font-scale)); font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-top: 16px; }
 </style>

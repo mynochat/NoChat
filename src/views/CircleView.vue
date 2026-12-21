@@ -18,14 +18,15 @@ import { canMseStream } from '../core/circle-video-stream'
 // 绝不把画布示例假数据（李舟/王悦）混进真实动态当真人发的：示例数据已从 feed 移除，
 // 一条真实动态都没有时按 S73 走空态。
 // 绝不伪造点赞数 / 已同步状态：心与评论图标只负责进详情页，计数一律以详情页的真实数据为准。
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '../stores/app'
 import { useI18n } from '../i18n/composables/useI18n'
 import { getProfile, getKV, setKV } from '../core/db'
 import { readMyProfileSnapshot } from '../core/profile-cache'
 import { loadCirclePosts, fetchCircleInteractions, readLocalPosts, tombstoneCirclePost, publishCirclePost, resolveCircleImage, saveCircleImageFile, type CirclePost as CoreCirclePost, type CircleVisibility } from '../core/circle'
-import { readCircleAuthorSnapshot, saveCircleAuthorSnapshot } from '../core/circle-media'
+import { readCircleAuthorSnapshot, saveCircleAuthorSnapshot, readLocalCircleImage } from '../core/circle-media'
+import { syncSetting } from '../core/sync'
 import {
   publishCircleVideo, publishCircleVideoLink, readLocalVideos, fetchCircleVideos, getLocalVideoBlob,
   VIDEO_MAX_BYTES, type CircleVideo
@@ -302,28 +303,37 @@ const COVER_KEY = 'circle-cover'
 const coverSrc = ref('')
 const coverInput = ref<HTMLInputElement | null>(null)
 function pickCover() { coverInput.value?.click() }
-function shrinkCover(file: File): Promise<string> {
+function shrinkCoverImage(img: HTMLImageElement, maxW: number, quality: number): string {
+  const scale = Math.min(1, maxW / Math.max(img.width || img.naturalWidth || 1, img.height || img.naturalHeight || 1))
+  const w = Math.max(1, Math.round((img.width || img.naturalWidth || 1) * scale))
+  const h = Math.max(1, Math.round((img.height || img.naturalHeight || 1) * scale))
+  const canvas = document.createElement('canvas')
+  canvas.width = w; canvas.height = h
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('画布不可用')
+  ctx.drawImage(img, 0, 0, w, h)
+  return canvas.toDataURL('image/jpeg', quality)
+}
+function shrinkCoverTo(file: File, maxW: number, quality: number): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
     reader.onerror = () => reject(new Error('读取失败'))
     reader.onload = () => {
       const img = new Image()
       img.onerror = () => reject(new Error('解码失败'))
-      img.onload = () => {
-        const maxW = 1080
-        const scale = Math.min(1, maxW / Math.max(img.width, img.height))
-        const w = Math.max(1, Math.round(img.width * scale))
-        const h = Math.max(1, Math.round(img.height * scale))
-        const canvas = document.createElement('canvas')
-        canvas.width = w; canvas.height = h
-        const ctx = canvas.getContext('2d')
-        if (!ctx) { reject(new Error('画布不可用')); return }
-        ctx.drawImage(img, 0, 0, w, h)
-        resolve(canvas.toDataURL('image/jpeg', 0.84))
-      }
+      img.onload = () => { try { resolve(shrinkCoverImage(img, maxW, quality)) } catch (e) { reject(e) } }
       img.src = String(reader.result)
     }
     reader.readAsDataURL(file)
+  })
+}
+function shrinkCover(file: File): Promise<string> { return shrinkCoverTo(file, 1080, 0.84) }
+function shrinkCoverDataUrl(dataUrl: string, maxW: number, quality: number): Promise<string> {
+  return new Promise(resolve => {
+    const img = new Image()
+    img.onerror = () => resolve(dataUrl)
+    img.onload = () => { try { resolve(shrinkCoverImage(img, maxW, quality)) } catch { resolve(dataUrl) } }
+    img.src = dataUrl
   })
 }
 async function onCoverPick(e: Event) {
@@ -336,6 +346,9 @@ async function onCoverPick(e: Event) {
     const dataUrl = await shrinkCover(file)
     await setKV(COVER_KEY, dataUrl)
     coverSrc.value = dataUrl
+    // 同步给同号 PC/平板：用小尺寸副本避免把大图塞进中继事件。
+    const syncUrl = await shrinkCoverTo(file, 480, 0.62).catch(() => dataUrl)
+    syncSetting('circleCover', syncUrl)
     flashVideo('封面已更换')
   } catch { flashVideo('封面更换失败，请重试') }
 }
@@ -464,12 +477,55 @@ function saveViewerImage() {
 
 /** 作者头像/昵称也走本机快照：列表先渲染快照，网络资料只做校正后回写快照。 */
 async function applyAuthorSnapshots(list: CirclePost[]): Promise<void> {
-  for (const p of list) {
-    if (!p.owner) continue
+  await Promise.all(list.map(async p => {
+    if (!p.owner) return
+    if (p.owner === store.myPub) {
+      if (myName.value) p.name = myName.value
+      if (myAvatar.value) p.art = myAvatar.value
+      return
+    }
     const snap = await readCircleAuthorSnapshot(p.owner)
-    if (!snap) continue
+    if (!snap) return
     p.name = snap.name || p.name
     p.art = snap.avatar || p.art
+  }))
+}
+
+/** 缩略图缺失时，直接用本机原图快照回填（自己是自己的分发点，不等网络）。 */
+async function hydrateLocalImages(list: CirclePost[]): Promise<void> {
+  for (const p of list) {
+    const media = p.media || []
+    if (!p.imgs?.length && media.length) p.imgs = media.map(m => ({ art: m.blobQ, src: m.thumb || '' }))
+    if (!p.imgs?.length) continue
+    for (let i = 0; i < p.imgs.length; i++) {
+      const im = p.imgs[i]
+      const m = media[i]
+      // 旧缓存可能被写成 blobQ 哈希或空串：先判有效再回填，不能让坏 src 继续显示裂图。
+      if (im.src && !im.src.startsWith('data:image/') && !/^https?:/i.test(im.src)) im.src = ''
+      if (!im.src && m?.thumb?.startsWith('data:image/')) im.src = m.thumb
+      if (im.src) continue
+      const blobQ = m?.blobQ || im.art || ''
+      if (!blobQ || blobQ.startsWith('demo:')) continue
+      try {
+        const local = await readLocalCircleImage(blobQ)
+        if (local?.dataUrl) im.src = local.dataUrl
+      } catch { /* 单张失败不挡列表 */ }
+    }
+  }
+}
+
+/** 先读本机资料（IndexedDB 快照 + profiles），返回后立即刷新头和所有自己的动态。 */
+async function loadMyProfileNow(): Promise<void> {
+  const [snap, prof] = await Promise.all([
+    readMyProfileSnapshot(),
+    store.myPub ? getProfile(store.myPub).catch(() => null) : Promise.resolve(null)
+  ])
+  const name = (prof?.displayName || snap?.displayName || '').trim() || '我'
+  const avatar = prof?.avatar || snap?.avatar || ''
+  myName.value = name
+  myAvatar.value = avatar
+  for (const p of mine.value) {
+    if (p.owner === store.myPub) { p.name = name; p.art = avatar }
   }
 }
 async function rememberVisibleAuthors(): Promise<void> {
@@ -484,32 +540,52 @@ async function rememberVisibleAuthors(): Promise<void> {
   }
 }
 
-onMounted(async () => {
-  // 先读本机缓存立即回显；资料读回后再合并 core，不能让空头像/空昵称覆盖本机
-  mine.value = await readMine()
+async function onProfileUpdated() {
+  await loadMyProfileNow()
   await applyAuthorSnapshots(mine.value)
-  // 本机资料快照 -> 立即显示；网络资料只做后续校正。
-  const snap = await readMyProfileSnapshot()
-  if (snap) {
-    myAvatar.value = snap.avatar
-    myName.value = (snap.displayName || '').trim() || '我'
-  }
-  try { await store.refresh() } catch { /* 离线也能看本机内容 */ }
-  if (store.myPub) {
-    try {
-      const prof = await getProfile(store.myPub)
-      myAvatar.value = prof?.avatar || myAvatar.value
-      myName.value = (prof?.displayName || '').trim() || myName.value
-    } catch { /* 读不到就用本机快照 / logo + 我 */ }
-  }
   await rememberVisibleAuthors()
-  await applyAuthorSnapshots(mine.value)
-  await mergeFromCore()
-  await loadVideos()
+}
+async function onSyncApplied() {
+  await loadMyProfileNow()
   try {
-    const savedCover = await getKV<string>(COVER_KEY)
-    if (typeof savedCover === 'string' && savedCover.startsWith('data:image/')) coverSrc.value = savedCover
-  } catch { /* 没换过封面就用默认山景 */ }
+    const c = await getKV<string>(COVER_KEY)
+    if (typeof c === 'string' && c.startsWith('data:image/')) coverSrc.value = c
+  } catch { /* ignore */ }
+}
+
+onMounted(async () => {
+  // 第一帧先读本机缓存 + 资料快照 + 封面，不等任何网络。
+  const [savedCover, localList] = await Promise.all([
+    getKV<string>(COVER_KEY).catch(() => ''),
+    readMine()
+  ])
+  if (typeof savedCover === 'string' && savedCover.startsWith('data:image/')) {
+    coverSrc.value = savedCover
+    // 老版本只存了本机封面：用 480px 小图补同步给 PC/平板，避免重开仍看不到封面。
+    void shrinkCoverDataUrl(savedCover, 480, 0.62).then(small => { if (small) syncSetting('circleCover', small) }).catch(() => {})
+  }
+  mine.value = localList
+  await loadMyProfileNow()
+  await applyAuthorSnapshots(mine.value)
+  void hydrateLocalImages(mine.value)
+  window.addEventListener('nochat:profile-updated', onProfileUpdated)
+  window.addEventListener('nochat:sync-applied', onSyncApplied)
+
+  // 网络刷新放后台：绝不阻塞头像/昵称/封面出现。
+  void (async () => {
+    try { await store.refresh() } catch { /* 离线也能看本机内容 */ }
+    await loadMyProfileNow()
+    await applyAuthorSnapshots(mine.value)
+    await rememberVisibleAuthors()
+    await mergeFromCore()
+    await hydrateLocalImages(mine.value)
+    void loadVideos()
+  })()
+})
+
+onUnmounted(() => {
+  window.removeEventListener('nochat:profile-updated', onProfileUpdated)
+  window.removeEventListener('nochat:sync-applied', onSyncApplied)
 })
 </script>
 

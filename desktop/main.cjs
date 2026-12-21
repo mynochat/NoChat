@@ -7,6 +7,17 @@ const { autoUpdater } = require('electron-updater')
 const path = require('node:path')
 const fs = require('node:fs')
 const http = require('node:http')
+const os = require('node:os')
+
+// 桌面壳设备信息：sandbox 预加载不能 require('os')，改由主进程给同步 IPC。
+ipcMain.on('nochat:device-info', (event) => {
+  event.returnValue = {
+    name: os.hostname() || '我的电脑',
+    platform: process.platform,
+    arch: process.arch,
+    version: app.getVersion()
+  }
+})
 
 const SMOKE = process.argv.includes('--smoke')
 const UPDATE_CHECK_ONLY = process.argv.includes('--update-check')

@@ -13,6 +13,7 @@ import { applyReadReceipt } from './read-receipts'
 import { getGroupRoles, receiveGroupDismiss, receiveGroupJoinDecide, receiveGroupJoinRequest, receiveGroupMeta, receiveGroupNick, updateGroupMeta } from './group'
 import { applyGroupKeyProof, verifyGroupKeyProof, type GroupKeyProof } from './group-key'
 import { buildPushHint } from './push'
+import { saveMyProfileSnapshot } from './profile-cache'
 
 // 消息快路径：本地先落库秒显；网络侧只做「尽力投递 + 有界重试」。
 // 只用 relay 现有公共 API：publish / publishWithAck / hasConnection / onOpen；不改 wire。
@@ -330,7 +331,8 @@ function selfSyncPacket(opts: {
       seq: opts.body.seq,
       replyTo: opts.body.replyTo,
       forwarded: opts.body.forwarded,
-      forwardFrom: opts.body.forwardFrom
+      forwardFrom: opts.body.forwardFrom,
+      location: opts.body.location ? { ...opts.body.location } : undefined
     },
     orig: { kind: opts.ev.kind, tags: opts.ev.tags, content: opts.ev.content },
     ts: opts.ts
@@ -350,6 +352,7 @@ export async function sendSelfNote(body: Omit<MessageBody, 'v' | 'clientId'>): P
     id: randomUuid(), convId: SELF_CONV, kind: 'dm', from: id.edPubHex, to: id.edPubHex,
     type: full.type as Message['type'], plaintext: full.text || '',
     media: full.media ? { mime: full.media.mime, dataUrl: full.media.dataUrl, durationMs: full.media.durationMs, fileName: full.media.fileName, cipher: content } : undefined,
+    location: full.location ? { ...full.location } : undefined,
     ciphertext: content, ts: Date.now(), status: 'sending', seq, clientId: full.clientId,
     replyTo: full.replyTo, forwarded: full.forwarded === true ? true : undefined, forwardFrom: full.forwardFrom
   }
@@ -390,6 +393,7 @@ export async function sendDM(toPub: string, body: Omit<MessageBody, 'v' | 'clien
     id: ev.id, convId: toPub, kind: 'dm', from: id.edPubHex, to: toPub,
     type: full.type as Message['type'], plaintext: full.text || '',
     media: full.media ? { mime: full.media.mime, dataUrl: full.media.dataUrl, durationMs: full.media.durationMs, fileName: full.media.fileName, cipher: content } : undefined,
+    location: full.location ? { ...full.location } : undefined,
     ciphertext: content, ts: ev.created_at * 1000, status: 'sending', seq, clientId: full.clientId,
     replyTo: full.replyTo, forwarded: full.forwarded === true ? true : undefined, forwardFrom: full.forwardFrom
   }
@@ -418,6 +422,7 @@ export async function sendGroup(groupId: string, body: Omit<MessageBody, 'v' | '
     id: ev.id, convId: groupId, kind: 'group', from: id.edPubHex, groupId,
     type: full.type as Message['type'], plaintext: full.text || '',
     media: full.media ? { mime: full.media.mime, dataUrl: full.media.dataUrl, durationMs: full.media.durationMs, fileName: full.media.fileName, cipher: content } : undefined,
+    location: full.location ? { ...full.location } : undefined,
     ciphertext: content, ts: ev.created_at * 1000, status: 'sending', seq, clientId: full.clientId,
     replyTo: full.replyTo, forwarded: full.forwarded === true ? true : undefined, forwardFrom: full.forwardFrom
   }
@@ -451,6 +456,7 @@ export async function recallMessage(msg: Message): Promise<boolean> {
   msg.recalled = true
   msg.plaintext = ''
   msg.media = undefined
+  msg.location = undefined
   await putMessage(msg)
   return true
 }
@@ -648,6 +654,11 @@ export async function receiveEvent(ev: WireEvent): Promise<Message | null> {
   if (ev.kind === EVENT_KIND.GROUP_JOIN_REQUEST) { await receiveGroupJoinRequest(ev); return null }
   if (ev.kind === EVENT_KIND.GROUP_JOIN_DECIDE) { await receiveGroupJoinDecide(ev); return null }
 
+  // 资料包：必须放在「自己发的事件丢弃」之前——手机改资料后，同号 PC 也要收到自己的 PROFILE 事件。
+  if (ev.kind === EVENT_KIND.PROFILE) {
+    await receiveProfile(ev)
+    return null
+  }
   if (ev.pub === id.edPubHex) return null
   let contentText: string
   let kind: 'dm' | 'group'
@@ -668,9 +679,6 @@ export async function receiveEvent(ev: WireEvent): Promise<Message | null> {
     if (!g) return null
     contentText = await decryptSym(g.key, ev.content)
     kind = 'group'; convId = gTag!
-  } else if (ev.kind === EVENT_KIND.PROFILE) {
-    await receiveProfile(ev)
-    return null
   } else return null
 
   let body: MessageBody
@@ -694,6 +702,7 @@ export async function receiveEvent(ev: WireEvent): Promise<Message | null> {
     id: ev.id, convId, kind, from: ev.pub,
     type: body.type, plaintext: body.text || '',
     media: body.media ? { mime: body.media.mime, dataUrl: body.media.dataUrl, durationMs: body.media.durationMs, fileName: body.media.fileName, cipher: ev.content } : undefined,
+    location: body.location ? { ...body.location } : undefined,
     ciphertext: ev.content, ts: ev.created_at * 1000, status: 'sent', seq: body.seq, clientId: body.clientId,
     replyTo: body.replyTo, forwarded: body.forwarded === true ? true : undefined, forwardFrom: body.forwardFrom
   }
@@ -724,6 +733,7 @@ async function receiveRecall(ev: WireEvent, myPub: string): Promise<void> {
   target.recalled = true
   target.plaintext = ''
   target.media = undefined
+  target.location = undefined
   await putMessage(target)
   // store 不能改（只允许改 ChatView/core），用窗口事件通知当前聊天页即时更新。
   if (typeof window !== 'undefined') {
@@ -746,6 +756,7 @@ async function receiveLegacySelfNote(ev: WireEvent, myPub: string, xSeedHex: str
     id: ev.id, convId: SELF_CONV, kind: 'dm', from: myPub, to: myPub,
     type: body.type as Message['type'], plaintext: body.text || '',
     media: body.media ? { mime: body.media.mime, dataUrl: body.media.dataUrl, durationMs: body.media.durationMs, fileName: body.media.fileName, cipher: ev.content } : undefined,
+    location: body.location ? { ...body.location } : undefined,
     ciphertext: ev.content, ts: ev.created_at * 1000, status: 'sent', seq: body.seq, clientId: body.clientId,
     replyTo: body.replyTo, forwarded: body.forwarded === true ? true : undefined, forwardFrom: body.forwardFrom
   }
@@ -818,6 +829,11 @@ async function receiveProfile(ev: WireEvent) {
     const local = await getProfile(ev.pub)
     if (shouldAcceptProfile(local, p)) {
       await putProfile(p)
+      const me = await getIdentity()
+      if (me && p.pubkey === me.edPubHex) {
+        try { await saveMyProfileSnapshot({ displayName: p.displayName, avatar: p.avatar, bio: p.bio }) } catch { /* ignore */ }
+        try { if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('nochat:profile-updated', { detail: p })) } catch { /* ignore */ }
+      }
       const c = await getContact(ev.pub)
       if (c) { c.profile = p; await putContact(c) }
     }

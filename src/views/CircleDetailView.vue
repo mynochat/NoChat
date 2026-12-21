@@ -9,7 +9,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAppStore } from '../stores/app'
 import { useI18n } from '../i18n/composables/useI18n'
 import { loadCirclePosts, fetchCircleInteractions, addCircleComment, setCircleLike, resolveCircleImage, saveCircleImageFile, type CirclePost as CoreCirclePost, type CircleVisibility } from '../core/circle'
-import { readCircleAuthorSnapshot, saveCircleAuthorSnapshot } from '../core/circle-media'
+import { readCircleAuthorSnapshot, saveCircleAuthorSnapshot, readLocalCircleImage } from '../core/circle-media'
 import { readMyProfileSnapshot } from '../core/profile-cache'
 import { getKV, getProfile, setKV } from '../core/db'
 
@@ -227,10 +227,26 @@ async function submit() {
   }
 }
 
+async function hydrateImages(p: CirclePost | null): Promise<void> {
+  if (!p) return
+  const media = p.media || []
+  if (!p.imgs?.length && media.length) p.imgs = media.map(m => ({ art: m.blobQ, src: m.thumb || '' }))
+  for (let i = 0; i < (p.imgs?.length || 0); i++) {
+    const im = p.imgs[i]
+    const m = media[i]
+    if (im.src && !im.src.startsWith('data:image/') && !/^https?:/i.test(im.src)) im.src = ''
+    if (!im.src && m?.thumb?.startsWith('data:image/')) im.src = m.thumb
+    if (im.src) continue
+    const blobQ = m?.blobQ || im.art || ''
+    if (!blobQ) continue
+    try { const local = await readLocalCircleImage(blobQ); if (local?.dataUrl) im.src = local.dataUrl } catch { /* ignore */ }
+  }
+}
+
 onMounted(async () => {
   // 先读本机缓存立即回显：自己的/朋友的已缓存动态不等待网络和资料刷新
   const cached = (await readList()).find(p => p.id === postId.value)
-  if (cached) { post.value = cached; await applyAuthorSnapshot(cached) }
+  if (cached) { post.value = cached; await applyAuthorSnapshot(cached); void hydrateImages(cached) }
   const mySnap = await readMyProfileSnapshot()
   if (mySnap) {
     myAvatar.value = mySnap.avatar || myAvatar.value
@@ -240,8 +256,8 @@ onMounted(async () => {
   if (store.myPub) {
     try {
       const prof = await getProfile(store.myPub)
-      myAvatar.value = prof?.avatar || ''
-      myName.value = (prof?.displayName || '').trim() || '我'
+      myAvatar.value = prof?.avatar || myAvatar.value
+      myName.value = (prof?.displayName || '').trim() || myName.value || '我'
       await saveCircleAuthorSnapshot(store.myPub, myName.value, myAvatar.value)
     } catch { /* 读不到资料不影响阅读 */ }
   }
@@ -265,6 +281,7 @@ onMounted(async () => {
         const mapped = fromCore(hit)
         await applyAuthorSnapshot(mapped)
         post.value = mapped
+        void hydrateImages(mapped)
         const c = store.contactList.find(x => x.pubkey === mapped.owner)
         if (c) await saveCircleAuthorSnapshot(mapped.owner, c.remark || c.profile?.displayName || mapped.name, c.profile?.avatar || mapped.art || '')
         // 朋友动态同样写入本机缓存（作者资料/媒体元数据），刷新或重开可立即显示，本机也作为分发点

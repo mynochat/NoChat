@@ -370,15 +370,27 @@ async function allowedAuthors(): Promise<Set<string>> {
 async function assemblePost(meta: CircleIndex, xSeedHex: string, allowed: Set<string>, ttlMs: number): Promise<CirclePost | null> {
   if (!allowed.has(meta.author)) return null
   const candidates: Array<{ content: string; h: string; i: number }> = []
-  const off = relay.queryOnce([{ kinds: [EVENT_KIND.CIRCLE_CHUNK], '#q': [meta.q] }], `circle-chunks-${meta.q}`, ev => {
-    if (ev.kind !== EVENT_KIND.CIRCLE_CHUNK) return
-    const h = firstTag(ev.tags, TAGS.hash)
-    const s = parseShardTag(firstTag(ev.tags, TAGS.shard))
-    if (!h || !s || s.total !== meta.n || s.index >= meta.n) return
-    if (!candidates.some(c => c.i === s.index)) candidates.push({ content: ev.content, h, i: s.index })
-  }, ttlMs)
-  await new Promise(r => setTimeout(r, ttlMs))
-  off()
+  await new Promise<void>(resolve => {
+    let done = false
+    let timer: ReturnType<typeof setTimeout> | null = null
+    let off = () => {}
+    const finish = () => {
+      if (done) return
+      done = true
+      if (timer) clearTimeout(timer)
+      try { off() } catch { /* ignore */ }
+      resolve()
+    }
+    off = relay.queryOnce([{ kinds: [EVENT_KIND.CIRCLE_CHUNK], '#q': [meta.q] }], `circle-chunks-${meta.q}`, ev => {
+      if (ev.kind !== EVENT_KIND.CIRCLE_CHUNK) return
+      const h = firstTag(ev.tags, TAGS.hash)
+      const s = parseShardTag(firstTag(ev.tags, TAGS.shard))
+      if (!h || !s || s.total !== meta.n || s.index >= meta.n) return
+      if (!candidates.some(c => c.i === s.index)) candidates.push({ content: ev.content, h, i: s.index })
+      if (candidates.length >= meta.k) finish() // 收够 k 片立刻解密，不再干等整段 TTL
+    }, ttlMs)
+    timer = setTimeout(finish, ttlMs)
+  })
 
   const shards: Array<Uint8Array | undefined> = new Array(meta.n)
   const verified: Array<{ content: string; h: string; i: number }> = []
@@ -426,7 +438,7 @@ export async function fetchCirclePosts(opts: { ttlMs?: number; sinceSec?: number
   const id = await getIdentity()
   if (!id) return []
   const allowed = await allowedAuthors()
-  const ttl = opts.ttlMs ?? 2000
+  const ttl = opts.ttlMs ?? 1000
   const since = opts.sinceSec ?? Math.floor(Date.now() / 1000) - 7 * 24 * 60 * 60
   const indexes = new Map<string, CircleIndex>()
   const off = relay.queryOnce(
@@ -441,14 +453,14 @@ export async function fetchCirclePosts(opts: { ttlMs?: number; sinceSec?: number
   off()
 
   const out: CirclePost[] = []
-  for (const meta of indexes.values()) {
+  // 并行拼装：多帖不再串行各等一个 TTL；单帖损坏只影响自己。
+  await Promise.all(Array.from(indexes.values()).map(async meta => {
     try {
-      // 索引也落到本机，供本设备作为分发点复用
       await setKV(`${INDEX_KEY}:${meta.q}`, meta)
       const post = await assemblePost(meta, id.xSeedHex, allowed, ttl)
       if (post) { await saveLocalPost(post); out.push(post) }
     } catch { /* 单条损坏不影响其他动态 */ }
-  }
+  }))
   return out
 }
 
@@ -475,7 +487,7 @@ export async function fetchCircleInteractions(posts: CirclePost[], opts: { ttlMs
   const targets = posts.filter(p => p && typeof p.q === 'string' && p.q.length === 32)
   if (!targets.length) return out
   const byQ = new Map(targets.map(p => [p.q, p] as const))
-  const ttl = opts.ttlMs ?? 1500
+  const ttl = opts.ttlMs ?? 800
   const raw: WireEvent[] = []
   const off = relay.queryOnce(
     [{ kinds: [EVENT_KIND.CIRCLE_LIKE, EVENT_KIND.CIRCLE_COMMENT, EVENT_KIND.CIRCLE_TOMBSTONE], '#q': Array.from(byQ.keys()) }],

@@ -1,6 +1,6 @@
 // 好友请求服务：二维码=公开号码；扫码=拨号（发请求）；通过=接听（双方才互进通讯录）。
 // 核心原则不变：没通过之前，对方不在我通讯录，他发的消息被 chat.receiveEvent 白名单挡掉——这就是「不接听」。
-import { getIdentity, getProfile, putContact, getContact, listRequests, replaceRequest, delRequest } from './db'
+import { getIdentity, getProfile, putContact, getContact, listRequests, replaceRequest, delRequest, getKV, setKV } from './db'
 import { encryptFor, decryptFrom, sign } from './crypto'
 import { buildSignedEvent, profileCanonical } from './events'
 import { parseCard } from './friend'
@@ -67,15 +67,40 @@ export async function sendFriendRequest(targetCard: Profile, greeting = ''): Pro
 }
 
 // 收到好友请求：解密 -> 验对方名片签名 -> 存入收件箱（不自动加通讯录）。
+// 若我方仍保留对方为好友（对方先删了我再重新扫我），新请求自动回一份「通过」，让对端恢复好友关系；
+// 同一 event id 的重放只记一次，绝不重复回执或重新冒出「新的朋友」。
+const SEEN_REQUESTS_KEY = 'friend-request-seen-v1'
+async function publishAccept(toPub: string, toXPub: string): Promise<void> {
+  const id = await getIdentity()
+  if (!id) throw new Error('no identity')
+  for (let i = 0; i < 15 && !relay.hasConnection(); i++) await new Promise(r => setTimeout(r, 200))
+  const card = await mySignedCard()
+  const payload = await withDigest<HandshakePayload>({ card }, id.xSeedHex, toXPub)
+  const content = await encryptFor(toXPub, JSON.stringify(payload))
+  const ev = await buildSignedEvent(id.edSeedHex, id.edPubHex, EVENT_KIND.FRIEND_ACCEPT,
+    [['p', toPub], ['v', '1']], content)
+  if (!relay.publish(ev)) throw new Error('relay unavailable')
+}
+
 export async function receiveFriendRequest(ev: WireEvent): Promise<boolean> {
   const id = await getIdentity()
   if (!id || ev.pub === id.edPubHex) return false
   try {
+    let seen: string[] = []
+    try { seen = (await getKV<string[]>(SEEN_REQUESTS_KEY)) || [] } catch { seen = [] }
+    if (ev.id && seen.includes(ev.id)) return true // 同一请求重放：忽略
     const payload: HandshakePayload = JSON.parse(await decryptFrom(id.xSeedHex, ev.content))
     const profile = await parseCard(JSON.stringify({ p: payload.card, ts: ev.created_at * 1000 }))
     if (profile.pubkey !== ev.pub) return false // 名片身份必须与事件签名者一致，防掉包
-    // 已是好友：忽略重放/重复的好友请求（通过后刷新、换设备重订阅不应再次冒出「新的朋友」）
-    if (await getContact(profile.pubkey)) return true
+    if (ev.id) {
+      try { await setKV(SEEN_REQUESTS_KEY, [ev.id, ...seen].slice(0, 200)) } catch { /* 记不住就靠时间兜底 */ }
+    }
+    const existingContact = await getContact(profile.pubkey)
+    if (existingContact) {
+      // 对方删了我后又重新加我：我方仍在通讯录里，直接回执通过，避免请求被静默吞掉。
+      try { await publishAccept(profile.pubkey, profile.xpub) } catch { /* 回执失败保留原好友关系 */ }
+      return false
+    }
     try { await recordMutual(payload, profile.xpub, profile.pubkey) } catch { /* 指纹失败静默 */ }
     const r: FriendRequest = { pub: profile.pubkey, card: profile, greeting: payload.greeting || '', ts: ev.created_at * 1000 }
     const existing = await listRequests()
@@ -92,14 +117,8 @@ export async function acceptRequest(pub: string): Promise<boolean> {
   if (!id) return false
   const req = (await listRequests()).find(x => x.pub === pub)
   if (!req) return false
-  // 先等中继连上并把「通过」回执发出去：发不出去就不动本地通讯录，避免单边加好友。
-  for (let i = 0; i < 15 && !relay.hasConnection(); i++) await new Promise(r => setTimeout(r, 200))
-  const card = await mySignedCard()
-  const payload = await withDigest<HandshakePayload>({ card }, id.xSeedHex, req.card.xpub)
-  const content = await encryptFor(req.card.xpub, JSON.stringify(payload))
-  const ev = await buildSignedEvent(id.edSeedHex, id.edPubHex, EVENT_KIND.FRIEND_ACCEPT,
-    [['p', pub], ['v', '1']], content)
-  if (!relay.publish(ev)) throw new Error('relay unavailable')
+  // 先把「通过」回执发出去：发不出去就不动本地通讯录，避免单边加好友。
+  await publishAccept(req.pub, req.card.xpub)
   await putContact({ pubkey: req.card.pubkey, remark: '', profile: req.card, addedAt: Date.now() })
   await delRequest(pub)
   return true
