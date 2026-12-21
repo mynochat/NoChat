@@ -96,7 +96,7 @@ function fromCore(p: CoreCirclePost): CirclePost {
   const media = p.media || []
   return {
     id: `core-${p.q}`, q: p.q, owner: p.author, name, art, text: p.text,
-    imgs: media.map(m => ({ art: m.blobQ })), media,
+    imgs: media.map(m => ({ art: m.blobQ, src: m.thumb || '' })), media,
     time: timeOf(p.createdAt), likes: [], comments: []
   }
 }

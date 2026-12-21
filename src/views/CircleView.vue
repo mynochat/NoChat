@@ -23,6 +23,7 @@ import { useRouter } from 'vue-router'
 import { useAppStore } from '../stores/app'
 import { useI18n } from '../i18n/composables/useI18n'
 import { getProfile, getKV, setKV } from '../core/db'
+import { readMyProfileSnapshot } from '../core/profile-cache'
 import { loadCirclePosts, fetchCircleInteractions, readLocalPosts, tombstoneCirclePost, publishCirclePost, type CirclePost as CoreCirclePost } from '../core/circle'
 import {
   publishCircleVideo, publishCircleVideoLink, readLocalVideos, fetchCircleVideos, getLocalVideoBlob,
@@ -85,7 +86,7 @@ function fromCore(p: CoreCirclePost): CirclePost {
   const media = p.media || []
   return {
     id: `core-${p.q}`, q: p.q, owner: p.author, name, art, text: p.text,
-    imgs: media.map(m => ({ art: m.blobQ })), media, time, likes: [], comments: []
+    imgs: media.map(m => ({ art: m.blobQ, src: m.thumb || '' })), media, time, likes: [], comments: []
   }
 }
 
@@ -417,13 +418,19 @@ function goPost() { router.push('/circle/post') }
 onMounted(async () => {
   // 先读本机缓存立即回显；资料读回后再合并 core，不能让空头像/空昵称覆盖本机
   mine.value = await readMine()
+  // 本机资料快照 -> 立即显示；网络资料只做后续校正。
+  const snap = await readMyProfileSnapshot()
+  if (snap) {
+    myAvatar.value = snap.avatar
+    myName.value = (snap.displayName || '').trim() || '我'
+  }
   try { await store.refresh() } catch { /* 离线也能看本机内容 */ }
   if (store.myPub) {
     try {
       const prof = await getProfile(store.myPub)
-      myAvatar.value = prof?.avatar || ''
-      myName.value = (prof?.displayName || '').trim() || '我'
-    } catch { /* 读不到就用 logo + 我 */ }
+      myAvatar.value = prof?.avatar || myAvatar.value
+      myName.value = (prof?.displayName || '').trim() || myName.value
+    } catch { /* 读不到就用本机快照 / logo + 我 */ }
   }
   await mergeFromCore()
   await loadVideos()

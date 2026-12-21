@@ -25,7 +25,8 @@ const toast = ref('')
 const confirmTarget = ref<DeviceInfo | null>(null)
 const busy = ref(false)
 
-const devices = computed<DeviceInfo[]>(() => store.deviceList || [])
+import { dedupeDevices } from '../core/device'
+const devices = computed<DeviceInfo[]>(() => dedupeDevices(store.deviceList || []))
 const activeCount = computed(() => devices.value.filter(d => d.status !== 'removed').length)
 
 function flash(msg: string) {
@@ -35,6 +36,12 @@ function flash(msg: string) {
 
 function isMe(d: DeviceInfo) { return !!store.deviceMe && d.id === store.deviceMe }
 function isRemoved(d: DeviceInfo) { return d.status === 'removed' }
+
+function deviceDetail(d: DeviceInfo): string {
+  const p = d.profile
+  if (!p) return ''
+  return [p.os, p.arch, p.appVersion ? `NoChat ${p.appVersion}` : ''].filter(Boolean).join(' · ')
+}
 
 function deviceTime(ts: number) {
   if (!ts) return ''
@@ -98,6 +105,7 @@ onMounted(async () => {
             </div>
             <div v-if="isRemoved(d)" class="nc-device__time">{{ t('device.removedHint') }}</div>
             <div v-else class="nc-device__time">{{ d.ts ? t('device.lastSeen', { time: deviceTime(d.ts) }) : t('device.neverOnline') }}</div>
+            <div v-if="deviceDetail(d)" class="nc-device__detail">{{ deviceDetail(d) }}</div>
           </div>
           <button v-if="!isRemoved(d)" class="nc-btn nc-btn--sm nc-btn--danger" @click="askRemove(d)">{{ t('device.remove') }}</button>
         </div>
@@ -143,5 +151,6 @@ onMounted(async () => {
 .nc-device { padding: 12px 16px; border-bottom: 1px solid var(--row-line); }
 .nc-device:last-child { border-bottom: 0; }
 .nc-device__icon { color: var(--text-secondary); }
+.nc-device__detail { margin-top: 2px; font-size: calc(12px * var(--font-scale)); color: var(--text-tertiary); }
 .nc-device__time { font-size: calc(13px * var(--font-scale)); color: var(--text-tertiary); }
 </style>

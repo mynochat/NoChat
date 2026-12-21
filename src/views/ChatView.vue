@@ -10,6 +10,7 @@ import { compressImage } from '../core/image'
 import { getProfile } from '../core/db'
 import { recallMessage, deleteMessageLocal, RECALL_WINDOW_MS, sendReadReceipt } from '../core/chat'
 import { locateCurrentArea } from '../core/meet-location'
+import { saveMyProfileSnapshot } from '../core/profile-cache'
 import { loadReadTable, countReadersAt, type ReadTable } from '../core/read-receipts'
 import { readPrivacyPrefs } from '../core/privacy-prefs'
 import type { Contact, Message } from '../core/types'
@@ -826,6 +827,7 @@ onMounted(async () => {
   try {
     const p = await getProfile(store.myPub)
     myProfileData.value = { displayName: p?.displayName || '', avatar: p?.avatar || '' }
+    void saveMyProfileSnapshot({ displayName: p?.displayName || '', avatar: p?.avatar || '', bio: p?.bio || '' }).catch(() => {})
   } catch { /* 还没资料 */ }
   await store.loadMessages(id.value)
   await refreshReadTable()

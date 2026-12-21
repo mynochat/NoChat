@@ -11,7 +11,7 @@ import router from '../router'
 // 68 − 4 = 64 条 + #1044 发现页拆分 circle-feed = 65 条；名字与路径不能重，兼容重定向不挤进契约里。
 describe('路由总表 · 65 条契约', () => {
   it('恰好 65 条（64 + #1044 circle-feed）', () => {
-    expect(ROUTE_SPECS.length).toBe(65)
+    expect(ROUTE_SPECS.length).toBe(66)
   })
 
   it('废除路由确实不存在（welcome/lock/unlock/logout/identity-scan/me-phrase-reveal）', () => {

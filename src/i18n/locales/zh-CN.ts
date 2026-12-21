@@ -1515,5 +1515,15 @@ export const zhCN = {
   'meet.setup.locateFail': "定位失败，请手动选择",
   'chat.tools.location': '位置',
   'chat.tools.locationShare': '我的位置：{area}',
+  'video.trim.title': '裁剪并压缩',
+  'video.trim.start': '开始',
+  'video.trim.end': '结束',
+  'video.trim.quality': '清晰度',
+  'video.trim.action': '压缩并发布',
+  'video.trim.working': '正在压缩',
+  'video.feed.friends': '朋友',
+  'video.feed.recommend': '推荐',
+  'video.feed.favorite': '收藏',
+  'video.feed.inbox': '互动消息',
 } as const
 

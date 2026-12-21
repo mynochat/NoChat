@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router'
 import { useAppStore } from '../stores/app'
 import { getProfile } from '../core/db'
 import { loadImage, cropAvatar, coverSize, type CoverSize } from '../core/avatar'
+import { saveMyProfileSnapshot } from '../core/profile-cache'
 import { useI18n } from '../i18n/composables/useI18n'
 
 const store = useAppStore()
@@ -91,6 +92,8 @@ function confirmCrop() {
 async function save() {
   busy.value = true
   try {
+    // 本机快照先落盘：下次进圈子/聊天立即显示，不等 relay。
+    await saveMyProfileSnapshot({ displayName: displayName.value.trim(), avatar: avatar.value, bio: bio.value })
     await store.updateProfile({
       displayName: displayName.value.trim(),
       realName: realName.value.trim(),

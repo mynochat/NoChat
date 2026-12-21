@@ -272,6 +272,9 @@ export interface DeviceInfo {
   addedBy?: string      // 谁把它加进清单的（deviceId）
   status?: 'active' | 'removed'  // 移出=软下线：不再同步，但本地旧数据仍在（无中心做不到远程销毁）
   rev?: number          // 最后一次变更的时间戳（冲突解决：rev 大者赢）
+  /** 被连设备的本机名称与基础信息（桌面壳/浏览器提供），用于去重和展示 */
+  machineKey?: string
+  profile?: { name?: string; os?: string; arch?: string; appVersion?: string; ua?: string }
 }
 
 // ---------- 多端同步包（SELF_SYNC / kind 1017） ----------

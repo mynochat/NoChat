@@ -1,9 +1,13 @@
 // NoChat 桌面壳预加载桥：只暴露本机通知能力，不开放 Node.js / 文件系统给网页。
 const { contextBridge, ipcRenderer } = require('electron')
+const os = require('os')
+let appVersion = ''
+try { appVersion = require('./package.json').version } catch { /* 打包后取不到就用空串 */ }
 
 contextBridge.exposeInMainWorld('nochatDesktop', {
   isDesktop: true,
   platform: process.platform,
+  deviceInfo: { name: os.hostname() || '我的电脑', platform: process.platform, arch: process.arch, version: appVersion },
   setCallActive: (active) => ipcRenderer.send('nochat:call-state', !!active),
   notify: (payload) => {
     ipcRenderer.send('nochat:notify', {

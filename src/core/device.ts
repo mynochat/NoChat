@@ -38,6 +38,39 @@ export function canCreateIdentity(): boolean {
 function defaultDeviceName(type: DeviceInfo['type']): string {
   return type === 'phone' ? '我的手机' : type === 'tablet' ? '我的平板' : '我的电脑'
 }
+/** 本机设备名称与基础信息：桌面壳用真实主机名，浏览器用 UA 推断。 */
+export function localDeviceProfile(): NonNullable<DeviceInfo['profile']> & { machineKey?: string } {
+  const type = deviceType()
+  const desktop = (typeof window !== 'undefined' ? (window as any).nochatDesktop : undefined) || {}
+  const ua = typeof navigator !== 'undefined' ? navigator.userAgent : ''
+  const info = desktop.deviceInfo || {}
+  const platform = String(desktop.platform || info.platform || '')
+  const os = platform === 'win32' ? 'Windows' : platform === 'darwin' ? 'macOS' : platform === 'linux' ? 'Linux'
+    : /Android/i.test(ua) ? 'Android' : /iPhone|iPad|iPod/i.test(ua) ? 'iOS' : 'Web'
+  const arch = String(info.arch || '')
+  const name = String(info.name || '').trim() || defaultDeviceName(type)
+  const appVersion = String(info.version || '')
+  const machineKey = type === 'desktop' ? `desktop:${name}|${os}|${arch}` : ''
+  return { name, os, arch, appVersion, ua, machineKey }
+}
+
+/** 同一台电脑重装/换 deviceId 后只保留一条：按 machineKey 合并，保留旧 id 避免权限记录失效。 */
+export function dedupeDevices(list: DeviceInfo[]): DeviceInfo[] {
+  const seen = new Map<string, number>()
+  const out: DeviceInfo[] = []
+  for (const d of list) {
+    const key = d.machineKey || (d.type === 'desktop' && d.profile?.name ? `desktop:${d.profile.name}|${d.profile.os || ''}` : '')
+    if (key && seen.has(key)) {
+      const at = seen.get(key)!
+      const old = out[at]
+      if ((d.rev || d.ts || 0) > (old.rev || old.ts || 0)) out[at] = { ...d, id: old.id }
+      continue
+    }
+    if (key) seen.set(key, out.length)
+    out.push(d)
+  }
+  return out
+}
 
 async function waitRelay() {
   for (let i = 0; i < 15 && !relay.hasConnection(); i++) await new Promise(r => setTimeout(r, 200))
@@ -51,10 +84,11 @@ export async function initMyDevice(): Promise<{ id: string; isMain: boolean }> {
   let id = await getDeviceId()
   if (!id) { id = toHex(crypto.getRandomValues(new Uint8Array(16))); await saveDeviceId(id) }
   const list = await listDevices()
+  const profile = localDeviceProfile()
   if (!list.some(d => d.id === id)) {
     const type = deviceType()
-    const entry: DeviceInfo = { id, type, name: defaultDeviceName(type), ts: Date.now(), status: 'active', rev: Date.now() }
-    await saveDevices([...list, entry])
+    const entry: DeviceInfo = { id, type, name: profile.name || defaultDeviceName(type), ts: Date.now(), status: 'active', rev: Date.now(), machineKey: profile.machineKey, profile }
+    await saveDevices(dedupeDevices([...list, entry]))
     syncDevice(entry)
   }
   // 三端平等：isMain 恒为 true，仅为旧调用方保留返回值形状（store 不再暴露 isMain）。
@@ -62,7 +96,7 @@ export async function initMyDevice(): Promise<{ id: string; isMain: boolean }> {
 }
 
 /** 设备清单（含已移出项，UI 用 status 显示灰字「已移出」）。 */
-export async function pairedDevices(): Promise<DeviceInfo[]> { return listDevices() }
+export async function pairedDevices(): Promise<DeviceInfo[]> { return dedupeDevices(await listDevices()) }
 
 /**
  * 上线广播：让同号的其他端发现本机。
@@ -76,9 +110,10 @@ export async function announceDevice(): Promise<void> {
   const deviceId = (await getDeviceId())!
   const list = await listDevices()
   const me = list.find(d => d.id === deviceId)
+  const profile = localDeviceProfile()
   const body = JSON.stringify({
-    deviceId, type: me?.type || deviceType(), name: me?.name || defaultDeviceName(deviceType()),
-    rev: me?.rev || Date.now()
+    deviceId, type: me?.type || deviceType(), name: me?.name || profile.name || defaultDeviceName(deviceType()),
+    rev: me?.rev || Date.now(), machineKey: profile.machineKey, profile
   })
   const ev = await buildSignedEvent(id.edSeedHex, id.edPubHex, EVENT_KIND.DEVICE_ANNOUNCE,
     [['p', id.edPubHex], ['d', deviceId], ['v', '1']], body)
@@ -152,16 +187,25 @@ export async function handleDeviceEvent(ev: WireEvent): Promise<'device' | 'remo
       const list = await listDevices()
       const idx = list.findIndex(d => d.id === body.deviceId)
       const rev = typeof body.rev === 'number' ? body.rev : Date.now()
-      if (idx < 0) {
+      const profile = body.profile && typeof body.profile === 'object' ? body.profile : undefined
+      const machineKey = typeof body.machineKey === 'string' && body.machineKey ? body.machineKey : undefined
+      const duplicateAt = machineKey ? list.findIndex(d => d.machineKey === machineKey && d.id !== body.deviceId) : -1
+      if (duplicateAt >= 0) {
+        // 同一台电脑换 deviceId 重装：只更新原条目，不再新增一行。
+        const next = list.slice()
+        const old = next[duplicateAt]
+        next[duplicateAt] = { ...old, ts: Date.now(), rev: Math.max(old.rev || 0, rev), name: old.name || body.name || '设备', machineKey, profile: profile || old.profile }
+        await saveDevices(next)
+      } else if (idx < 0) {
         const entry: DeviceInfo = {
           id: body.deviceId, type: body.type || 'desktop', name: body.name || '设备',
-          ts: Date.now(), status: 'active', rev
+          ts: Date.now(), status: 'active', rev, machineKey, profile
         }
-        await saveDevices([...list, entry])
+        await saveDevices(dedupeDevices([...list, entry]))
       } else {
         // 已移出的设备重新上线：不自动复活（回来要走「添加设备」）
         const next = list.slice()
-        next[idx] = { ...list[idx], ts: Date.now(), type: body.type || list[idx].type, name: list[idx].name || body.name || '设备' }
+        next[idx] = { ...list[idx], ts: Date.now(), type: body.type || list[idx].type, name: list[idx].name || body.name || '设备', machineKey: machineKey || list[idx].machineKey, profile: profile || list[idx].profile }
         await saveDevices(next)
       }
       // 别的端上线 → 回一份全量快照，让对方按 rev 合并补齐（方案 §3.2.3）

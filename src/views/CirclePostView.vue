@@ -14,6 +14,8 @@ import { useAppStore } from '../stores/app'
 import { useI18n } from '../i18n/composables/useI18n'
 import { publishCirclePost } from '../core/circle'
 import { getKV, getProfile, setKV } from '../core/db'
+import { compressImageToBudget } from '../core/image'
+import { readMyProfileSnapshot } from '../core/profile-cache'
 
 const router = useRouter()
 const store = useAppStore()
@@ -26,9 +28,10 @@ const LOCAL_KEY = 'circle-posts-local'
 const MAX_IMAGES = 9
 
 const text = ref('')
-interface Pic { src: string; size: number; w: number; h: number }
+interface Pic { src: string; thumb: string; size: number; w: number; h: number }
 const imgs = ref<Pic[]>([])
 const busy = ref(false)
+const compressing = ref('')
 const toast = ref('')
 const fileInput = ref<HTMLInputElement | null>(null)
 
@@ -63,67 +66,34 @@ async function onPick(e: Event) {
   for (const file of files.slice(0, room)) {
     try {
       imgs.value.push(await shrink(file))
-    } catch { flash(t('circle.post.imageFail')) }
+    } catch { flash(t('circle.post.imageFail') + '：' + (file.name || '未知文件')) }
   }
   if (files.length > room) flash(t('circle.post.maxImagesExtra', { n: MAX_IMAGES }))
 }
 
-/** dataURL 解码后的真实字节数（用于压缩目标和 media.size，不能用字符长度冒充）。 */
-function dataUrlBytes(dataUrl: string): number {
-  const i = dataUrl.indexOf(',')
-  const b64 = i >= 0 ? dataUrl.slice(i + 1) : dataUrl
-  const pad = b64.endsWith('==') ? 2 : b64.endsWith('=') ? 1 : 0
-  return Math.max(0, Math.floor((b64.length * 3) / 4) - pad)
-}
+const FULL_BUDGET = 360 * 1024
+const THUMB_BUDGET = 12 * 1024
 
-/** 任意尺寸图片 → 长边 ≤1080、体积尽量 ≤360KiB 的 JPEG；解码失败抛错，不静默吞掉。 */
-function shrink(file: File): Promise<Pic> {
-  return new Promise((resolve, reject) => {
-    if (!/^image\//.test(file.type)) { reject(new Error('非图片文件')); return }
-    const reader = new FileReader()
-    reader.onerror = () => reject(new Error('读取失败'))
-    reader.onload = () => {
-      const img = new Image()
-      img.onerror = () => reject(new Error('解码失败'))
-      img.onload = () => {
-        try {
-          const MAX_EDGE = 1080
-          const TARGET_BYTES = 360 * 1024
-          const srcW = Math.max(1, img.naturalWidth || img.width)
-          const srcH = Math.max(1, img.naturalHeight || img.height)
-          const baseScale = Math.min(1, MAX_EDGE / Math.max(srcW, srcH))
-          let w = Math.max(1, Math.round(srcW * baseScale))
-          let h = Math.max(1, Math.round(srcH * baseScale))
-          let quality = 0.84
-          let best = ''
-          let bestW = w
-          let bestH = h
-          for (let attempt = 0; attempt < 9; attempt++) {
-            const canvas = document.createElement('canvas')
-            canvas.width = w; canvas.height = h
-            const ctx = canvas.getContext('2d')
-            if (!ctx) { reject(new Error('画布不可用')); return }
-            // JPEG 无透明通道：先铺白底，避免 PNG 透明区变黑
-            ctx.fillStyle = '#ffffff'
-            ctx.fillRect(0, 0, w, h)
-            ctx.drawImage(img, 0, 0, w, h)
-            const out = canvas.toDataURL('image/jpeg', quality)
-            if (!out.startsWith('data:image/')) { reject(new Error('压缩失败')); return }
-            best = out; bestW = w; bestH = h
-            if (dataUrlBytes(out) <= TARGET_BYTES) break
-            if (quality > 0.56) quality = Math.max(0.5, quality - 0.12)
-            else { w = Math.max(1, Math.round(w * 0.82)); h = Math.max(1, Math.round(h * 0.82)) }
-            if (Math.max(w, h) <= 160) break
-          }
-          resolve({ src: best, size: dataUrlBytes(best), w: bestW, h: bestH })
-        } catch {
-          reject(new Error('压缩失败'))
-        }
-      }
-      img.src = String(reader.result)
+/** 自动压缩工具：原图压到长边 1080 / ≤360KiB，缩略图压到长边 360 / ≤12KiB；两者都失败才提示。 */
+async function shrink(file: File): Promise<Pic> {
+  if (!/^image\//.test(file.type)) throw new Error('非图片文件')
+  compressing.value = file.name || '图片'
+  try {
+    const full = await compressImageToBudget(file, {
+      maxEdge: 1080, minEdge: 480, quality: 0.78, budgetBytes: FULL_BUDGET
+    })
+    if (!full.dataUrl.startsWith('data:image/')) throw new Error('压缩失败')
+    const thumb = await compressImageToBudget(file, {
+      maxEdge: 360, minEdge: 160, quality: 0.58, budgetBytes: THUMB_BUDGET
+    })
+    return {
+      src: full.dataUrl,
+      thumb: thumb.dataUrl.startsWith('data:image/') ? thumb.dataUrl : full.dataUrl,
+      size: full.bytes, w: full.width || 1080, h: full.height || 1080
     }
-    reader.readAsDataURL(file)
-  })
+  } finally {
+    compressing.value = ''
+  }
 }
 
 function removeImg(i: number) { imgs.value.splice(i, 1) }
@@ -145,12 +115,17 @@ async function saveMine(body: string, pics: string[], q = '') {
   const list = await readLocalList()
   let name = '我'
   let art = ''
+  const snap = await readMyProfileSnapshot()
+  if (snap) {
+    name = (snap.displayName || '').trim() || '我'
+    art = snap.avatar
+  }
   if (store.myPub) {
     try {
       const prof = await getProfile(store.myPub)
-      name = (prof?.displayName || '').trim() || '我'
-      art = prof?.avatar || ''
-    } catch { /* 读不到资料就用默认「我」 */ }
+      name = (prof?.displayName || '').trim() || name
+      art = prof?.avatar || art
+    } catch { /* 读不到资料就用本机快照 / 默认「我」 */ }
   }
   const post = {
     id: `mine-${Date.now().toString(36)}`,
@@ -179,7 +154,7 @@ async function publish() {
   const body = text.value.trim()
   const pics = imgs.value.map(x => x.src)
   const media = imgs.value.map(x => ({
-    kind: 'image' as const, mime: 'image/jpeg', size: x.size, w: x.w, h: x.h, blobQ: '', key: ''
+    kind: 'image' as const, mime: 'image/jpeg', size: x.size, w: x.w, h: x.h, blobQ: '', key: '', thumb: x.thumb
   }))
   let q = ''
   try {
@@ -235,6 +210,7 @@ async function publish() {
         </button>
         <span v-if="imgs.length" class="p-count">{{ imgs.length }}/{{ MAX_IMAGES }}</span>
         <input ref="fileInput" type="file" accept="image/*" multiple class="nc-u-hidden" @change="onPick" />
+        <span v-if="compressing" class="p-compress">{{ compressing }} · 压缩中…</span>
       </div>
 
       <button class="p-submit" @click="publish">{{ t('circle.publish') }}</button>
@@ -263,6 +239,7 @@ async function publish() {
 /* 九宫格：3 列 gap 4，与列表页同一口径 */
 .p-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-bottom: 16px; }
 .p-thumb { position: relative; display: block; }
+.p-compress { margin-left: 8px; font-size: calc(12px * var(--font-scale)); color: var(--text-tertiary); }
 .p-thumb img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--radius-xs); display: block; }
 .p-thumb__del {
   position: absolute; top: -6px; right: -6px;

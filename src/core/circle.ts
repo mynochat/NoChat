@@ -41,6 +41,8 @@ export interface CircleMedia {
   h?: number
   blobQ: string
   key: string
+  /** 随动态正文加密分发的缩略图（dataUrl），供未持有本机原图的设备显示 */
+  thumb?: string
 }
 
 /** 解密后的本地动态记录（03 §7.3 CirclePost）。 */
@@ -240,7 +242,7 @@ export async function publishCirclePost(input: PublishCircleInput): Promise<Publ
   }
   // 字段白名单：不从 input 展开，译文/永不翻译字段不可能混进协议载荷
   if (input.media && input.media.length) post.media = input.media.map(m => ({
-    kind: m.kind, mime: m.mime, size: m.size, w: m.w, h: m.h, blobQ: m.blobQ, key: m.key
+    kind: m.kind, mime: m.mime, size: m.size, w: m.w, h: m.h, blobQ: m.blobQ, key: m.key, thumb: m.thumb
   }))
   if (input.location) post.location = { lat: input.location.lat, lng: input.location.lng, name: input.location.name }
 

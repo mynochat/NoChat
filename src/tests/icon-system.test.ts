@@ -17,8 +17,8 @@ const iconSource = read('src/components/NcIcon.vue')
 const iconKeys = [...iconSource.matchAll(/^\s{2}'?([a-z0-9-]+)'?:\s*\[/gm)].map(m => m[1])
 
 describe('图标系统完整性', () => {
-  it('68 枚图标全部有路径且名称不重复', () => {
-    expect(iconKeys.length).toBe(68)
+  it('69 枚图标全部有路径且名称不重复', () => {
+    expect(iconKeys.length).toBe(69)
     expect(new Set(iconKeys).size).toBe(iconKeys.length)
     for (const key of iconKeys) {
       const block = iconSource.match(new RegExp(`'?${key}'?:\\s*\\[([^\\]]*)\\]`))

@@ -6,6 +6,7 @@ import ShareSheet from '../components/ShareSheet.vue'
 import VideoCommentsSheet from '../components/VideoCommentsSheet.vue'
 import VideoPickerSheet from '../components/VideoPickerSheet.vue'
 import VideoTooLargeDialog from '../components/VideoTooLargeDialog.vue'
+import VideoTrimSheet from '../components/VideoTrimSheet.vue'
 import { nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAppStore } from '../stores/app'
@@ -18,6 +19,9 @@ import { listFollows, toggleFollow } from '../core/video-follows'
 import { setCircleLike, listPublicVideoComments } from '../core/circle'
 import { getKV, setKV } from '../core/db'
 import { sortVideoFeed, type VideoSortMode } from '../core/video-feed-sort'
+import { buildVideoFeed, type VideoFeedTab } from '../core/video-feed-tabs'
+import { listVideoFavorites, toggleVideoFavorite } from '../core/video-favorites'
+import { unreadVideoInboxCount } from '../core/video-inbox'
 import { useI18n } from '../i18n/composables/useI18n'
 
 const route = useRoute()
@@ -27,9 +31,11 @@ const { t } = useI18n()
 
 const videos = ref<CircleVideo[]>([])
 const loading = ref(true)
-const tab = ref<'all' | 'follow'>('all')
+const tab = ref<VideoFeedTab>('recommend')
 const sortMode = ref<VideoSortMode>('latest')
 const follows = ref<string[]>([])
+const favs = ref<Set<string>>(new Set())
+const inboxUnread = ref(0)
 const scroller = ref<HTMLElement | null>(null)
 const current = ref(0)
 const isPaused = ref(false)
@@ -47,7 +53,8 @@ const commentsOpen = ref(false)
 const commentQ = ref('')
 const pickerVisible = ref(false)
 const pickerMode = ref<'menu' | 'gallery'>('menu')
-const tooLarge = ref<{ fileName: string; sizeBytes: number } | null>(null)
+const tooLarge = ref<{ fileName: string; sizeBytes: number; blob: Blob } | null>(null)
+const trimSource = ref<{ blob: Blob; durationSec: number; fileName: string } | null>(null)
 const pendingPublish = ref<{ blob: Blob; durationSec: number } | null>(null)
 const captionDraft = ref('')
 const captionOpen = ref(false)
@@ -69,8 +76,11 @@ let loadSeq = 0
 const shown = ref<CircleVideo[]>([])
 
 function refreshShown() {
-  const base = tab.value === 'follow' ? videos.value.filter(v => follows.value.includes(v.author)) : videos.value
-  shown.value = sortVideoFeed(base, sortMode.value, q => likeStats.value[q]?.count || 0)
+  const friends = store.contactList.map(c => c.pubkey).filter(Boolean)
+  const entries = buildVideoFeed(videos.value, tab.value, { follows: follows.value, friends })
+  let base = entries.map(e => e.video)
+  if (tab.value === 'recommend') base = sortVideoFeed(base, sortMode.value, q => likeStats.value[q]?.count || 0)
+  shown.value = base
 }
 
 function flash(msg: string) {
@@ -126,6 +136,8 @@ async function loadLocalPublicVideos(): Promise<CircleVideo[]> {
 
 async function load() {
   const seq = ++loadSeq
+  try { favs.value = new Set(await listVideoFavorites()) } catch { /* 本机收藏读失败不影响 feed */ }
+  try { inboxUnread.value = await unreadVideoInboxCount() } catch { /* 同上 */ }
   loading.value = true
   let local: CircleVideo[] = []
   try {
@@ -206,7 +218,7 @@ async function loadCommentCounts() {
 async function jumpToQuery() {
   const q = String(route.query.q || '')
   if (!q) { setCurrent(0); return }
-  if (tab.value === 'follow' && !shown.value.some(v => v.q === q)) tab.value = 'all'
+  if (tab.value === 'following' && !shown.value.some(v => v.q === q)) tab.value = 'recommend'
   refreshShown()
   await nextTick()
   const idx = shown.value.findIndex(v => v.q === q)
@@ -228,9 +240,10 @@ function publish() {
 function onPicked(blob: Blob, durationSec: number) {
   pickerVisible.value = false
   if (!blob || blob.size <= 0) { flash(t('circle.video.failed')); return }
-  if (blob.size > VIDEO_MAX_BYTES) {
-    const file = blob as File
-    tooLarge.value = { fileName: (file && file.name) || '这个视频', sizeBytes: blob.size }
+  const file = blob as File
+  const fileName = (file && file.name) || '这个视频'
+  if (blob.size > VIDEO_MAX_BYTES || durationSec > 60) {
+    trimSource.value = { blob, durationSec, fileName }
     return
   }
   pendingPublish.value = { blob, durationSec }
@@ -277,8 +290,17 @@ function replaceTooLarge() {
 }
 
 function trimTooLarge() {
+  const src = tooLarge.value
   tooLarge.value = null
-  flash('请先在相册或剪辑工具里把视频剪到 15 MB 以内')
+  if (src) trimSource.value = { blob: src.blob, durationSec: 0, fileName: src.fileName }
+}
+
+function onTrimmed(blob: Blob, durationSec: number) {
+  trimSource.value = null
+  if (!blob || blob.size <= 0) { flash(t('circle.video.failed')); return }
+  pendingPublish.value = { blob, durationSec }
+  captionDraft.value = ''
+  captionOpen.value = true
 }
 
 // ---------- 播放 ----------
@@ -408,7 +430,7 @@ async function toggleFollowOf(pub: string) {
   try {
     const on = await toggleFollow(pub)
     follows.value = await listFollows()
-    if (tab.value === 'follow') refreshShown()
+    if (tab.value === 'following') refreshShown()
     flash(on ? '已关注' : '已取消关注')
   } catch { flash('操作失败，请重试') }
 }
@@ -438,7 +460,18 @@ async function setSort(next: VideoSortMode) {
   })
 }
 
-function switchTab(next: 'all' | 'follow') {
+async function toggleFav(v: CircleVideo) {
+  const prev = new Set(favs.value)
+  const next = new Set(prev)
+  if (next.has(v.q)) next.delete(v.q); else next.add(v.q)
+  favs.value = next
+  try {
+    const on = await toggleVideoFavorite(v.q)
+    flash(on ? t('video.feed.favorite') : t('common.cancel'))
+  } catch { favs.value = prev; flash(t('common.retry')) }
+}
+
+function switchTab(next: VideoFeedTab) {
   if (tab.value === next) return
   tab.value = next
   current.value = 0
@@ -530,6 +563,11 @@ onBeforeUnmount(() => {
             <span>{{ fmt(commentCounts[v.q] || 0) }}</span>
           </button>
 
+          <button type="button" class="vf-stat" :class="{ 'is-faved': favs.has(v.q) }" :aria-label="t('video.feed.favorite')" @click="toggleFav(v)">
+            <NcIcon name="star" :size="28" />
+            <span>{{ favs.has(v.q) ? t('video.feed.favorite') : '' }}</span>
+          </button>
+
           <button type="button" class="vf-stat" aria-label="分享" @click="openShare(v)">
             <NcIcon name="share" :size="28" />
             <span>分享</span>
@@ -547,6 +585,10 @@ onBeforeUnmount(() => {
         <button type="button" class="vf-icon" aria-label="返回" @click="router.push('/circle')"><NcIcon name="arrow-left" :size="24" /></button>
         <span class="vf-top__title">{{ t('video.feed.title') }}</span>
         <div class="vf-top__acts">
+          <button type="button" class="vf-icon vf-inboxbtn" :aria-label="t('video.feed.inbox')" @click="router.push('/v/messages')">
+            <NcIcon name="message-square" :size="22" />
+            <span v-if="inboxUnread" class="vf-inboxbadge">{{ inboxUnread > 99 ? '99+' : inboxUnread }}</span>
+          </button>
           <button type="button" class="vf-icon" :aria-label="muted ? '开启声音' : '静音'" @click="toggleMute">
             <NcIcon v-if="muted" name="volume-x" :size="22" />
             <NcIcon v-else name="volume-2" :size="22" />
@@ -556,8 +598,9 @@ onBeforeUnmount(() => {
       </div>
       <nav class="vf-tabs" aria-label="视频分类">
         <div class="vf-tabs__main">
-          <button type="button" :class="{ 'is-on': tab === 'all' }" @click="switchTab('all')">{{ t('video.feed.all') }}</button>
-          <button type="button" :class="{ 'is-on': tab === 'follow' }" @click="switchTab('follow')">{{ t('video.feed.following') }}</button>
+          <button type="button" :class="{ 'is-on': tab === 'following' }" @click="switchTab('following')">{{ t('video.feed.following') }}</button>
+          <button type="button" :class="{ 'is-on': tab === 'friends' }" @click="switchTab('friends')">{{ t('video.feed.friends') }}</button>
+          <button type="button" :class="{ 'is-on': tab === 'recommend' }" @click="switchTab('recommend')">{{ t('video.feed.recommend') }}</button>
         </div>
         <div class="vf-sort" role="group" aria-label="排序">
           <button type="button" class="vf-sort__btn" :class="{ 'is-on': sortMode === 'latest' }" @click="setSort('latest')">最新</button>
@@ -597,6 +640,15 @@ onBeforeUnmount(() => {
       @replace="replaceTooLarge"
       @trim="trimTooLarge"
       @close="tooLarge = null"
+    />
+    <VideoTrimSheet
+      v-if="trimSource"
+      :blob="trimSource.blob"
+      :duration-sec="trimSource.durationSec"
+      :file-name="trimSource.fileName"
+      :size-bytes="trimSource.blob.size"
+      @done="onTrimmed"
+      @close="trimSource = null"
     />
     <div v-if="captionOpen" class="vf-caption-scrim" @click.self="closeCaption">
       <section class="vf-caption" role="dialog" aria-modal="true" :aria-label="t('video.feed.publish')">
@@ -707,6 +759,9 @@ onBeforeUnmount(() => {
   font-size: calc(12px * var(--font-scale)); line-height: 1.2; cursor: pointer;
 }
 .vf-stat span { font-weight: 500; }
+.vf-stat.is-faved { color: #FFC53D; }
+.vf-inboxbtn { position: relative; }
+.vf-inboxbadge { position: absolute; top: 2px; right: 0; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px; background: var(--danger); color: #fff; font-size: 10px; line-height: 15px; text-align: center; }
 .vf-stat.is-liked { color: #ff2d55; }
 .vf-stat.is-liked .vf-heart { fill: currentColor; }
 .vf-heart { display: block; }

@@ -28,6 +28,8 @@ const { t } = useI18n()
 
 /** 桌面安装版预加载桥（Electron 注入；浏览器里为 undefined）。 */
 type DesktopBridge = {
+  platform?: string
+  deviceInfo?: { name?: string; platform?: string; arch?: string; version?: string }
   notify?: (payload: { body: string; path: string }) => void
   setCallActive?: (active: boolean) => void
   onNotificationClick?: (cb: (payload: { path?: string }) => void) => () => void
