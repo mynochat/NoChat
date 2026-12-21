@@ -90,17 +90,6 @@ onActivated(loadMyProfile)
         <span class="nc-cell__label">{{ t('friend.scan.title') }}</span>
         <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
       </div>
-      <div style="display:none" class="nc-cell nc-push-cell">
-        <span class="nc-cell__label">开启离线提醒</span>
-        <span class="nc-cell__value">{{ pushOn ? t('me.push.on') : t('me.push.off') }}</span>
-        <button
-          class="nc-push-switch"
-          :class="{ 'is-on': pushOn }"
-          :disabled="pushBusy"
-          :aria-label="pushOn ? t('me.push.off') : t('me.push.on')"
-          @click="togglePush"
-        ><span class="nc-push-switch__dot"></span></button>
-      </div>
     </div>
 
   </section>

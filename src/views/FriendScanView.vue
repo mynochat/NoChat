@@ -143,8 +143,10 @@ async function toggleTorch() {
 watch(state, (s) => {
   if (s === 'scanning') {
     refreshTorchSupport()
+    startEnhancedDecode()
     return
   }
+  stopEnhancedDecode()
   torchSupported.value = false
   torchOn.value = false
   if (s === 'failed') void refreshCameraPermission()
@@ -302,25 +304,109 @@ async function loadAlbumImage(file: File): Promise<{
   }
 }
 
-/** 大图先缩到长边 1280，再取像素交给本地 jsQR，避免手机内存峰值。 */
+/** 多尺度 + canvas 二值化/放大重试：先原图试，再按亮度阈值二值化后重解。 */
+function decodeFrameWithFallback(ctx: CanvasRenderingContext2D, w: number, h: number): string {
+  try {
+    const frame = ctx.getImageData(0, 0, w, h)
+    const direct = jsQR(frame.data, w, h, { inversionAttempts: 'attemptBoth' })
+    if (direct?.data) return String(direct.data)
+
+    const len = w * h
+    const gray = new Uint8ClampedArray(len)
+    const hist = new Uint32Array(256)
+    let min = 255, max = 0, sum = 0
+    for (let i = 0; i < len; i++) {
+      const o = i * 4
+      const v = Math.round(frame.data[o] * 0.299 + frame.data[o + 1] * 0.587 + frame.data[o + 2] * 0.114)
+      gray[i] = v; hist[v]++; sum += v
+      if (v < min) min = v
+      if (v > max) max = v
+    }
+    // Otsu 自适应阈值：弱光/反光的码用固定 128 二值化常常整片糊掉
+    let weightBg = 0, sumBg = 0, best = 0, threshold = 128
+    for (let t = 0; t < 256; t++) {
+      weightBg += hist[t]
+      if (!weightBg) continue
+      const weightFg = len - weightBg
+      if (!weightFg) break
+      sumBg += t * hist[t]
+      const meanBg = sumBg / weightBg
+      const meanFg = (sum - sumBg) / weightFg
+      const between = weightBg * weightFg * (meanBg - meanFg) * (meanBg - meanFg)
+      if (between > best) { best = between; threshold = t }
+    }
+    const range = Math.max(1, max - min)
+    const binary = new Uint8ClampedArray(len * 4)
+    for (let i = 0; i < len; i++) {
+      const stretched = Math.round((gray[i] - min) * 255 / range)
+      const v = stretched < threshold ? 0 : 255
+      const o = i * 4
+      binary[o] = v; binary[o + 1] = v; binary[o + 2] = v; binary[o + 3] = 255
+    }
+    return String(jsQR(binary, w, h, { inversionAttempts: 'attemptBoth' })?.data || '')
+  } catch { return '' }
+}
+
+/** 同一张图按多个缩放比例重画再解；mult > 1 就是放大重试，小码/远摄码靠这一轮救回。 */
+function decodeWithScales(source: CanvasImageSource, width: number, height: number, longEdge: number, scales: number[]): string {
+  if (!width || !height) return ''
+  const canvas = document.createElement('canvas')
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })
+  if (!ctx) return ''
+  const base = Math.min(1, longEdge / Math.max(width, height))
+  for (const mult of scales) {
+    const scale = base * mult
+    const w = Math.max(1, Math.round(width * scale))
+    const h = Math.max(1, Math.round(height * scale))
+    if (w * h > 2500000) continue
+    canvas.width = w; canvas.height = h
+    ctx.clearRect(0, 0, w, h)
+    try { ctx.drawImage(source, 0, 0, w, h) } catch { continue }
+    const text = decodeFrameWithFallback(ctx, w, h)
+    if (text) return text
+  }
+  return ''
+}
+
+/** 相册识码：多尺度 + 二值化放大重试，长边先控到 1280 防止手机内存峰值。 */
 async function decodeQrFromImage(file: File): Promise<string> {
   const image = await loadAlbumImage(file)
   try {
-    if (!image.width || !image.height) return ''
-    const scale = Math.min(1, 1280 / Math.max(image.width, image.height))
-    const w = Math.max(1, Math.round(image.width * scale))
-    const h = Math.max(1, Math.round(image.height * scale))
-    const canvas = document.createElement('canvas')
-    canvas.width = w
-    canvas.height = h
-    const ctx = canvas.getContext('2d', { willReadFrequently: true })
-    if (!ctx) return ''
-    ctx.drawImage(image.source, 0, 0, w, h)
-    const frame = ctx.getImageData(0, 0, w, h)
-    return String(jsQR(frame.data, w, h, { inversionAttempts: 'attemptBoth' })?.data || '')
+    return decodeWithScales(image.source, image.width, image.height, 1280, [0.75, 1, 1.5, 2])
   } finally {
     image.release()
   }
+}
+
+/** 相机取景也走同一套多尺度/二值化兜底，补 qrScan 单尺度 jsQR 的漏识别。 */
+let enhanceRaf = 0
+let enhanceLast = 0
+let enhanceBusy = false
+function decodeEnhancedFrame() {
+  if (enhanceBusy || state.value !== 'scanning' || phase.value !== 'scan' || albumBusy.value || busy.value) return
+  const v = videoEl.value
+  if (!v || v.readyState < 2 || !v.videoWidth || !v.videoHeight) return
+  enhanceBusy = true
+  try {
+    const text = decodeWithScales(v, v.videoWidth, v.videoHeight, 960, [0.75, 1, 1.5])
+    if (text) void onCode(text)
+  } catch { /* 单帧失败继续取景 */ } finally { enhanceBusy = false }
+}
+function enhancedTick(ts: number) {
+  if (state.value !== 'scanning') { enhanceRaf = 0; return }
+  enhanceRaf = requestAnimationFrame(enhancedTick)
+  if (ts - enhanceLast < 350) return
+  enhanceLast = ts
+  decodeEnhancedFrame()
+}
+function startEnhancedDecode() {
+  if (enhanceRaf) return
+  enhanceLast = 0
+  enhanceRaf = requestAnimationFrame(enhancedTick)
+}
+function stopEnhancedDecode() {
+  if (enhanceRaf) cancelAnimationFrame(enhanceRaf)
+  enhanceRaf = 0
 }
 
 async function onAlbumFile(e: Event) {

@@ -371,7 +371,18 @@ const desktopRoutes: RouteRecordRaw[] = [
     meta: { shell: 'B', name: 'tablet-chat', titleKey: 'route.tablet-chat', title: '消息 · NoChat' } },
 ]
 
-export const routes: RouteRecordRaw[] = [...ROUTE_SPECS.map(toRecord), ...desktopRoutes, ...compat]
+/**
+ * 视频号发布页：只新增这一条静态路由，不进入 66 条 ROUTE_SPECS 契约。
+ * 放在动态 /v/:pub 之前，避免 /v/publish 被作者页吞掉。
+ */
+const videoPublishRoute: RouteRecordRaw = {
+  path: '/v/publish',
+  name: 'video-publish',
+  component: () => import('./views/VideoPublishView.vue'),
+  meta: { shell: 'B', name: 'video-publish', titleKey: 'route.video-publish', title: '发布视频' }
+}
+
+export const routes: RouteRecordRaw[] = [videoPublishRoute, ...ROUTE_SPECS.map(toRecord), ...desktopRoutes, ...compat]
 
 const router = createRouter({
   history: createWebHashHistory(),

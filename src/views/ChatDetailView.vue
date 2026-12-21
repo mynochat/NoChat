@@ -12,6 +12,7 @@
 //   删除并退出 → 同样只清本机消息然后退回消息列表（画布原文就写「本机聊天记录将被删除，对方不会被通知」，
 //   所以这里不动通讯录——删好友是另一个动作，不在这屏偷偷做）。
 import { computed, onMounted, ref } from 'vue'
+import { getConversationPref, setConversationPref, type ConversationPrefs } from '../core/conversation-prefs'
 import NcIcon from '../components/NcIcon.vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAppStore } from '../stores/app'
@@ -37,9 +38,24 @@ const peerAvatar = computed(() => peer.value?.profile?.avatar || '')
 const avatarIcon = computed(() => isGroup.value ? 'users-round' : 'user')
 
 const msgCount = ref(0)
+const prefs = ref<ConversationPrefs>({})
 const sheet = ref<'' | 'clear' | 'delete'>('')
 const busy = ref(false)
 const toast = ref('')
+
+async function togglePin() {
+  const next = !prefs.value.pinned
+  prefs.value = { ...prefs.value, pinned: next }
+  await setConversationPref(convId.value, { pinned: next })
+  flash(next ? t('chatDetail.pinOn') : t('chatDetail.pinOff'))
+}
+
+async function toggleMute() {
+  const next = !prefs.value.muted
+  prefs.value = { ...prefs.value, muted: next }
+  await setConversationPref(convId.value, { muted: next })
+  flash(next ? t('chatDetail.muteOn') : t('chatDetail.muteOff'))
+}
 
 function flash(msg: string) {
   toast.value = msg
@@ -99,6 +115,7 @@ async function deleteAndExit() {
 }
 
 onMounted(async () => {
+  prefs.value = await getConversationPref(convId.value)
   try {
     await store.loadMessages(convId.value)
     msgCount.value = store.messages.length
@@ -127,6 +144,24 @@ onMounted(async () => {
           <span class="nc-cell__label">{{ peerName }}</span>
           <span class="nc-cell__chev"><NcIcon name="chevron-right" :size="18" /></span>
         </button>
+      </div>
+
+      <!-- ①b 置顶/免打扰 -->
+      <div class="nc-cellgrp">
+        <div class="nc-cell nc-cell--switch">
+          <span class="nc-cell__label">{{ t('chatDetail.pin') }}</span>
+          <label class="nc-switch" @click.stop>
+            <input type="checkbox" :checked="!!prefs.pinned" @change="togglePin" />
+            <span class="nc-switch__track"></span>
+          </label>
+        </div>
+        <div class="nc-cell nc-cell--switch">
+          <span class="nc-cell__label">{{ t('chatDetail.mute') }}</span>
+          <label class="nc-switch" @click.stop>
+            <input type="checkbox" :checked="!!prefs.muted" @change="toggleMute" />
+            <span class="nc-switch__track"></span>
+          </label>
+        </div>
       </div>
 
       <!-- ①b 通话入口（单聊 1:1 / 群聊 mesh 多人） -->

@@ -8,7 +8,9 @@ import NcIcon from '../components/NcIcon.vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAppStore } from '../stores/app'
 import { useI18n } from '../i18n/composables/useI18n'
-import { loadCirclePosts, fetchCircleInteractions, addCircleComment, setCircleLike, type CirclePost as CoreCirclePost } from '../core/circle'
+import { loadCirclePosts, fetchCircleInteractions, addCircleComment, setCircleLike, resolveCircleImage, saveCircleImageFile, type CirclePost as CoreCirclePost, type CircleVisibility } from '../core/circle'
+import { readCircleAuthorSnapshot, saveCircleAuthorSnapshot } from '../core/circle-media'
+import { readMyProfileSnapshot } from '../core/profile-cache'
 import { getKV, getProfile, setKV } from '../core/db'
 
 const route = useRoute()
@@ -36,6 +38,10 @@ interface CirclePost {
   time: string
   likes: string[]
   comments: CircleComment[]
+  location?: { lat: number; lng: number; name: string }
+  visibility?: CircleVisibility
+  visibleTo?: string[]
+  remindTo?: string[]
 }
 
 const postId = computed(() => String(route.params.postId || ''))
@@ -50,6 +56,7 @@ const remoteLikes = ref<string[]>([])
 const remoteComments = ref<{ from: string; name: string; text: string; ts: number }[]>([])
 const draft = ref('')
 const toast = ref('')
+const imageViewer = ref<{ src: string; name: string } | null>(null)
 
 async function readList(): Promise<CirclePost[]> {
   try {
@@ -92,7 +99,8 @@ function fromCore(p: CoreCirclePost): CirclePost {
   const media = p.media || []
   return {
     id: `core-${p.q}`, q: p.q, owner: p.author, name, art, text: p.text,
-    imgs: media.map(m => ({ art: m.blobQ, src: m.thumb || '' })), media, time, likes: [], comments: []
+    imgs: media.map(m => ({ art: m.blobQ, src: m.thumb || '' })), media, time, likes: [], comments: [],
+    location: p.location, visibility: p.visibility, visibleTo: p.visibleTo, remindTo: p.remindTo
   }
 }
 
@@ -148,6 +156,50 @@ function flash(msg: string) {
 
 function back() { router.push('/circle/feed') }
 
+function sourceOf(p: CirclePost): string {
+  return p.owner === store.myPub ? '来自本机' : '来自通讯录'
+}
+function scopeOf(p: CirclePost): string {
+  if (p.visibility === 'onlyMe') return '仅自己可见'
+  if (p.visibility === 'selected') return `指定 ${p.visibleTo?.length || 0} 人可见`
+  return '通讯录朋友可见'
+}
+function remindNames(p: CirclePost): string {
+  return (p.remindTo || []).map(pub => {
+    if (pub === store.myPub) return '我'
+    const c = store.contactList.find(x => x.pubkey === pub)
+    return c?.remark || c?.profile?.displayName || pub.slice(0, 8)
+  }).join('、')
+}
+
+/** 点缩略图才按 q 取原图：本机快照优先；下载失败仍显示随正文分发的缩略图。 */
+async function openImage(p: CirclePost, i: number) {
+  const im = p.imgs[i]
+  let src = im?.src || ''
+  const m = p.media?.[i]
+  if (m?.blobQ) {
+    try {
+      const full = await resolveCircleImage(m, coreQ.value, 2500)
+      if (full) { src = full; im.src = full }
+    } catch { /* 原图没到就继续用缩略图 */ }
+  }
+  if (!src) { flash('原图尚未到达，稍后重试'); return }
+  imageViewer.value = { src, name: p.name || '圈子图片' }
+}
+function saveViewerImage() {
+  const v = imageViewer.value
+  if (!v) return
+  flash(saveCircleImageFile(v.src, `circle-${Date.now()}.jpg`) ? '已保存图片' : '当前环境不支持保存')
+}
+
+async function applyAuthorSnapshot(p: CirclePost): Promise<void> {
+  if (!p.owner) return
+  const snap = await readCircleAuthorSnapshot(p.owner)
+  if (!snap) return
+  p.name = snap.name || p.name
+  p.art = snap.avatar || p.art
+}
+
 async function toggleLike() {
   if (!post.value) return
   myLike.value = !myLike.value
@@ -178,13 +230,19 @@ async function submit() {
 onMounted(async () => {
   // 先读本机缓存立即回显：自己的/朋友的已缓存动态不等待网络和资料刷新
   const cached = (await readList()).find(p => p.id === postId.value)
-  if (cached) post.value = cached
+  if (cached) { post.value = cached; await applyAuthorSnapshot(cached) }
+  const mySnap = await readMyProfileSnapshot()
+  if (mySnap) {
+    myAvatar.value = mySnap.avatar || myAvatar.value
+    myName.value = (mySnap.displayName || '').trim() || myName.value
+  }
   try { await store.refresh() } catch { /* 离线也能看 */ }
   if (store.myPub) {
     try {
       const prof = await getProfile(store.myPub)
       myAvatar.value = prof?.avatar || ''
       myName.value = (prof?.displayName || '').trim() || '我'
+      await saveCircleAuthorSnapshot(store.myPub, myName.value, myAvatar.value)
     } catch { /* 读不到资料不影响阅读 */ }
   }
   if (post.value) {
@@ -205,7 +263,10 @@ onMounted(async () => {
       const hit = core.find(p => `core-${p.q}` === postId.value)
       if (hit) {
         const mapped = fromCore(hit)
+        await applyAuthorSnapshot(mapped)
         post.value = mapped
+        const c = store.contactList.find(x => x.pubkey === mapped.owner)
+        if (c) await saveCircleAuthorSnapshot(mapped.owner, c.remark || c.profile?.displayName || mapped.name, c.profile?.avatar || mapped.art || '')
         // 朋友动态同样写入本机缓存（作者资料/媒体元数据），刷新或重开可立即显示，本机也作为分发点
         try {
           const list = await readList()
@@ -274,14 +335,17 @@ onMounted(async () => {
           <div class="d-mcont">
             <div class="d-mnm">{{ post.name }}</div>
             <div class="d-mtxt">{{ post.text }}</div>
+            <div v-if="post.location?.name" class="d-extra"><NcIcon name="location" :size="12" /> {{ post.location.name }}</div>
+            <div v-if="post.visibility === 'onlyMe' || post.visibility === 'selected'" class="d-extra">{{ scopeOf(post) }}</div>
+            <div v-if="remindNames(post)" class="d-extra">提醒了 {{ remindNames(post) }}</div>
             <div v-if="post.imgs.length" class="d-mimgs">
-              <span v-for="(im, i) in post.imgs" :key="i" class="d-mimg">
+              <button v-for="(im, i) in post.imgs" :key="i" type="button" class="d-mimg" :aria-label="'查看大图 ' + (i + 1)" @click="openImage(post, i)">
                 <img v-if="im.src" :src="im.src" alt="" />
                 <NcIcon v-else name="image" :size="54" />
-              </span>
+              </button>
             </div>
             <div class="d-mmeta">
-              <span>{{ post.time }}</span>
+              <span>{{ post.time }} · {{ sourceOf(post) }}</span>
               <button class="d-like" :aria-label="myLike ? '取消点赞' : '点赞'" @click="toggleLike">
                 <NcIcon name="heart" :size="14" />
                 {{ likeLine || t('circle.like') }}
@@ -310,6 +374,16 @@ onMounted(async () => {
       </div>
     </div>
 
+    <div v-if="imageViewer" class="d-viewer" @click.self="imageViewer = null">
+      <div class="d-viewer__bar">
+        <span>{{ imageViewer.name }}</span>
+        <span class="d-viewer__acts">
+          <button type="button" aria-label="保存图片" @click="saveViewerImage"><NcIcon name="download" :size="18" /> 保存</button>
+          <button type="button" aria-label="关闭大图" @click="imageViewer = null"><NcIcon name="x" :size="20" /></button>
+        </span>
+      </div>
+      <img class="d-viewer__img" :src="imageViewer.src" alt="查看大图" />
+    </div>
     <div v-if="toast" class="nc-toast">{{ toast }}</div>
   </section>
 </template>
@@ -337,9 +411,15 @@ onMounted(async () => {
 .d-mcont { flex: 1; min-width: 0; }
 .d-mnm { font-size: calc(15px * var(--font-scale)); color: var(--link); font-weight: 600; }
 .d-mtxt { font-size: calc(14px * var(--font-scale)); color: var(--text); line-height: 1.7; margin-top: 5px; }
+.d-extra { display: flex; align-items: center; gap: 4px; margin-top: 6px; font-size: var(--font-xs); color: var(--text-tertiary); }
 .d-mimgs { display: flex; gap: 5px; margin-top: 8px; flex-wrap: wrap; }
-.d-mimg { display: block; }
+.d-mimg { display: block; padding: 0; border: 0; background: transparent; cursor: zoom-in; }
 .d-mimg img, .d-mimg svg { width: 74px; height: 74px; border-radius: var(--radius-xs); object-fit: cover; display: block; }
+.d-viewer { position: fixed; inset: 0; z-index: 1000; background: rgba(0, 0, 0, .92); display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.d-viewer__bar { position: absolute; top: 0; left: 0; right: 0; height: 50px; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; color: #fff; font-size: calc(14px * var(--font-scale)); }
+.d-viewer__acts { display: flex; align-items: center; gap: 14px; }
+.d-viewer__acts button { display: inline-flex; align-items: center; gap: 5px; padding: 6px 8px; border: 0; border-radius: 8px; background: rgba(255,255,255,.12); color: #fff; font-family: inherit; font-size: calc(13px * var(--font-scale)); cursor: pointer; }
+.d-viewer__img { max-width: 100%; max-height: calc(100% - 70px); object-fit: contain; display: block; }
 .d-mmeta {
   font-size: var(--font-xs); color: var(--text-tertiary); margin-top: 9px;
   display: flex; justify-content: space-between; gap: 12px;

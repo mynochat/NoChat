@@ -4,17 +4,15 @@
 import NcIcon from '../components/NcIcon.vue'
 import ShareSheet from '../components/ShareSheet.vue'
 import VideoCommentsSheet from '../components/VideoCommentsSheet.vue'
-import VideoPickerSheet from '../components/VideoPickerSheet.vue'
-import VideoTooLargeDialog from '../components/VideoTooLargeDialog.vue'
-import VideoTrimSheet from '../components/VideoTrimSheet.vue'
 import { nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAppStore } from '../stores/app'
 import {
-  fetchPublicVideos, publishCircleVideo, readLocalVideos, getLocalVideoBlob,
-  VIDEO_MAX_BYTES, type CircleVideo
+  fetchPublicVideos, readLocalVideos, getLocalVideoBlob,
+  type CircleVideo
 } from '../core/circle-video'
 import { captureVideoCover } from '../core/video-cover'
+import { parseTopics } from '../core/video-topics'
 import { listFollows, toggleFollow } from '../core/video-follows'
 import { setCircleLike, listPublicVideoComments } from '../core/circle'
 import { getKV, setKV } from '../core/db'
@@ -22,6 +20,7 @@ import { sortVideoFeed, type VideoSortMode } from '../core/video-feed-sort'
 import { buildVideoFeed, type VideoFeedTab } from '../core/video-feed-tabs'
 import { listVideoFavorites, toggleVideoFavorite } from '../core/video-favorites'
 import { unreadVideoInboxCount } from '../core/video-inbox'
+import { loadVideoCover } from '../core/video-publish'
 import { useI18n } from '../i18n/composables/useI18n'
 
 const route = useRoute()
@@ -51,15 +50,9 @@ const shareOpen = ref(false)
 const shareVideo = ref<CircleVideo | null>(null)
 const commentsOpen = ref(false)
 const commentQ = ref('')
-const pickerVisible = ref(false)
-const pickerMode = ref<'menu' | 'gallery'>('menu')
-const tooLarge = ref<{ fileName: string; sizeBytes: number; blob: Blob } | null>(null)
-const trimSource = ref<{ blob: Blob; durationSec: number; fileName: string } | null>(null)
-const pendingPublish = ref<{ blob: Blob; durationSec: number } | null>(null)
-const captionDraft = ref('')
-const captionOpen = ref(false)
-const publishing = ref(false)
 const videoCovers = ref<Record<string, string>>({})
+const likedByMap = ref<Record<string, string[]>>({})
+const likedFriend = ref<Record<string, string>>({})
 
 const itemEls = new Map<string, HTMLElement>()
 const videoEls = new Map<string, HTMLVideoElement>()
@@ -77,7 +70,11 @@ const shown = ref<CircleVideo[]>([])
 
 function refreshShown() {
   const friends = store.contactList.map(c => c.pubkey).filter(Boolean)
-  const entries = buildVideoFeed(videos.value, tab.value, { follows: follows.value, friends })
+  const feedItems = videos.value.map(v => ({ ...v, likedBy: likedByMap.value[v.q] || [] }))
+  const entries = buildVideoFeed(feedItems, tab.value, { follows: follows.value, friends })
+  const byFriend: Record<string, string> = {}
+  for (const e of entries) if (e.likedByFriend) byFriend[e.video.q] = e.likedByFriend
+  likedFriend.value = byFriend
   let base = entries.map(e => e.video)
   if (tab.value === 'recommend') base = sortVideoFeed(base, sortMode.value, q => likeStats.value[q]?.count || 0)
   shown.value = base
@@ -100,7 +97,7 @@ function fmt(n: number): string {
   return String(n)
 }
 function topicsOf(caption: string): string[] {
-  return (caption.match(/#[^\s#]+/g) || []).slice(0, 4)
+  return parseTopics(caption).slice(0, 5)
 }
 function plainCaption(caption: string): string {
   return caption.replace(/#[^\s#]+/g, '').replace(/\s+/g, ' ').trim()
@@ -180,8 +177,13 @@ async function load() {
 async function loadVideoCovers(seq: number) {
   for (const v of shown.value) {
     if (seq !== loadSeq) return
+    if (videoCovers.value[v.q]) continue
+    try {
+      const saved = await loadVideoCover(v.q)
+      if (saved && seq === loadSeq) { videoCovers.value = { ...videoCovers.value, [v.q]: saved }; continue }
+    } catch { /* 本机封面读失败再抓首帧 */ }
     const src = v.localUrl || v.remoteUrl || ''
-    if (!src || videoCovers.value[v.q]) continue
+    if (!src) continue
     try {
       const cover = await captureVideoCover(src)
       if (cover && seq === loadSeq) videoCovers.value = { ...videoCovers.value, [v.q]: cover }
@@ -206,6 +208,12 @@ async function loadLikeStats() {
     stats[v.q] = { count, liked: byFrom?.get(store.myPub) === 'like' }
   }
   likeStats.value = stats
+  const byQ: Record<string, string[]> = {}
+  for (const [q, byFrom] of latest) {
+    byQ[q] = Array.from(byFrom.entries()).filter(([, act]) => act === 'like').map(([from]) => from)
+  }
+  likedByMap.value = byQ
+  refreshShown()
 }
 
 async function loadCommentCounts() {
@@ -232,75 +240,13 @@ async function jumpToQuery() {
   setCurrent(idx)
 }
 
-function publish() {
-  pickerMode.value = 'menu'
-  pickerVisible.value = true
+function emptyText(): string {
+  if (tab.value === 'following') return '还没有关注的作者'
+  if (tab.value === 'friends') return '朋友还没有发布或赞过视频'
+  return t('video.feed.empty')
 }
-
-function onPicked(blob: Blob, durationSec: number) {
-  pickerVisible.value = false
-  if (!blob || blob.size <= 0) { flash(t('circle.video.failed')); return }
-  const file = blob as File
-  const fileName = (file && file.name) || '这个视频'
-  if (blob.size > VIDEO_MAX_BYTES || durationSec > 60) {
-    trimSource.value = { blob, durationSec, fileName }
-    return
-  }
-  pendingPublish.value = { blob, durationSec }
-  captionDraft.value = ''
-  captionOpen.value = true
-}
-
-function closeCaption() {
-  if (publishing.value) return
-  captionOpen.value = false
-  pendingPublish.value = null
-  captionDraft.value = ''
-}
-
-async function confirmPublish() {
-  const job = pendingPublish.value
-  if (!job || publishing.value) return
-  publishing.value = true
-  try {
-    const res = await publishCircleVideo(job.blob, {
-      durationSec: job.durationSec,
-      caption: captionDraft.value.trim(),
-      visibility: 'public'
-    })
-    if (res.video.localUrl) { try { URL.revokeObjectURL(res.video.localUrl) } catch { /* 已释放 */ } }
-    captionOpen.value = false
-    pendingPublish.value = null
-    captionDraft.value = ''
-    flash(t('circle.video.posted'))
-    void load().catch(() => { /* 列表刷新失败不影响已发布结果 */ })
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : ''
-    if (/too large/i.test(msg) || job.blob.size > VIDEO_MAX_BYTES) flash(t('circle.video.tooLarge'))
-    else flash(t('circle.video.failed'))
-  } finally {
-    publishing.value = false
-  }
-}
-
-function replaceTooLarge() {
-  tooLarge.value = null
-  pickerMode.value = 'gallery'
-  pickerVisible.value = true
-}
-
-function trimTooLarge() {
-  const src = tooLarge.value
-  tooLarge.value = null
-  if (src) trimSource.value = { blob: src.blob, durationSec: 0, fileName: src.fileName }
-}
-
-function onTrimmed(blob: Blob, durationSec: number) {
-  trimSource.value = null
-  if (!blob || blob.size <= 0) { flash(t('circle.video.failed')); return }
-  pendingPublish.value = { blob, durationSec }
-  captionDraft.value = ''
-  captionOpen.value = true
+function goPublish() {
+  router.push('/v/publish')
 }
 
 // ---------- 播放 ----------
@@ -490,8 +436,13 @@ watch(() => shown.value.map(v => v.q).join('|'), async () => {
 watch(() => String(route.query.q || ''), async (q, old) => {
   if (q && q !== old && !loading.value) { await nextTick(); await jumpToQuery() }
 })
+watch(() => String(route.query.tab || ''), value => {
+  if (value === 'following' || value === 'friends' || value === 'recommend') switchTab(value)
+})
 
 onMounted(async () => {
+  const requested = String(route.query.tab || '')
+  if (requested === 'following' || requested === 'friends' || requested === 'recommend') tab.value = requested
   try { await store.refresh() } catch { /* offline */ }
   await load()
 })
@@ -534,9 +485,10 @@ onBeforeUnmount(() => {
 
         <div class="vf-bottom">
           <button type="button" class="vf-author" @click.stop="router.push('/v/' + v.author)">@{{ nameOf(v.author) }}</button>
+          <p v-if="likedFriend[v.q]" class="vf-likedby">{{ nameOf(likedFriend[v.q]) }} 赞过</p>
           <p v-if="plainCaption(v.caption)" class="vf-caption">{{ plainCaption(v.caption) }}</p>
           <div v-if="topicsOf(v.caption).length" class="vf-topics">
-            <span v-for="tag in topicsOf(v.caption)" :key="tag" class="vf-topic">{{ tag }}</span>
+            <span v-for="tag in topicsOf(v.caption)" :key="tag" class="vf-topic">#{{ tag }}</span>
           </div>
         </div>
 
@@ -582,7 +534,7 @@ onBeforeUnmount(() => {
 
     <header class="vf-top">
       <div class="vf-top__row">
-        <button type="button" class="vf-icon" aria-label="返回" @click="router.push('/circle')"><NcIcon name="arrow-left" :size="24" /></button>
+        <button type="button" class="vf-icon" aria-label="返回" @click="router.push('/discover')"><NcIcon name="arrow-left" :size="24" /></button>
         <span class="vf-top__title">{{ t('video.feed.title') }}</span>
         <div class="vf-top__acts">
           <button type="button" class="vf-icon vf-inboxbtn" :aria-label="t('video.feed.inbox')" @click="router.push('/v/messages')">
@@ -593,7 +545,7 @@ onBeforeUnmount(() => {
             <NcIcon v-if="muted" name="volume-x" :size="22" />
             <NcIcon v-else name="volume-2" :size="22" />
           </button>
-          <button type="button" class="vf-icon" :aria-label="t('video.feed.publish')" @click="publish"><NcIcon name="plus" :size="22" /></button>
+          <button type="button" class="vf-icon" :aria-label="t('video.feed.publish')" @click="goPublish"><NcIcon name="plus" :size="22" /></button>
         </div>
       </div>
       <nav class="vf-tabs" aria-label="视频分类">
@@ -611,8 +563,8 @@ onBeforeUnmount(() => {
 
     <div v-if="loading" class="vf-state">{{ t('common.loading') }}</div>
     <div v-else-if="!shown.length" class="vf-state">
-      <p>{{ t('video.feed.empty') }}</p>
-      <button type="button" class="vf-state__btn" @click="publish">{{ t('video.feed.publish') }}</button>
+      <p>{{ emptyText() }}</p>
+      <button type="button" class="vf-state__btn" @click="goPublish">{{ t('video.feed.publish') }}</button>
     </div>
 
     <ShareSheet
@@ -625,52 +577,6 @@ onBeforeUnmount(() => {
       :open="commentsOpen" :q="commentQ"
       @close="commentsOpen = false" @updated="onCommentCount" @toast="flash"
     />
-
-    <VideoPickerSheet
-      v-if="pickerVisible"
-      :initial-mode="pickerMode"
-      :allow-link="false"
-      @publish="onPicked"
-      @close="pickerVisible = false"
-    />
-    <VideoTooLargeDialog
-      v-if="tooLarge"
-      :file-name="tooLarge.fileName"
-      :size-bytes="tooLarge.sizeBytes"
-      @replace="replaceTooLarge"
-      @trim="trimTooLarge"
-      @close="tooLarge = null"
-    />
-    <VideoTrimSheet
-      v-if="trimSource"
-      :blob="trimSource.blob"
-      :duration-sec="trimSource.durationSec"
-      :file-name="trimSource.fileName"
-      :size-bytes="trimSource.blob.size"
-      @done="onTrimmed"
-      @close="trimSource = null"
-    />
-    <div v-if="captionOpen" class="vf-caption-scrim" @click.self="closeCaption">
-      <section class="vf-caption" role="dialog" aria-modal="true" :aria-label="t('video.feed.publish')">
-        <div class="vf-caption__head">
-          <span>{{ t('video.feed.publish') }}</span>
-          <button type="button" class="vf-caption__x" :aria-label="t('common.close')" :disabled="publishing" @click="closeCaption">
-            <NcIcon name="x" :size="20" />
-          </button>
-        </div>
-        <textarea
-          v-model="captionDraft" class="vf-caption__input" maxlength="1000" rows="3"
-          :placeholder="t('video.feed.captionPrompt')" :disabled="publishing"
-        ></textarea>
-        <div class="vf-caption__foot">
-          <span class="vf-caption__count">{{ captionDraft.length }}/1000</span>
-          <button type="button" class="vf-caption__btn" :disabled="publishing" @click="closeCaption">{{ t('common.cancel') }}</button>
-          <button type="button" class="vf-caption__btn is-primary" :disabled="publishing" @click="confirmPublish">
-            {{ publishing ? t('common.loading') : t('video.feed.publish') }}
-          </button>
-        </div>
-      </section>
-    </div>
 
     <div v-if="toast" class="vf-toast">{{ toast }}</div>
   </section>
@@ -734,6 +640,7 @@ onBeforeUnmount(() => {
 }
 .vf-author { max-width: 100%; padding: 0; border: 0; background: transparent; color: #fff; font-size: calc(15px * var(--font-scale)); font-weight: 600; text-align: left; cursor: pointer; pointer-events: auto; }
 .vf-caption { margin: 7px 0 0; font-size: calc(14px * var(--font-scale)); line-height: 1.5; color: #fff; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.vf-likedby { margin: 6px 0 0; color: #a9c7ff; font-size: calc(12px * var(--font-scale)); }
 .vf-topics { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 7px; }
 .vf-topic { font-size: calc(13px * var(--font-scale)); color: #a9c7ff; }
 

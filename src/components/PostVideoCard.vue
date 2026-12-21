@@ -7,12 +7,14 @@ const props = withDefaults(defineProps<{
   caption?: string
   durationSec?: number
   poster?: string
-}>(), { caption: '', durationSec: 0, poster: '' })
+  favorited?: boolean
+}>(), { caption: '', durationSec: 0, poster: '', favorited: false })
 
 const emit = defineEmits<{
   (e: 'open'): void
   (e: 'like'): void
   (e: 'comment'): void
+  (e: 'favorite'): void
   (e: 'share'): void
 }>()
 
@@ -45,6 +47,10 @@ const mmss = computed(() => {
       <button class="pvc-act" @click="emit('comment')">
         <NcIcon name="message-square" :size="18" />
         <span>评论</span>
+      </button>
+      <button class="pvc-act" :class="{ 'is-on': favorited }" @click="emit('favorite')">
+        <NcIcon name="star" :size="18" />
+        <span>藏</span>
       </button>
       <button class="pvc-act" @click="emit('share')">
         <NcIcon name="share" :size="18" />
@@ -86,5 +92,6 @@ const mmss = computed(() => {
   display: inline-flex; align-items: center; justify-content: center; gap: 5px;
   border: 0; background: transparent; color: var(--text-tertiary); font-size: calc(13px * var(--font-scale));
 }
+.pvc-act.is-on { color: #FFC53D; }
 .pvc-act svg { width: 18px; height: 18px; }
 </style>

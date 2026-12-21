@@ -24,7 +24,8 @@ import { useAppStore } from '../stores/app'
 import { useI18n } from '../i18n/composables/useI18n'
 import { getProfile, getKV, setKV } from '../core/db'
 import { readMyProfileSnapshot } from '../core/profile-cache'
-import { loadCirclePosts, fetchCircleInteractions, readLocalPosts, tombstoneCirclePost, publishCirclePost, type CirclePost as CoreCirclePost } from '../core/circle'
+import { loadCirclePosts, fetchCircleInteractions, readLocalPosts, tombstoneCirclePost, publishCirclePost, resolveCircleImage, saveCircleImageFile, type CirclePost as CoreCirclePost, type CircleVisibility } from '../core/circle'
+import { readCircleAuthorSnapshot, saveCircleAuthorSnapshot } from '../core/circle-media'
 import {
   publishCircleVideo, publishCircleVideoLink, readLocalVideos, fetchCircleVideos, getLocalVideoBlob,
   VIDEO_MAX_BYTES, type CircleVideo
@@ -53,6 +54,10 @@ interface CirclePost {
   time: string
   likes: string[]
   comments: { owner: string; name: string; text: string }[]
+  location?: { lat: number; lng: number; name: string }
+  visibility?: CircleVisibility
+  visibleTo?: string[]
+  remindTo?: string[]
 }
 
 const LOCAL_KEY = 'circle-posts-local'
@@ -86,7 +91,8 @@ function fromCore(p: CoreCirclePost): CirclePost {
   const media = p.media || []
   return {
     id: `core-${p.q}`, q: p.q, owner: p.author, name, art, text: p.text,
-    imgs: media.map(m => ({ art: m.blobQ, src: m.thumb || '' })), media, time, likes: [], comments: []
+    imgs: media.map(m => ({ art: m.blobQ, src: m.thumb || '' })), media, time, likes: [], comments: [],
+    location: p.location, visibility: p.visibility, visibleTo: p.visibleTo, remindTo: p.remindTo
   }
 }
 
@@ -134,6 +140,10 @@ async function mergeFromCore(): Promise<void> {
           art: cur.art || item.art,
           imgs: cur.imgs.length ? cur.imgs : item.imgs,
           media: cur.media?.length ? cur.media : item.media,
+          location: cur.location || item.location,
+          visibility: cur.visibility || item.visibility,
+          visibleTo: cur.visibleTo?.length ? cur.visibleTo : item.visibleTo,
+          remindTo: cur.remindTo?.length ? cur.remindTo : item.remindTo,
           likes: item.likes.length ? item.likes : cur.likes,
           comments: item.comments.length ? item.comments : cur.comments
         }
@@ -415,9 +425,69 @@ function avatarOf(post: CirclePost): string {
 function openPost(id: string) { router.push(`/circle/${id}`) }
 function goPost() { router.push('/circle/post') }
 
+/** 微信式九宫格：1 张大图、2/4 张两列，其余三列。 */
+function gridClass(n: number): string {
+  if (n === 1) return 'c-fimgs--1'
+  if (n === 2 || n === 4) return 'c-fimgs--2'
+  return ''
+}
+function sourceOf(p: CirclePost): string {
+  return p.owner === store.myPub ? '来自本机' : '来自通讯录'
+}
+function scopeOf(p: CirclePost): string {
+  if (p.visibility === 'onlyMe') return '仅自己可见'
+  if (p.visibility === 'selected') return `指定 ${p.visibleTo?.length || 0} 人可见`
+  return '通讯录朋友可见'
+}
+
+const imageViewer = ref<{ src: string; name: string } | null>(null)
+/** 点缩略图才取原图：本机快照优先，未命中时用媒体 key 从 q 下载；失败仍显示缩略图。 */
+async function openImage(p: CirclePost, i: number) {
+  const im = p.imgs[i]
+  let src = im?.src || ''
+  const m = p.media?.[i]
+  const postQ = p.q || (p.id.startsWith('core-') ? p.id.slice(5) : '')
+  if (m?.blobQ) {
+    try {
+      const full = await resolveCircleImage(m, postQ, 2500)
+      if (full) { src = full; im.src = full }
+    } catch { /* 原图没到就继续用缩略图 */ }
+  }
+  if (!src) { flashVideo('原图尚未到达，稍后重试'); return }
+  imageViewer.value = { src, name: p.name || '圈子图片' }
+}
+function saveViewerImage() {
+  const v = imageViewer.value
+  if (!v) return
+  flashVideo(saveCircleImageFile(v.src, `circle-${Date.now()}.jpg`) ? '已保存图片' : '当前环境不支持保存')
+}
+
+/** 作者头像/昵称也走本机快照：列表先渲染快照，网络资料只做校正后回写快照。 */
+async function applyAuthorSnapshots(list: CirclePost[]): Promise<void> {
+  for (const p of list) {
+    if (!p.owner) continue
+    const snap = await readCircleAuthorSnapshot(p.owner)
+    if (!snap) continue
+    p.name = snap.name || p.name
+    p.art = snap.avatar || p.art
+  }
+}
+async function rememberVisibleAuthors(): Promise<void> {
+  for (const p of mine.value) {
+    if (!p.owner) continue
+    if (p.owner === store.myPub) {
+      await saveCircleAuthorSnapshot(p.owner, myName.value, myAvatar.value)
+      continue
+    }
+    const c = store.contactList.find(x => x.pubkey === p.owner)
+    if (c) await saveCircleAuthorSnapshot(p.owner, c.remark || c.profile?.displayName || p.name, c.profile?.avatar || p.art || '')
+  }
+}
+
 onMounted(async () => {
   // 先读本机缓存立即回显；资料读回后再合并 core，不能让空头像/空昵称覆盖本机
   mine.value = await readMine()
+  await applyAuthorSnapshots(mine.value)
   // 本机资料快照 -> 立即显示；网络资料只做后续校正。
   const snap = await readMyProfileSnapshot()
   if (snap) {
@@ -432,6 +502,8 @@ onMounted(async () => {
       myName.value = (prof?.displayName || '').trim() || myName.value
     } catch { /* 读不到就用本机快照 / logo + 我 */ }
   }
+  await rememberVisibleAuthors()
+  await applyAuthorSnapshots(mine.value)
   await mergeFromCore()
   await loadVideos()
   try {
@@ -450,6 +522,9 @@ onMounted(async () => {
       </button>
       <span class="c-feedtop__title">{{ t('home.tab.circle') }}</span>
     </header>
+    <button type="button" class="c-feedcam" aria-label="相机" @click="goPost">
+      <NcIcon name="camera" :size="22" />
+    </button>
     <div class="c-feedscroll">
       <!-- 画布 .cover：平涂山景，不使用渐变 -->
       <div class="c-cover" :class="{ 'c-cover--custom': !!coverSrc }">
@@ -510,11 +585,13 @@ onMounted(async () => {
               </div>
             </template>
             <div v-else class="c-ftext">{{ p.text }}</div>
-            <div v-if="p.imgs.length" class="c-fimgs">
-              <span v-for="(im, i) in p.imgs" :key="i" class="c-fimg">
+            <div v-if="p.location?.name" class="c-floc"><NcIcon name="location" :size="12" /> {{ p.location.name }}</div>
+            <div v-if="p.visibility === 'onlyMe' || p.visibility === 'selected'" class="c-fscope">{{ scopeOf(p) }}</div>
+            <div v-if="p.imgs.length" class="c-fimgs" :class="gridClass(p.imgs.length)">
+              <button v-for="(im, i) in p.imgs" :key="i" type="button" class="c-fimg" :aria-label="'查看大图 ' + (i + 1)" @click="openImage(p, i)">
                 <img v-if="im.src" :src="im.src" alt="" />
                 <NcIcon v-else name="image" :size="54" />
-              </span>
+              </button>
             </div>
 
             <div v-if="p.owner === store.myPub && editingId !== p.id" class="c-mytools">
@@ -522,7 +599,7 @@ onMounted(async () => {
               <button type="button" @click="deleteMyPost(p)">删除</button>
             </div>
             <div class="c-fmeta">
-              <span class="c-ftime">{{ p.time }}</span>
+              <span class="c-ftime">{{ p.time }} · {{ sourceOf(p) }}</span>
               <span class="c-fact">
                 <button class="c-fact__btn" aria-label="查看动态与点赞" @click="openPost(p.id)">
                   <NcIcon name="heart" :size="18" />
@@ -546,6 +623,16 @@ onMounted(async () => {
         :action-label="t('circle.empty.postFirst')"
         @action="goPost"
       />
+    </div>
+    <div v-if="imageViewer" class="c-viewer" @click.self="imageViewer = null">
+      <div class="c-viewer__bar">
+        <span>{{ imageViewer.name }}</span>
+        <span class="c-viewer__acts">
+          <button type="button" aria-label="保存图片" @click="saveViewerImage"><NcIcon name="download" :size="18" /> 保存</button>
+          <button type="button" aria-label="关闭大图" @click="imageViewer = null"><NcIcon name="x" :size="20" /></button>
+        </span>
+      </div>
+      <img class="c-viewer__img" :src="imageViewer.src" alt="查看大图" />
     </div>
     <button type="button" class="c-fab" @click="goPost">发动态</button>
     <div v-if="videoToast" class="nc-toast" role="status">{{ videoToast }}</div>
@@ -579,6 +666,9 @@ onMounted(async () => {
 
 <style scoped>
 /* 画布 .feedtop */
+.c-feed-page { position: relative; }
+.c-feedcam { position: absolute; top: 10px; right: 12px; z-index: 5; width: 34px; height: 34px; border: 0; border-radius: 10px; background: transparent; color: var(--text-secondary); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.c-feedcam:hover { background: var(--search-bg); color: var(--text); }
 .c-feedtop {
   height: 54px; flex: 0 0 auto; position: relative;
   display: flex; align-items: center; justify-content: center;
@@ -628,6 +718,10 @@ onMounted(async () => {
 .c-ftext { font-size: calc(15px * var(--font-scale)); color: var(--text); line-height: 1.6; margin: 5px 0 8px; }
 
 .c-fimgs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; max-width: 240px; }
+.c-fimgs--1 { grid-template-columns: minmax(0, 180px); }
+.c-fimgs--2 { grid-template-columns: repeat(2, minmax(0, 116px)); }
+.c-fimgs .c-fimg { padding: 0; border: 0; background: transparent; cursor: zoom-in; }
+.c-floc, .c-fscope { display: flex; align-items: center; gap: 4px; margin-top: 6px; font-size: var(--font-xs); color: var(--text-tertiary); }
 .c-fimg { display: block; }
 .c-fimg img, .c-fimg svg {
   width: 100%; aspect-ratio: 1; display: block;
@@ -643,6 +737,12 @@ onMounted(async () => {
   color: var(--text-tertiary); cursor: pointer;
 }
 .c-fact__btn svg { width: 18px; height: 18px; }
+
+.c-viewer { position: fixed; inset: 0; z-index: 1000; background: rgba(0, 0, 0, .92); display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.c-viewer__bar { position: absolute; top: 0; left: 0; right: 0; height: 50px; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; color: #fff; font-size: calc(14px * var(--font-scale)); }
+.c-viewer__acts { display: flex; align-items: center; gap: 14px; }
+.c-viewer__acts button { display: inline-flex; align-items: center; gap: 5px; padding: 6px 8px; border: 0; border-radius: 8px; background: rgba(255,255,255,.12); color: #fff; font-family: inherit; font-size: calc(13px * var(--font-scale)); cursor: pointer; }
+.c-viewer__img { max-width: 100%; max-height: calc(100% - 70px); object-fit: contain; display: block; }
 
 /* 画布 .likes：浅底、radius 6、14 号 --link */
 .c-likes {

@@ -965,7 +965,7 @@ onUnmounted(() => {
             </button>
             <div v-else class="nc-bubble">{{ m.plaintext || t('chat.msg.placeholder') }}</div>
           </template>
-          <span v-if="m.from === store.myPub && lastOwn && m.id === lastOwn.id" class="nc-read-state">{{ readLabel }}</span>
+          <span v-if="isGroup && m.from === store.myPub && lastOwn && m.id === lastOwn.id" class="nc-read-state">{{ readLabel }}</span>
         </div>
       </div>
     </div>

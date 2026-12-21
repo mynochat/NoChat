@@ -15,7 +15,9 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '../stores/app'
 import { getKV, getProfile, setKV } from '../core/db'
-import { loadCirclePosts, fetchCircleInteractions, type CirclePost as CoreCirclePost } from '../core/circle'
+import { loadCirclePosts, fetchCircleInteractions, resolveCircleImage, saveCircleImageFile, type CirclePost as CoreCirclePost, type CircleVisibility } from '../core/circle'
+import { readCircleAuthorSnapshot, saveCircleAuthorSnapshot } from '../core/circle-media'
+import { readMyProfileSnapshot } from '../core/profile-cache'
 
 const router = useRouter()
 const store = useAppStore()
@@ -60,6 +62,10 @@ interface CirclePost {
   time: string
   likes: string[]
   comments: { owner: string; name: string; text: string }[]
+  location?: { lat: number; lng: number; name: string }
+  visibility?: CircleVisibility
+  visibleTo?: string[]
+  remindTo?: string[]
 }
 
 /** 本机已发动态：优先 IndexedDB（含图片 dataUrl），兼容旧 localStorage 缓存。 */
@@ -97,7 +103,8 @@ function fromCore(p: CoreCirclePost): CirclePost {
   return {
     id: `core-${p.q}`, q: p.q, owner: p.author, name, art, text: p.text,
     imgs: media.map(m => ({ art: m.blobQ, src: m.thumb || '' })), media,
-    time: timeOf(p.createdAt), likes: [], comments: []
+    time: timeOf(p.createdAt), likes: [], comments: [],
+    location: p.location, visibility: p.visibility, visibleTo: p.visibleTo, remindTo: p.remindTo
   }
 }
 
@@ -126,6 +133,10 @@ function mergePosts(list: CirclePost[]): CirclePost[] {
         art: cur.art || p.art,
         imgs: cur.imgs?.length ? cur.imgs : p.imgs,
         media: cur.media?.length ? cur.media : p.media,
+        location: cur.location || p.location,
+        visibility: cur.visibility || p.visibility,
+        visibleTo: cur.visibleTo?.length ? cur.visibleTo : p.visibleTo,
+        remindTo: cur.remindTo?.length ? cur.remindTo : p.remindTo,
         likes: cur.likes?.length ? cur.likes : p.likes,
         comments: cur.comments?.length ? cur.comments : p.comments,
         q: cur.q || p.q
@@ -152,6 +163,61 @@ function avatarOf(post: CirclePost): string {
 
 function openPost(id: string) { router.push(`/circle/${id}`) }
 function goPost() { router.push('/circle/post') }
+
+function gridClass(n: number): string {
+  if (n === 1) return 'pc-moment__imgs--1'
+  if (n === 2 || n === 4) return 'pc-moment__imgs--2'
+  return ''
+}
+function sourceOf(p: CirclePost): string {
+  return !p.owner || p.owner === store.myPub ? '来自本机' : '来自通讯录'
+}
+function scopeOf(p: CirclePost): string {
+  if (p.visibility === 'onlyMe') return '仅自己可见'
+  if (p.visibility === 'selected') return `指定 ${p.visibleTo?.length || 0} 人可见`
+  return '通讯录朋友可见'
+}
+
+const imageViewer = ref<{ src: string; name: string } | null>(null)
+async function openImage(p: CirclePost, i: number) {
+  const im = p.imgs[i]
+  let src = im?.src || ''
+  const m = p.media?.[i]
+  const q = p.q || (p.id.startsWith('core-') ? p.id.slice(5) : '')
+  if (m?.blobQ) {
+    try {
+      const full = await resolveCircleImage(m, q, 2500)
+      if (full) { src = full; im.src = full }
+    } catch { /* 原图没到就继续用缩略图 */ }
+  }
+  if (!src) return
+  imageViewer.value = { src, name: p.name || '圈子图片' }
+}
+function saveViewerImage() {
+  const v = imageViewer.value
+  if (v) saveCircleImageFile(v.src, `circle-${Date.now()}.jpg`)
+}
+
+async function applyAuthorSnapshots(list: CirclePost[]): Promise<void> {
+  for (const p of list) {
+    if (!p.owner) continue
+    const snap = await readCircleAuthorSnapshot(p.owner)
+    if (!snap) continue
+    p.name = snap.name || p.name
+    p.art = snap.avatar || p.art
+  }
+}
+async function rememberVisibleAuthors(): Promise<void> {
+  for (const p of allPosts.value) {
+    if (!p.owner) continue
+    if (p.owner === store.myPub) {
+      await saveCircleAuthorSnapshot(p.owner, myName.value, myAvatar.value)
+      continue
+    }
+    const c = store.contactList.find(x => x.pubkey === p.owner)
+    if (c) await saveCircleAuthorSnapshot(p.owner, c.remark || c.profile?.displayName || p.name, c.profile?.avatar || p.art || '')
+  }
+}
 
 /** 点赞数只数真实互动名单，不再使用画布给的数字。 */
 function likeCountOf(p: CirclePost): number {
@@ -197,6 +263,12 @@ async function mergeFromCore(): Promise<void> {
 
 onMounted(async () => {
   localPosts.value = await readMine()
+  const mySnap = await readMyProfileSnapshot()
+  if (mySnap) {
+    myAvatar.value = mySnap.avatar
+    myName.value = (mySnap.displayName || '').trim() || '我'
+  }
+  await applyAuthorSnapshots(localPosts.value)
   try { await store.refresh() } catch { /* 离线也能看本机内容 */ }
   if (store.myPub) {
     try {
@@ -205,6 +277,8 @@ onMounted(async () => {
       myName.value = (prof?.displayName || '').trim() || '我'
     } catch { /* 读不到就用 logo */ }
   }
+  await rememberVisibleAuthors()
+  await applyAuthorSnapshots(localPosts.value)
   await mergeFromCore()
 })
 </script>
@@ -289,16 +363,18 @@ onMounted(async () => {
               <div class="pc-moment__name">{{ p.name }}</div>
               <div class="pc-moment__text">{{ p.text }}</div>
 
-              <div v-if="p.imgs.length" class="pc-moment__imgs">
-                <span v-for="(im, i) in p.imgs" :key="i" class="pc-moment__img">
+              <div v-if="p.location?.name" class="pc-moment__extra"><NcIcon name="location" :size="12" /> {{ p.location.name }}</div>
+              <div v-if="p.visibility === 'onlyMe' || p.visibility === 'selected'" class="pc-moment__extra">{{ scopeOf(p) }}</div>
+              <div v-if="p.imgs.length" class="pc-moment__imgs" :class="gridClass(p.imgs.length)">
+                <button v-for="(im, i) in p.imgs" :key="i" type="button" class="pc-moment__img" :aria-label="'查看大图 ' + (i + 1)" @click.stop="openImage(p, i)">
                   <img v-if="im.src" :src="im.src" alt="" />
                   <NcIcon v-else class="pc-moment__imgicon" name="image" :size="24" />
-                </span>
+                </button>
               </div>
 
-              <!-- 左时间、右真实点赞人数，整行可点进动态详情 -->
+              <!-- 左时间/来源、右真实点赞人数，整行可点进动态详情 -->
               <div class="pc-moment__meta">
-                <span class="pc-moment__time">{{ p.time }}</span>
+                <span class="pc-moment__time">{{ p.time }} · {{ sourceOf(p) }}</span>
                 <span class="pc-moment__like"><NcIcon name="heart" :size="14" /> {{ likeCountOf(p) }}</span>
               </div>
             </div>
@@ -309,6 +385,16 @@ onMounted(async () => {
           </div>
         </div>
       </main>
+    </div>
+    <div v-if="imageViewer" class="pc-viewer" @click.self="imageViewer = null">
+      <div class="pc-viewer__bar">
+        <span>{{ imageViewer.name }}</span>
+        <span class="pc-viewer__acts">
+          <button type="button" aria-label="保存图片" @click="saveViewerImage"><NcIcon name="download" :size="18" /> 保存</button>
+          <button type="button" aria-label="关闭大图" @click="imageViewer = null"><NcIcon name="x" :size="20" /></button>
+        </span>
+      </div>
+      <img class="pc-viewer__img" :src="imageViewer.src" alt="查看大图" />
     </div>
   </section>
 </template>
@@ -405,7 +491,15 @@ onMounted(async () => {
 .pc-moment__body { flex: 1; min-width: 0; }
 .pc-moment__name { font-size: calc(15px * var(--font-scale)); font-weight: 600; color: var(--link); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pc-moment__text { font-size: calc(15px * var(--font-scale)); line-height: 1.6; color: var(--text); margin-top: 5px; overflow-wrap: anywhere; }
+.pc-moment__extra { display: flex; align-items: center; gap: 4px; margin-top: 6px; font-size: calc(12px * var(--font-scale)); color: var(--text-tertiary); }
 .pc-moment__imgs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.pc-moment__imgs--1 .pc-moment__img, .pc-moment__imgs--2 .pc-moment__img { flex-basis: 110px; width: 110px; height: 110px; }
+.pc-moment__img { padding: 0; cursor: zoom-in; }
+.pc-viewer { position: fixed; inset: 0; z-index: 1000; background: rgba(0, 0, 0, .92); display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.pc-viewer__bar { position: absolute; top: 0; left: 0; right: 0; height: 50px; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; color: #fff; font-size: calc(14px * var(--font-scale)); }
+.pc-viewer__acts { display: flex; align-items: center; gap: 14px; }
+.pc-viewer__acts button { display: inline-flex; align-items: center; gap: 5px; padding: 6px 8px; border: 0; border-radius: 8px; background: rgba(255,255,255,.12); color: #fff; font-family: inherit; font-size: calc(13px * var(--font-scale)); cursor: pointer; }
+.pc-viewer__img { max-width: 100%; max-height: calc(100% - 70px); object-fit: contain; display: block; }
 .pc-moment__img { flex: 0 0 74px; width: 74px; height: 74px; border-radius: 8px; overflow: hidden; display: flex; align-items: center; justify-content: center; background: var(--bg-subtle); border: 1px solid var(--border); color: var(--text-tertiary); }
 .pc-moment__img img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .pc-moment__imgicon { width: 24px; height: 24px; }

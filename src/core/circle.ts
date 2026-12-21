@@ -14,6 +14,8 @@ import { encodeShards, decodeShards, ERASURE_K, ERASURE_N, SHARD_MAX_BYTES, POST
 import { EVENT_KIND, TAGS, firstTag, type WireEvent } from './types'
 import { relay, type AckResult } from './relay'
 import { randomUuid } from './capabilities'
+import { buildCircleMediaEvents, cacheCircleMediaChunk, getCircleImageByQ, rollbackCircleMedia } from './circle-media'
+export { circleMediaQ, readLocalCircleImage, saveCircleImageFile } from './circle-media'
 
 /** 公共中继是 7 天接力仓（03 §7.1/§7.8）；本机缓存不因 TTL 自动删除。 */
 export const CIRCLE_TTL_MS = 7 * 24 * 60 * 60 * 1000
@@ -40,10 +42,13 @@ export interface CircleMedia {
   w?: number
   h?: number
   blobQ: string
+  /** 原图分片密钥（与 postKey 同源，只存在于加密正文内） */
   key: string
   /** 随动态正文加密分发的缩略图（dataUrl），供未持有本机原图的设备显示 */
   thumb?: string
 }
+
+export type CircleVisibility = 'contacts' | 'onlyMe' | 'selected'
 
 /** 解密后的本地动态记录（03 §7.3 CirclePost）。 */
 export interface CirclePost {
@@ -53,7 +58,9 @@ export interface CirclePost {
   text: string                // ≤ 2000 字符
   media?: CircleMedia[]
   location?: { lat: number; lng: number; name: string }
-  visibility: 'contacts'
+  visibility: CircleVisibility
+  visibleTo?: string[]
+  remindTo?: string[]
   sig: string
   rev: number
   deleted?: boolean
@@ -185,8 +192,17 @@ export async function localPostKey(q: string): Promise<string | undefined> {
   return (await getKV<Record<string, string>>(KEYS_KEY) || {})[q]
 }
 
+/** 列表/详情点击大图：本机快照优先，未命中时用正文里的 key（或本机 postKey）从 q 下载原图。 */
+export async function resolveCircleImage(media: CircleMedia, postQ?: string, ttlMs = 2200): Promise<string | undefined> {
+  if (!media || !media.blobQ) return undefined
+  const key = media.key || (postQ ? await localPostKey(postQ) : '')
+  if (!key) return undefined
+  return getCircleImageByQ(media.blobQ, key, { ttlMs })
+}
+
 /** 发布失败回滚：只移除本次 q 新建的本机动态/钥匙/分片/索引，不碰任何已有帖子。 */
-async function rollbackLocalPost(q: string): Promise<void> {
+async function rollbackLocalPost(q: string, mediaQs: string[] = []): Promise<void> {
+  try { await rollbackCircleMedia(mediaQs) } catch { /* 回滚尽力而为 */ }
   try {
     const posts = (await getKV<CirclePost[]>(POSTS_KEY)) || []
     await setKV(POSTS_KEY, posts.filter(p => p.q !== q))
@@ -210,7 +226,12 @@ async function rollbackLocalPost(q: string): Promise<void> {
 export interface PublishCircleInput {
   text: string
   media?: CircleMedia[]
+  /** blobQ -> 压缩原图 dataUrl；只在本机与加密分片中流转，不进索引明文 */
+  originals?: Record<string, string>
   location?: { lat: number; lng: number; name: string }
+  visibility?: CircleVisibility
+  visibleTo?: string[]
+  remindTo?: string[]
 }
 
 export interface PublishCircleResult {
@@ -218,8 +239,10 @@ export interface PublishCircleResult {
   post: CirclePost
   indexEvent: WireEvent
   chunkEvents: WireEvent[]
+  mediaEvents?: WireEvent[]
   ack: AckResult
   chunksPublished: number
+  mediaChunksPublished?: number
 }
 
 /**
@@ -231,6 +254,9 @@ export async function publishCirclePost(input: PublishCircleInput): Promise<Publ
   if (!id) throw new Error('no identity')
   const text = (input.text || '').slice(0, 2000)
   if (!text && !(input.media && input.media.length)) throw new Error('empty circle post')
+  const visibility: CircleVisibility = input.visibility || 'contacts'
+  const visibleTo = Array.isArray(input.visibleTo) ? input.visibleTo.filter(x => typeof x === 'string').slice(0, 100) : []
+  const remindTo = Array.isArray(input.remindTo) ? input.remindTo.filter(x => typeof x === 'string').slice(0, 100) : []
 
   const q = randomHex(16)                 // 16B 随机取件暗号，不含任何内容
   const createdAt = Date.now()
@@ -238,17 +264,26 @@ export async function publishCirclePost(input: PublishCircleInput): Promise<Publ
   const ts = Date.now()
   const sig = await sign(id.edSeedHex, await circleCanonical({ q, createdAt, text, media: input.media }))
   const post: CirclePost = {
-    q, author: id.edPubHex, createdAt, text, visibility: 'contacts', sig, rev: ts, cachedFrom: 'self'
+    q, author: id.edPubHex, createdAt, text, visibility, sig, rev: ts, cachedFrom: 'self'
   }
   // 字段白名单：不从 input 展开，译文/永不翻译字段不可能混进协议载荷
   if (input.media && input.media.length) post.media = input.media.map(m => ({
-    kind: m.kind, mime: m.mime, size: m.size, w: m.w, h: m.h, blobQ: m.blobQ, key: m.key, thumb: m.thumb
+    kind: m.kind, mime: m.mime, size: m.size, w: m.w, h: m.h, blobQ: m.blobQ, key: '', thumb: m.thumb
   }))
   if (input.location) post.location = { lat: input.location.lat, lng: input.location.lng, name: input.location.name }
+  if (visibility === 'selected') post.visibleTo = visibleTo
+  if (remindTo.length && visibility !== 'onlyMe') post.remindTo = remindTo
+  // postKey 生成后回填到媒体元数据：只在加密正文内，供朋友端解密原图分片。
+  if (post.media) for (const m of post.media) m.key = postKey
 
   // 钥匙只给通讯录 + 自己所有设备：逐人用其 X25519 公钥封一份（密文，中继不可读）
+  const contacts = await listContacts()
   const recipients = new Set<string>([id.xPubHex])
-  for (const c of await listContacts()) if (c.pubkey && c.profile?.xpub) recipients.add(c.profile.xpub)
+  for (const c of contacts) {
+    if (!c.pubkey || !c.profile?.xpub) continue
+    if (visibility === 'contacts') recipients.add(c.profile.xpub)
+    else if (visibility === 'selected' && (visibleTo.includes(c.pubkey) || remindTo.includes(c.pubkey))) recipients.add(c.profile.xpub)
+  }
   const env: string[] = []
   for (const xpub of recipients) env.push(await encryptFor(xpub, JSON.stringify({ postKey, postQ: q } as PostKeyEnvelope)))
 
@@ -263,10 +298,22 @@ export async function publishCirclePost(input: PublishCircleInput): Promise<Publ
   }
   const shards = encodeShards(blob)
   const indexEvent = await buildCircleIndexEvent(id.edSeedHex, id.edPubHex, meta)
+  const expireAtSec = Math.floor((Date.now() + CIRCLE_TTL_MS) / 1000)
   const chunkEvents = await buildCircleChunkEvents(id.edSeedHex, id.edPubHex, {
-    q, author: id.edPubHex, shards, k: ERASURE_K, n: ERASURE_N,
-    expireAtSec: Math.floor((Date.now() + CIRCLE_TTL_MS) / 1000)
+    q, author: id.edPubHex, shards, k: ERASURE_K, n: ERASURE_N, expireAtSec
   })
+  // 原图分片：作者本机先落 q 对应的原图+分片，再随 relay 发布；朋友端按 q 取。
+  const mediaEvents: WireEvent[] = []
+  const mediaQs: string[] = []
+  for (const m of post.media || []) {
+    const original = input.originals?.[m.blobQ]
+    if (!m.blobQ || !original) continue
+    try {
+      const built = await buildCircleMediaEvents(id.edSeedHex, id.edPubHex, m.blobQ, id.edPubHex, original, postKey, expireAtSec)
+      mediaEvents.push(...built.events)
+      mediaQs.push(m.blobQ)
+    } catch { /* 单张图片分片失败不影响正文发布，列表仍有缩略图 */ }
+  }
 
   // 本地先落：即时回显；碎片与钥匙只在本机，转发时再取用。
   await saveLocalPost(post)
@@ -281,17 +328,19 @@ export async function publishCirclePost(input: PublishCircleInput): Promise<Publ
   try {
     ack = await publishForAck(indexEvent)
   } catch (e) {
-    await rollbackLocalPost(q)
+    await rollbackLocalPost(q, mediaQs)
     throw e
   }
   if (ack.status === 'failed') {
     // 中继明确失败：回滚本机落库，不广播分片，不让失败帖留在 feed 里冒充已发布
-    await rollbackLocalPost(q)
-    return { q, post, indexEvent, chunkEvents, ack, chunksPublished: 0 }
+    await rollbackLocalPost(q, mediaQs)
+    return { q, post, indexEvent, chunkEvents, mediaEvents, ack, chunksPublished: 0, mediaChunksPublished: 0 }
   }
   let chunksPublished = 0
   for (const ev of chunkEvents) if (relay.publish(ev)) chunksPublished++
-  return { q, post, indexEvent, chunkEvents, ack, chunksPublished }
+  let mediaChunksPublished = 0
+  for (const ev of mediaEvents) if (relay.publish(ev)) mediaChunksPublished++
+  return { q, post, indexEvent, chunkEvents, mediaEvents, ack, chunksPublished, mediaChunksPublished }
 }
 
 // ---------- 读：relay 聚合 + 本机缓存 ----------
@@ -356,6 +405,7 @@ async function assemblePost(meta: CircleIndex, xSeedHex: string, allowed: Set<st
   try { post = JSON.parse(await decryptSym(postKey, new TextDecoder().decode(blob))) as CirclePost } catch { return null }
   if (!post || post.q !== meta.q || post.author !== meta.author || typeof post.text !== 'string') return null
   if (CIRCLE_FORBIDDEN_FIELDS.some(f => Object.prototype.hasOwnProperty.call(post, f))) return null
+  if (post.visibility !== 'contacts' && post.visibility !== 'onlyMe' && post.visibility !== 'selected') post.visibility = 'contacts'
   if (!(await verify(post.author, post.sig, await circleCanonical(post)))) return null
   await savePostKey(post.q, postKey)
   // 朋友动态的密文分片也缓存到本机：本设备成为分发点，下次可继续供应。
@@ -537,6 +587,9 @@ export async function receiveCircleEvent(ev: WireEvent): Promise<boolean> {
     if (!meta || meta.author !== ev.pub) return false
     await setKV(`${INDEX_KEY}:${meta.q}`, meta)
     return true
+  }
+  if (ev.kind === EVENT_KIND.CIRCLE_CHUNK) {
+    try { return await cacheCircleMediaChunk(ev) } catch { return false }
   }
   const q = firstTag(ev.tags, TAGS.query)
   if (!q) return false

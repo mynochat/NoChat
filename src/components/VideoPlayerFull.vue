@@ -7,6 +7,9 @@ import MseVideoPlayer from './MseVideoPlayer.vue'
 import {
   canMseStream, type CircleVideoStreamProgress, type CircleVideoStreamSource
 } from '../core/circle-video-stream'
+import { useI18n } from '../i18n/composables/useI18n'
+
+const { t } = useI18n()
 
 const props = withDefaults(defineProps<{
   /** 现有全量 Blob/远端 URL；保留原接口，流式失败时回退到这里。 */
@@ -234,8 +237,8 @@ function onMseFallback(reason: string): void {
       <NcIcon name="heart" :size="84" />
     </span>
 
-    <button class="vpf-x" aria-label="关闭" @click.stop="emit('close')">
-      <NcIcon name="x" :size="22" />
+    <button class="vpf-x" :aria-label="t('aria.back')" @click.stop="emit('close')">
+      <NcIcon name="arrow-left" :size="22" />
     </button>
 
     <div class="vpf-bottom" @click.stop>
@@ -265,6 +268,7 @@ function onMseFallback(reason: string): void {
 <style scoped>
 .vpf {
   position: fixed; inset: 0; z-index: 80;
+  --primary: #FF5A6A;
   background: #000; color: #fff;
   display: flex; flex-direction: column;
   touch-action: manipulation;

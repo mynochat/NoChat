@@ -518,7 +518,24 @@ function startCall(video: boolean) {
   router.push(`/call/${id}${video ? '?video=1' : ''}`)
 }
 
+/** Esc：先关附件预览，再退出聊天回到会话列表（微信式返回） */
+function onGlobalKeydown(e: KeyboardEvent) {
+  if (e.key !== 'Escape') return
+  if (viewer.value) {
+    viewer.value = null
+    e.preventDefault()
+    return
+  }
+  if (!activeId.value) return
+  activeId.value = ''
+  showTools.value = false
+  showEmoji.value = false
+  draft.value = ''
+  e.preventDefault()
+}
+
 onMounted(async () => {
+  window.addEventListener('keydown', onGlobalKeydown)
   await loadLast()
   const first = rows.value[0]
   if (first) await select(first.id)
@@ -529,6 +546,7 @@ onMounted(async () => {
 watch(() => store.messages.map(m => m.id).join(','), () => { void scrollBottom() })
 
 onUnmounted(() => {
+  window.removeEventListener('keydown', onGlobalKeydown)
   toast.value = ''
   abortRecording()
 })
@@ -551,8 +569,8 @@ onUnmounted(() => {
         <button class="tc__topact" aria-label="搜索" @click="router.push('/search')">
           <NcIcon name="search" :size="18" />
         </button>
-        <button class="tc__topact" aria-label="更多" @click="router.push('/me')">
-          <NcIcon name="more-horizontal" :size="18" />
+        <button class="tc__topact" aria-label="我" title="我 / 设置" @click="router.push('/me')">
+          <NcIcon name="user" :size="18" />
         </button>
       </span>
     </header>
@@ -598,8 +616,8 @@ onUnmounted(() => {
         />
       </aside>
 
-      <!-- 中栏：聊天 -->
-      <section class="tc__chat">
+      <!-- 中栏：聊天（Esc 返回后只留会话列表） -->
+      <section v-if="activeId" class="tc__chat">
         <header class="tc__chathead">
           <span class="tc__chattitle">
             {{ active?.name || '选择一个会话' }}
@@ -727,54 +745,11 @@ onUnmounted(() => {
         </div>
       </section>
 
-      <!-- 右栏：资料（≥900px 才出现；窄到两栏时自动收起） -->
-      <aside class="tc__info">
-        <span class="nc-avatar nc-avatar--lg">
-          <img v-if="activeContact?.profile?.avatar" :src="activeContact.profile.avatar" alt="" />
-          <template v-else>{{ (active?.name || '·').slice(0, 1) }}</template>
-        </span>
-        <div class="tc__infoname">{{ active?.name || '—' }}</div>
-        <div class="tc__infonc">
-          <template v-if="activeGroup">群成员 {{ groupMemberCount }} 人</template>
-          <template v-else-if="activeContact">NC号：{{ peerNC }}</template>
-          <template v-else>只有你能看到</template>
-        </div>
-
-        <div class="tc__btnline">
-          <button class="tc__linebtn" @click="openConvFull"><NcIcon name="message-square" :size="16" />发消息</button>
-          <button class="tc__linebtn" @click="startCall(false)"><NcIcon name="phone" :size="16" />语音</button>
-        </div>
-        <button class="tc__linebtn tc__linebtn--full" @click="startCall(true)"><NcIcon name="video" :size="16" />视频通话</button>
-
-        <div class="tc__infocells">
-          <div class="tc__cell">
-            <span class="tc__celllabel">备注</span>
-            <span class="tc__cellvalue">{{ activeGroup ? '—' : peerRemark }}</span>
-          </div>
-          <div class="tc__cell">
-            <span class="tc__celllabel">地区</span>
-            <span class="tc__cellvalue">未设置</span>
-          </div>
-          <div class="tc__cell">
-            <span class="tc__celllabel">共同群聊</span>
-            <span class="tc__cellvalue">{{ activeGroup ? '—' : `${commonGroups} 个` }}</span>
-          </div>
-        </div>
-
-        <div class="tc__infofiles">
-          <div class="tc__fileslabel">聊天文件</div>
-          <div v-if="!files.length" class="tc__filesempty">还没有图片或文件</div>
-          <div v-else class="tc__files">
-            <button v-for="f in files" :key="f.msg.id" type="button" class="tc__file" @click="openAttachment(f.msg)">
-              <div class="tc__filethumb" :class="`tc__filethumb--${f.type}`">
-                <NcIcon v-if="f.type === 'file'" class="tc__fileicon" name="file" :size="20" />
-                <NcIcon v-else class="tc__fileicon" name="image" :size="20" />
-              </div>
-              <div class="tc__filename">{{ f.name }}</div>
-            </button>
-          </div>
-        </div>
-      </aside>
+      <div v-if="!activeId" class="tc__placeholder">
+        <NcIcon name="message-square" :size="30" />
+        <span>选择一个会话开始聊天</span>
+        <small>按 Esc 可返回这一步</small>
+      </div>
     </div>
 
     <AttachmentViewer
@@ -853,41 +828,33 @@ onUnmounted(() => {
 /* 中栏：默认不出现（单栏时只有列表） */
 .tc__chat { display: none; }
 
-/* 右栏：默认不出现 */
-.tc__info { display: none; }
+/* 平板固定两栏：会话列表 + 聊天，不再出现第三栏资料 */
+.tc__placeholder {
+  display: none; flex: 1; min-width: 0; flex-direction: column;
+  align-items: center; justify-content: center; gap: 8px;
+  background: var(--chat-bg); color: var(--text-tertiary);
+  font-size: calc(14px * var(--font-scale));
+}
+.tc__placeholder small { font-size: calc(11px * var(--font-scale)); }
 
-/* ---------- 760–899：两栏（列表 224 + 聊天），右资料栏收起 ---------- */
+/* ---------- ≥760：两栏（列表 248 + 聊天），资料细节并入会话详情，不占第三栏 ---------- */
 @media (min-width: 760px) {
   .tc__searchrow { display: none; }
-  .tc__list { width: 224px; flex: 0 0 224px; border-right: 1px solid var(--border); }
+  .tc__list { width: 248px; flex: 0 0 248px; border-right: 1px solid var(--border); }
   .tc__chat {
     flex: 1; min-width: 0; display: flex; flex-direction: column;
     background: var(--chat-bg);
   }
+  .tc__placeholder { display: flex; }
   .tc__listhead { font-size: calc(12px * var(--font-scale)); }
   .tc__row .nc-list-item__title { font-size: calc(13px * var(--font-scale)); font-weight: 600; }
   .tc__row .nc-list-item__desc { font-size: calc(11px * var(--font-scale)); margin-top: 2px; }
   .tc__row { min-height: 62px; padding: 9px 11px; }
 }
 
-/* ---------- ≥900：三栏（列表 262 + 聊天 + 右栏 230） ---------- */
-@media (min-width: 900px) {
-  .tc__list { width: 262px; flex: 0 0 262px; }
-  .tc__row { min-height: 74px; padding: 10px 12px; }
-  .tc__row .nc-list-item__title { font-size: calc(14px * var(--font-scale)); font-weight: 600; }
-  .tc__row .nc-list-item__desc { font-size: calc(12px * var(--font-scale)); margin-top: 3px; }
-  .tc__info {
-    width: 230px; flex: 0 0 230px;
-    display: flex; flex-direction: column; align-items: center; gap: 8px;
-    padding: 16px 14px; overflow-y: auto;
-    background: var(--surface); border-left: 1px solid var(--border);
-  }
-}
-
-/* ---------- ≥1200：加宽（01 篇 §4 宽屏） ---------- */
+/* 宽屏仍保持两栏，只加宽会话列 */
 @media (min-width: 1200px) {
-  .tc__list { width: 320px; flex: 0 0 320px; }
-  .tc__info { width: 300px; flex: 0 0 300px; }
+  .tc__list { width: 300px; flex: 0 0 300px; }
 }
 
 /* 聊天头部：标题 + 副标题，底部 1px --border */

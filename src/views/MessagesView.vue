@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import NcIcon from '../components/NcIcon.vue'
 import NcEmptyState from '../components/NcEmptyState.vue'
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '../stores/app'
 import { relay } from '../core/relay'
@@ -10,11 +10,16 @@ import * as db from '../core/db'
 import type { Message, Contact } from '../core/types'
 import { useI18n } from '../i18n/composables/useI18n'
 import { readPrivacyPrefs, PRIVACY_PREFS_EVENT } from '../core/privacy-prefs'
+import { deviceType } from '../core/device'
+import { listConversationPrefs, type ConversationPrefs } from '../core/conversation-prefs'
 
 const store = useAppStore()
 const router = useRouter()
 const { t, locale } = useI18n()
 const showMenu = ref(false)
+const searchOpen = ref(false)
+const isPhone = deviceType() === 'phone'
+const convPrefs = ref<Record<string, ConversationPrefs>>({})
 const pickContact = ref(false)
 const lastById = ref<Record<string, Message>>({})
 const missedCalls = ref<MissedCall[]>([])
@@ -73,12 +78,20 @@ async function loadLast() {
 
 // 搜索：按会话名 / 消息正文过滤；命中消息显示在哪段对话里。
 const q = computed(() => searchQuery.value.trim().toLowerCase())
-const matchedContacts = computed(() => q.value
-  ? store.contactList.filter(c => nameOf(c).toLowerCase().includes(q.value))
-  : store.contactList)
-const matchedGroups = computed(() => q.value
-  ? store.groupList.filter(g => (g.name || t('contacts.groups')).toLowerCase().includes(q.value))
-  : store.groupList)
+const isPinned = (id: string) => !!convPrefs.value[id]?.pinned
+const isMuted = (id: string) => !!convPrefs.value[id]?.muted
+const matchedContacts = computed(() => {
+  const list = q.value
+    ? store.contactList.filter(c => nameOf(c).toLowerCase().includes(q.value))
+    : store.contactList.slice()
+  return list.slice().sort((a, b) => Number(isPinned(b.pubkey)) - Number(isPinned(a.pubkey)))
+})
+const matchedGroups = computed(() => {
+  const list = q.value
+    ? store.groupList.filter(g => (g.name || t('contacts.groups')).toLowerCase().includes(q.value))
+    : store.groupList.slice()
+  return list.slice().sort((a, b) => Number(isPinned(b.id)) - Number(isPinned(a.id)))
+})
 const matchedMessages = computed(() => {
   if (!q.value || !previewEnabled.value) return []
   return allMessages.value
@@ -158,6 +171,16 @@ const selfSummary = computed(() => {
   return t('chat.msg.placeholder')
 })
 
+async function toggleSearch() {
+  if (searchOpen.value) {
+    searchOpen.value = false
+    searchQuery.value = ''
+    return
+  }
+  searchOpen.value = true
+  await nextTick(() => searchInput.value?.focus())
+}
+
 function goChat(id: string) { router.push('/chat/' + id) }
 function goGroup(id: string) { router.push('/group/' + id) }
 
@@ -176,6 +199,7 @@ onMounted(async () => {
   refreshPreview()
   window.addEventListener(PRIVACY_PREFS_EVENT, refreshPreview)
   await store.refresh()
+  convPrefs.value = await listConversationPrefs()
   await loadLast()
   // 刚配对完成的轻提示，不拦路
   const notice = sessionStorage.getItem('nochat_pair_notice')
@@ -196,9 +220,9 @@ onUnmounted(() => {
 <template>
   <section class="nc-page nc-page--list nc-msg-page">
     <header class="nc-header nc-header--top">
-      <span class="nc-header__title">NoChat</span>
+      <span class="nc-header__title">{{ t('chat.header.back') }}</span>
       <div class="nc-header__actions">
-        <button type="button" class="nc-icon-btn" :aria-label="t('common.search')" @click="searchInput?.focus()">
+        <button type="button" class="nc-icon-btn" :aria-label="t('common.search')" @click="toggleSearch">
           <NcIcon name="search" :size="22" />
         </button>
         <button type="button" class="nc-icon-btn" :aria-label="t('aria.newChat')" @click="showMenu = true">
@@ -216,13 +240,13 @@ onUnmounted(() => {
     </div>
 
     <div class="nc-page__body">
-      <label class="nc-search nc-u-mb-3">
+      <label v-if="searchOpen || q" class="nc-search nc-u-mb-3">
         <NcIcon name="search" :size="18"  />
         <input ref="searchInput" v-model="searchQuery" type="search" :placeholder="t('msg.search.placeholder')" :aria-label="t('common.search')" />
       </label>
 
       <ul v-if="!q" class="nc-list nc-u-mb-3">
-        <li class="nc-list-item nc-list-item--pinned" @click="goChat(store.SELF_CONV)" role="button" tabindex="0">
+        <li class="nc-list-item nc-list-item--pinned" :class="{ 'is-pinned': isPinned(store.SELF_CONV) }" @click="goChat(store.SELF_CONV)" role="button" tabindex="0">
           <span class="nc-avatar nc-avatar--tint">
             <NcIcon name="paperclip" :size="22"  />
           </span>
@@ -232,20 +256,6 @@ onUnmounted(() => {
               <span class="nc-list-item__ags"><span class="nc-list-item__time">{{ selfTime }}</span></span>
             </div>
             <div class="nc-list-item__desc">{{ selfSummary }}</div>
-          </div>
-        </li>
-        <li class="nc-list-item" @click="router.push('/requests')" role="button" tabindex="0">
-          <span class="nc-avatar nc-avatar--tint">
-            <NcIcon name="user-plus" :size="24"  />
-          </span>
-          <div class="nc-list-item__body">
-            <div class="nc-list-item__l1">
-              <span class="nc-list-item__name">{{ t('contacts.newFriends') }}</span>
-              <span class="nc-list-item__ags">
-                <span v-if="store.requests.length" class="nc-badge nc-badge--alert">{{ store.requests.length }}</span>
-              </span>
-            </div>
-            <div class="nc-list-item__desc">{{ store.requests.length ? t('msg.requests.lead') : t('msg.requests.none') }}</div>
           </div>
         </li>
       </ul>
@@ -278,7 +288,7 @@ onUnmounted(() => {
       </div>
 
       <ul class="nc-list">
-            <li v-for="c in matchedContacts" :key="c.pubkey" class="nc-list-item" @click="goChat(c.pubkey)" role="button" tabindex="0">
+            <li v-for="c in matchedContacts" :key="c.pubkey" class="nc-list-item" :class="{ 'is-pinned': isPinned(c.pubkey), 'is-muted': isMuted(c.pubkey) }" @click="goChat(c.pubkey)" role="button" tabindex="0">
               <span class="nc-avatar">
                 <img v-if="avatarOf(c)" :src="avatarOf(c)" :alt="nameOf(c)" />
                 <template v-else><NcIcon name="user" :size="22" /></template>
@@ -300,7 +310,7 @@ onUnmounted(() => {
         <template v-if="matchedGroups.length">
           <div class="nc-section-title">{{ t('contacts.groups') }}</div>
           <ul class="nc-list">
-            <li v-for="g in matchedGroups" :key="g.id" class="nc-list-item" @click="goGroup(g.id)" role="button" tabindex="0">
+            <li v-for="g in matchedGroups" :key="g.id" class="nc-list-item" :class="{ 'is-pinned': isPinned(g.id), 'is-muted': isMuted(g.id) }" @click="goGroup(g.id)" role="button" tabindex="0">
               <span class="nc-avatar"><NcIcon name="users-round" :size="22" /></span>
               <div class="nc-list-item__body">
                 <div class="nc-list-item__l1">
@@ -337,10 +347,6 @@ onUnmounted(() => {
       <div class="nc-sheet">
         <div class="nc-sheet__title">{{ t('msg.startConv') }}</div>
         <div class="nc-menu">
-          <button @click="showMenu = false; pickContact = true">
-            <NcIcon name="message-square" :size="22" />
-            {{ t('msg.findFriend') }}
-          </button>
           <button @click="createGroup">
             <NcIcon name="users-round" :size="22" />
             {{ t('msg.createGroupCta') }}
@@ -348,6 +354,10 @@ onUnmounted(() => {
           <button @click="showMenu = false; router.push('/add-friend/no')">
             <NcIcon name="user-plus" :size="22" />
             {{ t('msg.addFriendCta') }}
+          </button>
+          <button v-if="isPhone" @click="showMenu = false; router.push('/add-friend/scan')">
+            <NcIcon name="scan-line" :size="22" />
+            {{ t('aria.scan') }}
           </button>
         </div>
       </div>
@@ -377,6 +387,8 @@ onUnmounted(() => {
 .nc-page--messages .nc-cellgrp--flush > .nc-cell { min-height: 72px; }
 .nc-page--messages .nc-badge--alert { background: var(--accent); color: var(--on-primary); border-radius: 999px; }
 .nc-page--messages .nc-avatar { border-radius: 10px; }
+.nc-page--messages .nc-list-item.is-pinned { background: var(--surface-tint); }
+.nc-page--messages .nc-list-item.is-muted .nc-list-item__name { color: var(--text-tertiary); }
 
 .nc-missed-calls { margin: 8px 12px 0; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
 .nc-missed-call { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--surface); border-bottom: 1px solid var(--row-line); cursor: pointer; }

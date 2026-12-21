@@ -24,11 +24,15 @@ const { t, locale } = useI18n()
 const NC_MAP_KEY = 'nochat-nc-map'
 const SENT_KEY = 'nochat-sent-requests'
 const REMARK_KEY = 'nochat-pending-remarks'
+const TAGS_KEY = 'nochat-contact-tags'
+const EXTRA_KEY = 'nochat-contact-extra'
 
 const toast = ref('')
 const remarkEdit = ref('')
 const detailMutuals = ref<Contact[]>([])
 const removeOpen = ref(false)
+const tags = ref<string[]>([])
+const tagInput = ref('')
 
 function flash(msg: string) {
   toast.value = msg
@@ -53,6 +57,13 @@ const sent = computed<SentRecord | null>(() => {
   return raw
 })
 
+interface ContactExtra { area?: string; momentsCount?: number; videoCount?: number }
+
+const extra = computed<ContactExtra>(() => readJSON<ContactExtra>(EXTRA_KEY)[pubkey.value] || {})
+const area = computed(() => String(extra.value.area || (contact.value?.profile as any)?.area || (contact.value?.profile as any)?.region || ''))
+const momentsCount = computed(() => Number(extra.value.momentsCount ?? (contact.value?.profile as any)?.momentsCount ?? 0))
+const videoCount = computed(() => Number(extra.value.videoCount ?? (contact.value?.profile as any)?.videoCount ?? 0))
+const bio = computed(() => String(contact.value?.profile?.bio || ''))
 const ncNumber = computed(() => String(readJSON<string>(NC_MAP_KEY)[pubkey.value] || sent.value?.nc || ''))
 const justAdded = computed(() => route.query.added === '1')
 
@@ -85,6 +96,7 @@ const sentAgo = computed(() => {
 
 watch(contact, async c => {
   detailMutuals.value = []
+  tags.value = c ? (readJSON<string[]>(TAGS_KEY)[c.pubkey] || []) : []
   if (!c) return
   // 优先用已有备注；刚成为好友时，把发申请时填的备注带过来
   const pending = String(readJSON<string>(REMARK_KEY)[c.pubkey] || '')
@@ -113,6 +125,32 @@ async function saveRemark() {
   } catch { flash(t('contacts.remarkFail')) }
 }
 
+function persistTags() {
+  if (!contact.value) return
+  try {
+    const map = readJSON<string[]>(TAGS_KEY)
+    map[contact.value.pubkey] = tags.value
+    localStorage.setItem(TAGS_KEY, JSON.stringify(map))
+  } catch { /* 标签只存本机，存不下不影响主流程 */ }
+}
+
+function addTag() {
+  const tag = tagInput.value.trim().slice(0, 12)
+  if (!tag || tags.value.includes(tag) || tags.value.length >= 5) return
+  tags.value = [...tags.value, tag]
+  tagInput.value = ''
+  persistTags()
+}
+
+function removeTag(tag: string) {
+  tags.value = tags.value.filter(t => t !== tag)
+  persistTags()
+}
+
+function startCall(video: boolean) {
+  if (!pubkey.value) return
+  router.push(`/call/${pubkey.value}${video ? '?video=1' : ''}`)
+}
 function askRemove() {
   if (contact.value) removeOpen.value = true
 }
@@ -161,13 +199,13 @@ onMounted(() => store.refresh())
         </span>
         <div class="nc-profile-hero__meta">
           <div class="nc-profile-hero__name">{{ name }}</div>
-          <div class="nc-profile-hero__id">{{ ncNumber ? t('friendProfile.ncLabel') + ncNumber : t('friendProfile.added') }}</div>
+          <div class="nc-profile-hero__id">{{ t('friendProfile.ncLabel') }}{{ ncNumber || '未设置' }}</div>
         </div>
       </div>
 
       <div class="nc-cellgrp">
         <div class="nc-cell">
-          <span class="nc-cell__label">{{ t('contacts.remarkLabel') }}</span>
+          <span class="nc-cell__label">备注和标签</span>
           <input
             v-model="remarkEdit"
             class="nc-cell__input"
@@ -176,13 +214,32 @@ onMounted(() => store.refresh())
             @keyup.enter="saveRemark"
           />
           <button class="nc-cell__act" @click="saveRemark">{{ t('common.save') }}</button>
+          <div class="nc-fp__tags">
+            <span v-for="tag in tags" :key="tag" class="nc-fp__tag">{{ tag }}<button type="button" :aria-label="'移除标签 ' + tag" @click="removeTag(tag)">×</button></span>
+            <input v-model="tagInput" class="nc-fp__tag-input" placeholder="添加标签" maxlength="12" @keyup.enter="addTag" />
+            <button type="button" class="nc-fp__tag-add" @click="addTag">添加标签</button>
+          </div>
         </div>
         <div v-if="contact?.profile?.bio" class="nc-cell">
           <span class="nc-cell__label">{{ t('contacts.bioLabel') }}</span>
           <span class="nc-cell__value">{{ contact.profile.bio }}</span>
         </div>
-        <div class="nc-cell nc-u-cursor" @click="router.push('/circle/feed')" role="button" tabindex="0">
-          <span class="nc-cell__label">{{ t('home.tab.circle') }}</span>
+        <div v-if="area" class="nc-cell">
+          <span class="nc-cell__label">地区</span>
+          <span class="nc-cell__value">{{ area }}</span>
+        </div>
+        <div v-if="momentsCount > 0" class="nc-cell nc-u-cursor" @click="router.push('/circle/feed')" role="button" tabindex="0">
+          <span class="nc-cell__label">朋友圈</span>
+          <span class="nc-cell__value">{{ momentsCount }} 条</span>
+          <NcIcon name="chevron-right" :size="18" class="nc-cell__chev" />
+        </div>
+        <div v-if="videoCount > 0" class="nc-cell nc-u-cursor" @click="router.push('/v/' + pubkey)" role="button" tabindex="0">
+          <span class="nc-cell__label">视频号</span>
+          <span class="nc-cell__value">{{ videoCount }} 个</span>
+          <NcIcon name="chevron-right" :size="18" class="nc-cell__chev" />
+        </div>
+        <div class="nc-cell nc-u-cursor" @click="introduce" role="button" tabindex="0">
+          <span class="nc-cell__label" @click="introduce">{{ t('mutual.introduce') }}</span>
           <NcIcon name="chevron-right" :size="18" class="nc-cell__chev" />
         </div>
       </div>
@@ -210,9 +267,17 @@ onMounted(() => store.refresh())
         <p v-else class="nc-mutual-block__empty">{{ t('mutual.empty') }}</p>
       </div>
 
-      <button class="nc-btn nc-btn--primary nc-btn--block nc-btn--lg" @click="router.push('/chat/' + pubkey)">{{ t('contacts.message') }}</button>
-
-      <button class="nc-btn nc-btn--secondary nc-btn--block nc-u-mt-4" @click="introduce">{{ t('mutual.introduce') }}</button>
+      <div class="nc-fp__actions">
+        <button type="button" class="nc-fp__action nc-fp__action--primary" @click="router.push('/chat/' + pubkey)">
+          <NcIcon name="message-square" :size="22" /><span>{{ t('contacts.message') }}</span>
+        </button>
+        <button type="button" class="nc-fp__action" @click="startCall(false)">
+          <NcIcon name="phone" :size="22" /><span>{{ t('call.voice') }}</span>
+        </button>
+        <button type="button" class="nc-fp__action" @click="startCall(true)">
+          <NcIcon name="video" :size="22" /><span>{{ t('call.video') }}</span>
+        </button>
+      </div>
 
       <button class="nc-fp__remove" type="button" @click="askRemove">{{ t('contacts.remove') }}</button>
     </div>
@@ -292,4 +357,12 @@ onMounted(() => store.refresh())
 .nc-mutual-block__empty { margin: var(--space-3) 0 0; font-size: var(--font-xs); color: var(--text-tertiary); }
 .nc-cell { min-height: 52px; }
 
-/* 批次2视觉接线 */</style>
+/* 批次2视觉接线 */.nc-fp__tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
+.nc-fp__tag { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 999px; background: var(--primary-soft); color: var(--primary-deep); font-size: calc(12px * var(--font-scale)); }
+.nc-fp__tag button { border: 0; background: transparent; color: inherit; font-size: 14px; line-height: 1; cursor: pointer; }
+.nc-fp__tag-input { width: 96px; min-height: 30px; padding: 0 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font-size: calc(12px * var(--font-scale)); }
+.nc-fp__tag-add { min-height: 30px; padding: 0 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--primary); font-size: calc(12px * var(--font-scale)); cursor: pointer; }
+.nc-fp__actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: var(--space-4); }
+.nc-fp__action { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 68px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); font-size: calc(12px * var(--font-scale)); cursor: pointer; }
+.nc-fp__action--primary { border-color: var(--primary); background: var(--primary); color: var(--on-primary); }
+</style>

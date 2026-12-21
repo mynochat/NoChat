@@ -44,7 +44,7 @@ describe('发现页（#1044）', () => {
   it('圈子发布/详情返回落在 /circle/feed（回圈子动态），视频号返回发现页', () => {
     expect(readFileSync('src/views/CirclePostView.vue', 'utf8')).toContain("router.push('/circle/feed')")
     expect(readFileSync('src/views/CircleDetailView.vue', 'utf8')).toContain("router.push('/circle/feed')")
-    expect(readFileSync('src/views/VideoFeedView.vue', 'utf8')).toContain("router.push('/circle')")
+    expect(readFileSync('src/views/VideoFeedView.vue', 'utf8')).toContain("router.push('/discover')")
   })
 })
 describe('PC 圈子真实数据（假动态清零）', () => {

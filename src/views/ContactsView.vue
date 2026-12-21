@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import NcIcon from '../components/NcIcon.vue'
 import NcEmptyState from '../components/NcEmptyState.vue'
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAppStore } from '../stores/app'
 import type { Contact } from '../core/types'
@@ -13,15 +13,35 @@ const router = useRouter()
 const { t, locale } = useI18n()
 const route = useRoute()
 const query = ref('')
+const searchOpen = ref(false)
+const searchInput = ref<HTMLInputElement | null>(null)
+const tagsOpen = ref(false)
+const tagMap = ref<Record<string, string[]>>({})
+const TAGS_KEY = 'nochat-contact-tags'
 const toast = ref('')
 const remarkEdit = ref('')
 const removeOpen = ref(false)
 
 const ALPHABET = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ', '#']
+const PINYIN_BOUNDARIES: Array<[string, string]> = [
+  ['A', '阿'], ['B', '八'], ['C', '擦'], ['D', '搭'], ['E', '蛾'], ['F', '发'], ['G', '嘎'], ['H', '哈'],
+  ['J', '击'], ['K', '喀'], ['L', '垃'], ['M', '妈'], ['N', '拿'], ['O', '哦'], ['P', '啪'], ['Q', '期'],
+  ['R', '然'], ['S', '撒'], ['T', '塌'], ['W', '挖'], ['X', '昔'], ['Y', '压'], ['Z', '匝'],
+]
+const collator = new Intl.Collator('zh-Hans-CN')
+
 function groupLetter(c: Contact): string {
   const first = (c.remark || c.profile?.displayName || c.pubkey || '').trim().charAt(0).toUpperCase()
-  return /[A-Z]/.test(first) ? first : '#'
+  if (/[A-Z]/.test(first)) return first
+  if (!/[\u4e00-\u9fff]/.test(first)) return '#'
+  let hit = '#'
+  for (const [letter, boundary] of PINYIN_BOUNDARIES) {
+    if (collator.compare(first, boundary) >= 0) hit = letter
+    else break
+  }
+  return hit
 }
+
 const grouped = computed(() => {
   const map = new Map<string, Contact[]>()
   for (const c of filtered.value) {
@@ -30,11 +50,14 @@ const grouped = computed(() => {
     list.push(c)
     map.set(key, list)
   }
-  return ALPHABET.map(letter => ({ letter, items: map.get(letter) || [] })).filter(g => g.items.length)
+  return ALPHABET.map(letter => ({
+    letter,
+    items: (map.get(letter) || []).sort((a, b) => collator.compare(nameOf(a), nameOf(b))),
+  })).filter(g => g.items.length)
 })
 const indexLetters = computed(() => ALPHABET)
 function scrollToGroup(letter: string) {
-  document.getElementById(`contact-group-${letter}`)?.scrollIntoView({ block: 'start' })
+  document.getElementById('contact-group-' + letter)?.scrollIntoView({ block: 'start' })
 }
 
 function flash(msg: string) { toast.value = msg; setTimeout(() => (toast.value = ''), 3000) }
@@ -89,16 +112,61 @@ async function confirmRemove() {
   }
 }
 
+function readTags(): Record<string, string[]> {
+  try {
+    const raw = localStorage.getItem(TAGS_KEY)
+    return raw ? JSON.parse(raw) as Record<string, string[]> : {}
+  } catch { return {} }
+}
+
+function tagsOf(c: Contact): string[] {
+  return tagMap.value[c.pubkey] || []
+}
+
+const tagEntries = computed(() => {
+  const map = new Map<string, string[]>()
+  for (const c of store.contactList) {
+    for (const tag of tagsOf(c)) {
+      const pubs = map.get(tag) || []
+      pubs.push(c.pubkey)
+      map.set(tag, pubs)
+    }
+  }
+  return Array.from(map, ([tag, pubs]) => ({ tag, count: pubs.length }))
+    .sort((a, b) => collator.compare(a.tag, b.tag))
+})
+
+async function openSearch() {
+  searchOpen.value = true
+  await nextTick()
+  searchInput.value?.focus()
+}
+
+function closeSearch() {
+  query.value = ''
+  searchOpen.value = false
+  tagsOpen.value = false
+}
+
+function openTag(tag: string) {
+  query.value = tag
+  searchOpen.value = true
+}
 const filtered = computed(() => {
   const q = query.value.trim().toLowerCase()
   const list = [...store.contactList]
   if (!q) return list
-  return list.filter(c => nameOf(c).toLowerCase().includes(q))
+  return list.filter(c =>
+    nameOf(c).toLowerCase().includes(q)
+    || (c.profile?.displayName || '').toLowerCase().includes(q)
+    || c.pubkey.toLowerCase().includes(q)
+    || tagsOf(c).some(tag => tag.toLowerCase().includes(q))
+  )
 })
 
 function openContact(c: Contact) { router.push({ path: '/contacts', query: { c: c.pubkey } }) }
 
-onMounted(() => store.refresh())
+onMounted(() => { tagMap.value = readTags(); void store.refresh() })
 </script>
 
 <template>
@@ -174,7 +242,7 @@ onMounted(() => store.refresh())
       <header class="nc-header nc-header--top">
         <span class="nc-header__title">{{ t('home.tab.contacts') }}</span>
         <div class="nc-header__actions">
-          <button class="nc-icon-btn" :aria-label="t('common.search')" @click="router.push('/search')">
+          <button class="nc-icon-btn nc-search-toggle" :aria-label="t('common.search')" @click="openSearch">
             <NcIcon name="search" :size="20" />
           </button>
           <button class="nc-icon-btn" :aria-label="t('contacts.addFirst')" @click="router.push('/add-friend/no')">
@@ -183,9 +251,10 @@ onMounted(() => store.refresh())
         </div>
       </header>
 
-      <div v-if="store.contactList.length" class="nc-search">
+      <div v-if="searchOpen && store.contactList.length" class="nc-search">
         <NcIcon name="search" :size="16" />
-        <input v-model="query" type="search" :placeholder="t('common.search')" />
+        <input ref="searchInput" v-model="query" type="search" :placeholder="t('common.search')" />
+        <button type="button" class="nc-search__cancel" @click="closeSearch">取消</button>
       </div>
 
       <div class="nc-page__body">
@@ -204,6 +273,21 @@ onMounted(() => store.refresh())
             <span class="nc-cell__label">{{ t('contacts.groups') }}</span>
             <NcIcon name="chevron-right" :size="16" class="nc-cell__chev" />
           </div>
+          <div class="nc-cell" role="button" tabindex="0" :aria-expanded="tagsOpen ? 'true' : 'false'" @click="tagsOpen = !tagsOpen">
+            <span class="nc-avatar nc-avatar--cell nc-avatar--tint">
+              <NcIcon name="users" :size="22" />
+            </span>
+            <span class="nc-cell__label">标签</span>
+            <NcIcon name="chevron-right" :size="16" class="nc-cell__chev" :class="{ 'is-open': tagsOpen }" />
+          </div>
+        </div>
+        <div v-if="tagsOpen" class="nc-tag-panel">
+          <template v-if="tagEntries.length">
+            <button v-for="entry in tagEntries" :key="entry.tag" type="button" class="nc-tag-panel__item" @click="openTag(entry.tag)">
+              <span>{{ entry.tag }}</span><span class="nc-tag-panel__count">{{ entry.count }}</span>
+            </button>
+          </template>
+          <p v-else class="nc-tag-panel__empty">暂无标签</p>
         </div>
 
         <NcEmptyState
@@ -282,4 +366,16 @@ onMounted(() => store.refresh())
 .nc-sheet { width: min(100%, 420px); padding: 18px 16px calc(18px + var(--safe-bottom, 0px)); border-radius: 14px 14px 0 0; background: var(--surface); }
 .nc-sheet__title { font-size: calc(17px * var(--font-scale)); font-weight: 600; text-align: center; color: var(--text); }
 .nc-sheet__body { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; font-size: calc(14px * var(--font-scale)); color: var(--text-secondary); }
+.nc-search {
+  display: flex; align-items: center; gap: 8px; margin: 0 12px 8px; padding: 0 10px; min-height: 40px;
+  border: 1px solid var(--row-line); border-radius: 10px; background: var(--surface-tint); color: var(--text-tertiary);
+}
+.nc-search input { flex: 1; min-width: 0; border: 0; background: transparent; outline: none; color: var(--text); font-size: calc(14px * var(--font-scale)); }
+.nc-search__cancel { border: 0; background: transparent; color: var(--primary); font-size: calc(14px * var(--font-scale)); cursor: pointer; }
+.nc-search-toggle { color: var(--primary); }
+.nc-tag-panel { margin: 8px 0 12px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.nc-tag-panel__item { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 38px; padding: 0 4px; border: 0; background: transparent; color: var(--text); font-size: calc(14px * var(--font-scale)); cursor: pointer; }
+.nc-tag-panel__count { color: var(--text-tertiary); font-size: calc(12px * var(--font-scale)); }
+.nc-tag-panel__empty { margin: 0; padding: 8px 4px; color: var(--text-tertiary); font-size: calc(13px * var(--font-scale)); }
+.nc-cell__chev.is-open { transform: rotate(90deg); }
 </style>

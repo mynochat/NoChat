@@ -12,10 +12,10 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '../stores/app'
 import { useI18n } from '../i18n/composables/useI18n'
-import { publishCirclePost } from '../core/circle'
+import { publishCirclePost, circleMediaQ, type CircleMedia, type CircleVisibility } from '../core/circle'
 import { getKV, getProfile, setKV } from '../core/db'
 import { compressImageToBudget } from '../core/image'
-import { readMyProfileSnapshot } from '../core/profile-cache'
+import { readMyProfileSnapshot, saveMyProfileSnapshot } from '../core/profile-cache'
 
 const router = useRouter()
 const store = useAppStore()
@@ -28,8 +28,17 @@ const LOCAL_KEY = 'circle-posts-local'
 const MAX_IMAGES = 9
 
 const text = ref('')
-interface Pic { src: string; thumb: string; size: number; w: number; h: number }
+interface Pic { src: string; thumb: string; size: number; w: number; h: number; q: string }
 const imgs = ref<Pic[]>([])
+const locationName = ref('')
+const showLocation = ref(false)
+const visibility = ref<CircleVisibility>('contacts')
+const visibleTo = ref<string[]>([])
+const remindTo = ref<string[]>([])
+const contacts = computed(() => store.contactList.filter(c => c.pubkey && c.pubkey !== store.myPub))
+function contactName(c: (typeof store.contactList)[number]): string {
+  return c.remark || c.profile?.displayName || c.pubkey.slice(0, 8)
+}
 const busy = ref(false)
 const compressing = ref('')
 const toast = ref('')
@@ -38,7 +47,13 @@ const fileInput = ref<HTMLInputElement | null>(null)
 const canPublish = computed(() => !!text.value.trim() || imgs.value.length > 0)
 
 // 视频号分享面板「转圈子」：读一次性草稿（标题 + 短链），读完即删，避免下次误带。
-onMounted(() => {
+onMounted(async () => {
+  const snap = await readMyProfileSnapshot()
+  if (snap && store.myPub) {
+    // 发布页也先读本机快照，网络资料只做后续校正。
+    void snap
+  }
+  try { await store.refresh() } catch { /* 无网也能编辑本机草稿 */ }
   try {
     const raw = sessionStorage.getItem('nochat_circle_draft')
     if (!raw) return
@@ -89,7 +104,8 @@ async function shrink(file: File): Promise<Pic> {
     return {
       src: full.dataUrl,
       thumb: thumb.dataUrl.startsWith('data:image/') ? thumb.dataUrl : full.dataUrl,
-      size: full.bytes, w: full.width || 1080, h: full.height || 1080
+      size: full.bytes, w: full.width || 1080, h: full.height || 1080,
+      q: await circleMediaQ(full.dataUrl)
     }
   } finally {
     compressing.value = ''
@@ -111,7 +127,10 @@ async function readLocalList(): Promise<unknown[]> {
 }
 
 /** 存进本机列表（IndexedDB）：新动态排在最前，owner 记自己的 pubkey（['o', author]）。 */
-async function saveMine(body: string, pics: string[], q = '') {
+async function saveMine(
+  body: string, pics: string[], q = '',
+  meta: { media?: CircleMedia[]; locationName?: string; visibility?: CircleVisibility; visibleTo?: string[]; remindTo?: string[] } = {}
+) {
   const list = await readLocalList()
   let name = '我'
   let art = ''
@@ -125,8 +144,10 @@ async function saveMine(body: string, pics: string[], q = '') {
       const prof = await getProfile(store.myPub)
       name = (prof?.displayName || '').trim() || name
       art = prof?.avatar || art
+      if (prof) await saveMyProfileSnapshot({ displayName: name, avatar: art, bio: prof.bio || '' })
     } catch { /* 读不到资料就用本机快照 / 默认「我」 */ }
   }
+  const coarse = (meta.locationName || '').trim().slice(0, 40)
   const post = {
     id: `mine-${Date.now().toString(36)}`,
     q,
@@ -134,7 +155,12 @@ async function saveMine(body: string, pics: string[], q = '') {
     name,
     art,
     text: body,
-    imgs: pics.map(src => ({ src })),
+    imgs: pics.map((src, i) => ({ src, art: meta.media?.[i]?.blobQ || '' })),
+    media: meta.media,
+    location: coarse ? { lat: 0, lng: 0, name: coarse } : undefined,
+    visibility: meta.visibility || 'contacts',
+    visibleTo: meta.visibleTo,
+    remindTo: meta.remindTo,
     time: t('time.justNow'),
     likes: [],
     comments: []
@@ -153,12 +179,21 @@ async function publish() {
   busy.value = true
   const body = text.value.trim()
   const pics = imgs.value.map(x => x.src)
-  const media = imgs.value.map(x => ({
-    kind: 'image' as const, mime: 'image/jpeg', size: x.size, w: x.w, h: x.h, blobQ: '', key: '', thumb: x.thumb
+  const media: CircleMedia[] = imgs.value.map(x => ({
+    kind: 'image', mime: 'image/jpeg', size: x.size, w: x.w, h: x.h, blobQ: x.q, key: '', thumb: x.thumb
   }))
+  const originals: Record<string, string> = {}
+  for (const x of imgs.value) originals[x.q] = x.src
+  const coarse = locationName.value.trim().slice(0, 40)
   let q = ''
   try {
-    const result = await publishCirclePost({ text: body, media })
+    const result = await publishCirclePost({
+      text: body, media, originals,
+      location: coarse ? { lat: 0, lng: 0, name: coarse } : undefined,
+      visibility: visibility.value,
+      visibleTo: visibleTo.value,
+      remindTo: remindTo.value
+    })
     if (result.ack.status === 'failed') {
       // 失败：core 已回滚本机动态/分片/钥匙；本页绝不能保存本地展示帖或假装成功跳转
       flash('发布失败，请检查网络后重试')
@@ -172,7 +207,10 @@ async function publish() {
     busy.value = false
   }
   // #1057：本机展示帖带上 core 的 q，之后才能修改/删除（tombstone 1022）
-  const ok = await saveMine(body, pics, q)
+  const ok = await saveMine(body, pics, q, {
+    media, locationName: coarse, visibility: visibility.value,
+    visibleTo: visibleTo.value, remindTo: remindTo.value
+  })
   if (ok) router.replace('/circle/feed')
 }
 </script>
@@ -202,6 +240,39 @@ async function publish() {
           <img :src="im.src" alt="" />
           <button class="p-thumb__del" aria-label="移除这张" @click="removeImg(i)"><NcIcon name="x" :size="18" /></button>
         </span>
+      </div>
+
+      <div class="p-options">
+        <button type="button" class="p-option" aria-label="所在位置" @click="showLocation = !showLocation">
+          <NcIcon name="location" :size="18" />
+          <span>所在位置</span>
+          <em v-if="locationName">{{ locationName }}</em>
+        </button>
+        <input v-if="showLocation" v-model="locationName" class="p-location" maxlength="40" aria-label="输入区县" placeholder="只写区县，例如：海淀区" />
+
+        <label class="p-option p-option--select">
+          <span>谁可以看</span>
+          <select v-model="visibility" class="p-select" aria-label="谁可以看">
+            <option value="contacts">通讯录朋友</option>
+            <option value="onlyMe">仅自己</option>
+            <option v-if="contacts.length" value="selected">部分可见</option>
+          </select>
+        </label>
+        <div v-if="visibility === 'selected' && contacts.length" class="p-people">
+          <label v-for="c in contacts" :key="c.pubkey" class="p-person">
+            <input v-model="visibleTo" type="checkbox" :value="c.pubkey" />
+            <span>{{ contactName(c) }}</span>
+          </label>
+        </div>
+        <div v-if="contacts.length" class="p-option p-option--remind">
+          <span>提醒谁看</span>
+          <div class="p-people">
+            <label v-for="c in contacts" :key="c.pubkey" class="p-person">
+              <input v-model="remindTo" type="checkbox" :value="c.pubkey" />
+              <span>{{ contactName(c) }}</span>
+            </label>
+          </div>
+        </div>
       </div>
 
       <div class="p-tools">
@@ -247,6 +318,16 @@ async function publish() {
   background: var(--toast-bg); color: var(--toast-ink);
   font-size: calc(14px * var(--font-scale)); line-height: 1; cursor: pointer;
 }
+
+.p-options { margin: 0 0 16px; border: 1px solid var(--row-line); border-radius: 12px; background: var(--surface); overflow: hidden; }
+.p-option { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-bottom: 1px solid var(--row-line); background: transparent; color: var(--text); font-family: inherit; font-size: calc(14px * var(--font-scale)); text-align: left; cursor: pointer; }
+.p-option--select, .p-option--remind { cursor: default; }
+.p-option em { margin-left: auto; font-style: normal; color: var(--text-tertiary); max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.p-location { width: 100%; height: 42px; padding: 0 12px; border: 0; border-bottom: 1px solid var(--row-line); background: var(--surface-tint); color: var(--text); font-family: inherit; font-size: calc(14px * var(--font-scale)); outline: none; }
+.p-select { margin-left: auto; border: 0; background: transparent; color: var(--text-secondary); font-family: inherit; font-size: calc(14px * var(--font-scale)); outline: none; }
+.p-people { display: flex; flex-wrap: wrap; gap: 6px 12px; padding: 10px 12px; border-bottom: 1px solid var(--row-line); }
+.p-person { display: inline-flex; align-items: center; gap: 5px; font-size: calc(13px * var(--font-scale)); color: var(--text-secondary); }
+.p-person input { accent-color: var(--primary); }
 
 /* 画布：两个 26 号图标，gap 14，颜色 --text-2 */
 .p-tools { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; color: var(--text-secondary); }

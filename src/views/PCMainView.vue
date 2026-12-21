@@ -6,7 +6,7 @@ import AttachmentViewer from '../components/AttachmentViewer.vue'
 //
 // 画布口径（980×684 → 完整三栏）：
 //   窗口条 38：logo 19 + 「NoChat · 主界面」13-600 + 右上「— □ ×」（× 红）
-//   图标栏 62：logo 30 + 消息 / 通讯录 / 圈子 / 设置，选中 = --brand on --brand-soft
+//   图标栏 64：logo 30 + 消息 / 通讯录 / 圈子 / 设置，选中 = --brand on --brand-soft
 //   会话栏 250：搜索 30 + 「+」、分组标题「置顶会话」、行 = 头像 40 + 名字 14-600
 //              + 摘要 12 --text-3 + 时间 11 --text-3 + 未读红点
 //   聊天区 flex：.chat-top 50（标题 16-600 + 小字副标）、消息区 --chat-bg、工具栏 50
@@ -17,7 +17,8 @@ import AttachmentViewer from '../components/AttachmentViewer.vue'
 //
 // 窗口按钮只在桌面外壳（Tauri / Electron）里出现；Web 上整条窗口条不渲染，不留空带（§4.5 第 6 条）。
 import { computed, onMounted, onUnmounted, ref, watch, nextTick } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import { resolvePane } from '../composables/useLayout'
 import { useAppStore } from '../stores/app'
 import * as db from '../core/db'
 import { compressImage } from '../core/image'
@@ -30,7 +31,17 @@ const logoSrc = (window as unknown as { __NC_LOGO__?: string }).__NC_LOGO__
 
 const store = useAppStore()
 const router = useRouter()
+const route = useRoute()
 const { t } = useI18n()
+const activePath = computed(() => {
+  const p = route.path
+  if (p === '/pc' || p === '/pc/') return '/messages'
+  return p.startsWith('/pc/') ? p.slice(3) : p
+})
+const pane = computed(() => resolvePane(activePath.value, !!route.query.c))
+function railActive(key: 'messages' | 'contacts' | 'circles' | 'me'): boolean {
+  return pane.value.section === key
+}
 const totalUnread = computed(() => Object.values(store.unread || {}).reduce((n, v) => n + (Number(v) || 0), 0))
 function badgeText(n: number) { return n > 99 ? '99+' : String(n) }
 
@@ -77,6 +88,23 @@ const followBottom = ref(true)
 let composing = false
 let lastCompositionEnd = 0
 const viewer = ref<{ dataUrl: string; mime: string; fileName: string; isImage: boolean } | null>(null)
+
+/* ---------- PC 文件拖拽：真实读取进度 + 失败重试（不伪造已送达） ---------- */
+type UploadPhase = 'reading' | 'sending' | 'done' | 'failed'
+interface UploadItem {
+  id: string
+  file: File
+  convId: string
+  name: string
+  size: number
+  progress: number
+  phase: UploadPhase
+  error: string
+}
+const uploads = ref<UploadItem[]>([])
+const dragDepth = ref(0)
+const dragOver = computed(() => dragDepth.value > 0)
+const screenshotSupported = computed(() => typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getDisplayMedia)
 
 function flash(msg: string) {
   toast.value = msg
@@ -338,38 +366,164 @@ async function onImage(e: Event) {
   }
 }
 
-async function onFiles(e: Event) {
-  const input = e.target as HTMLInputElement
-  const files = Array.from(input.files || [])
-  input.value = ''
-  const id = convId.value
-  if (!files.length || !id || sending.value) return
-  sending.value = true
-  let ok = 0
-  let failed = 0
+function uploadLabel(u: UploadItem): string {
+  if (u.phase === 'reading') return `读取 ${u.progress}%`
+  if (u.phase === 'sending') return '发送中…'
+  if (u.phase === 'done') return '已发送'
+  return '发送失败'
+}
+
+function removeUpload(id: string) {
+  uploads.value = uploads.value.filter(u => u.id !== id)
+}
+
+function readWithProgress(file: File, onProgress: (p: number) => void): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader()
+    r.onprogress = ev => {
+      if (ev.lengthComputable && ev.total > 0) onProgress(Math.min(95, Math.round((ev.loaded / ev.total) * 100)))
+    }
+    r.onload = () => resolve(String(r.result))
+    r.onerror = () => reject(new Error('读取失败'))
+    r.readAsDataURL(file)
+  })
+}
+
+async function sendUpload(u: UploadItem) {
+  const id = u.convId || convId.value
+  if (!id) return
+  u.convId = id
+  u.error = ''
+  u.phase = 'reading'
+  u.progress = 0
   try {
-    for (const file of files) {
-      if (file.size > MAX_CHAT_FILE_BYTES) {
-        failed++
-        flash(t('chat.file.tooLarge', { name: file.name }))
-        continue
+    if (u.file.size > MAX_CHAT_FILE_BYTES) throw new Error('文件超过 25 MB 上限')
+    // 进度来自 FileReader 的真实字节读取；图片发送前再走同一套压缩，避免把原图塞进消息。
+    await readWithProgress(u.file, p => { u.progress = p })
+    u.phase = 'sending'
+    u.progress = 96
+    let media: { mime: string; dataUrl: string; fileName?: string }
+    if (u.name.toLowerCase().endsWith('.png') || u.name.toLowerCase().endsWith('.jpg')
+      || u.name.toLowerCase().endsWith('.jpeg') || u.name.toLowerCase().endsWith('.webp')
+      || /^image\//i.test(u.file.type)) {
+      const compressed = await compressImage(u.file)
+      media = { mime: compressed.mime, dataUrl: compressed.dataUrl }
+    } else {
+      media = {
+        mime: u.file.type || 'application/octet-stream',
+        dataUrl: await blobToDataUrl(u.file),
+        fileName: u.name,
       }
-      try {
-        const dataUrl = await blobToDataUrl(file)
-        await store.send(id, {
-          type: 'file',
-          media: { mime: file.type || 'application/octet-stream', dataUrl, fileName: file.name },
-        } as unknown as Parameters<typeof store.send>[1])
-        ok++
-      } catch { failed++ /* 单个文件失败不影响其他文件 */ }
     }
-    flash(failed ? t('chat.file.partial', { n: ok, m: failed }) : (ok ? t('chat.file.sent', { n: ok }) : t('chat.file.failed')))
-    if (ok) {
-      await loadLast()
-      await scrollBottom(true)
+    await store.send(id, {
+      type: media.fileName ? 'file' : 'image',
+      media,
+    } as unknown as Parameters<typeof store.send>[1])
+    u.phase = 'done'
+    u.progress = 100
+    await loadLast()
+    await scrollBottom(true)
+    window.setTimeout(() => removeUpload(u.id), 1600)
+  } catch (e) {
+    u.phase = 'failed'
+    u.error = e instanceof Error && e.message ? e.message : '发送失败'
+    flash(`${u.name}：${u.error}`)
+  }
+}
+
+function queueFiles(files: FileList | File[]) {
+  const list = Array.from(files || [])
+  const id = convId.value
+  if (!list.length) return
+  if (!id) { flash('先选一个会话再发文件'); return }
+  for (const file of list) {
+    const item: UploadItem = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      file,
+      convId: id,
+      name: file.name || '未命名文件',
+      size: file.size,
+      progress: 0,
+      phase: 'reading',
+      error: '',
     }
+    uploads.value.push(item)
+    void sendUpload(item)
+  }
+}
+
+function onFiles(e: Event) {
+  const input = e.target as HTMLInputElement
+  queueFiles(input.files || [])
+  input.value = ''
+}
+
+function hasFiles(e: DragEvent): boolean {
+  return Array.from(e.dataTransfer?.types || []).includes('Files')
+}
+function onDragEnter(e: DragEvent) {
+  if (!hasFiles(e) || !convId.value) return
+  e.preventDefault()
+  dragDepth.value += 1
+}
+function onDragOver(e: DragEvent) {
+  if (!hasFiles(e) || !convId.value) return
+  e.preventDefault()
+  if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'
+}
+function onDragLeave(e: DragEvent) {
+  if (!hasFiles(e)) return
+  e.preventDefault()
+  dragDepth.value = Math.max(0, dragDepth.value - 1)
+}
+function onDrop(e: DragEvent) {
+  if (!hasFiles(e)) return
+  e.preventDefault()
+  dragDepth.value = 0
+  queueFiles(e.dataTransfer?.files || [])
+}
+
+let screenshotVideo: HTMLVideoElement | null = null
+async function captureScreen() {
+  if (!screenshotSupported.value) return
+  const md = navigator.mediaDevices as MediaDevices & {
+    getDisplayMedia?: (constraints: MediaStreamConstraints) => Promise<MediaStream>
+  }
+  let stream: MediaStream | null = null
+  try {
+    stream = await md.getDisplayMedia!({ video: true, audio: false })
+    const track = stream.getVideoTracks()[0]
+    if (!track) throw new Error('没有视频画面')
+    const video = document.createElement('video')
+    screenshotVideo = video
+    video.srcObject = stream
+    video.muted = true
+    video.playsInline = true
+    await video.play()
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+    const w = video.videoWidth || 1280
+    const h = video.videoHeight || 720
+    const scale = Math.min(1, 1600 / Math.max(w, h))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.max(1, Math.round(w * scale))
+    canvas.height = Math.max(1, Math.round(h * scale))
+    const ctx = canvas.getContext('2d')
+    if (!ctx) throw new Error('浏览器不支持画布截图')
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
+    const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.86))
+    if (!blob) throw new Error('截图生成失败')
+    const file = new File([blob], `截图-${Date.now()}.jpg`, { type: 'image/jpeg' })
+    queueFiles([file])
+    flash('截图已加入发送队列')
+  } catch (e) {
+    const name = e instanceof Error ? e.name : ''
+    flash(name === 'NotAllowedError' ? '已取消屏幕共享，没有截图' : '截图失败：当前平台未授权或不支持屏幕共享')
   } finally {
-    sending.value = false
+    stream?.getTracks().forEach(t => t.stop())
+    if (screenshotVideo) {
+      screenshotVideo.srcObject = null
+      screenshotVideo = null
+    }
   }
 }
 
@@ -436,20 +590,24 @@ onUnmounted(() => {
     </div>
 
     <div class="pc__body">
-      <!-- 图标栏 62 -->
+      <!-- 图标栏 64 -->
       <nav class="pc-rail" aria-label="主导航">
         <img class="pc-rail__logo" :src="logoSrc" alt="NoChat" />
-        <button class="pc-rail__item pc-rail__item--on" title="消息" aria-current="page">
+        <button class="pc-rail__item" :class="{ 'pc-rail__item--on': railActive('messages') }"
+          :aria-current="railActive('messages') ? 'page' : undefined" title="消息" aria-label="消息" @click="router.push('/messages')">
           <NcIcon name="message-square" :size="19" />
           <span v-if="totalUnread" class="nc-badge pc-rail__badge">{{ badgeText(totalUnread) }}</span>
         </button>
-        <button class="pc-rail__item" title="通讯录" @click="router.push('/pc/contacts')">
+        <button class="pc-rail__item" :class="{ 'pc-rail__item--on': railActive('contacts') }"
+          :aria-current="railActive('contacts') ? 'page' : undefined" title="通讯录" aria-label="通讯录" @click="router.push('/contacts')">
           <NcIcon name="users" :size="19" />
         </button>
-        <button class="pc-rail__item" title="发现" @click="router.push('/pc/circle')">
+        <button class="pc-rail__item" :class="{ 'pc-rail__item--on': railActive('circles') }"
+          :aria-current="railActive('circles') ? 'page' : undefined" title="发现" aria-label="发现" @click="router.push('/circle')">
           <NcIcon name="circle" :size="19" />
         </button>
-        <button class="pc-rail__item" title="我" @click="router.push('/me')">
+        <button class="pc-rail__item" :class="{ 'pc-rail__item--on': railActive('me') }"
+          :aria-current="railActive('me') ? 'page' : undefined" title="我" aria-label="我" @click="router.push('/me')">
           <NcIcon name="user" :size="19" />
         </button>
       </nav>
@@ -525,7 +683,11 @@ onUnmounted(() => {
       </aside>
 
       <!-- 聊天区 -->
-      <main class="pc-chat">
+      <main class="pc-chat" @dragenter="onDragEnter" @dragover="onDragOver" @dragleave="onDragLeave" @drop="onDrop">
+        <div v-if="dragOver" class="pc-drop" aria-hidden="true">
+          <NcIcon name="file" :size="28" />
+          <span>松开即可发送文件到「{{ title }}」</span>
+        </div>
         <header class="pc-chat__top">
           <span class="pc-chat__title">
             {{ title }}
@@ -599,6 +761,10 @@ onUnmounted(() => {
               <NcIcon name="paperclip" :size="24" />
               <input type="file" multiple class="nc-u-hidden" @change="onFiles" />
             </label>
+            <button v-if="screenshotSupported" class="pc-icon pc-icon--lg" aria-label="屏幕截图" title="屏幕截图（浏览器会请求共享屏幕）" @click="captureScreen">
+              <NcIcon name="monitor" :size="23" />
+            </button>
+            <span v-else class="pc-chat__limit" title="当前浏览器/平台不支持屏幕截图；桌面 Chrome 或 Edge 可授权屏幕共享后截图">截图需桌面浏览器授权</span>
             <textarea
               ref="inputEl"
               v-model="draft"
@@ -614,6 +780,15 @@ onUnmounted(() => {
           </div>
           <div v-if="showEmoji" class="pc-chat__emoji">
             <button v-for="e in EMOJIS" :key="e" @click="sendEmoji(e)">{{ e }}</button>
+          </div>
+          <div v-if="uploads.length" class="pc-uploads" aria-label="文件发送队列">
+            <div v-for="u in uploads" :key="u.id" class="pc-upload" :class="`pc-upload--${u.phase}`">
+              <span class="pc-upload__name" :title="u.name">{{ u.name }}</span>
+              <span class="pc-upload__state">{{ uploadLabel(u) }}<template v-if="u.phase === 'reading' || u.phase === 'sending'"> · {{ u.progress }}%</template></span>
+              <span class="pc-upload__bar"><i :style="{ width: `${u.progress}%` }"></i></span>
+              <button v-if="u.phase === 'failed'" class="pc-upload__retry" @click="sendUpload(u)">重试</button>
+              <button class="pc-upload__close" aria-label="移除" @click="removeUpload(u.id)">×</button>
+            </div>
           </div>
         </div>
       </main>
@@ -696,9 +871,9 @@ onUnmounted(() => {
 .pc { display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--surface); overflow: hidden; }
 .pc__body { flex: 1; min-height: 0; display: flex; }
 
-/* 图标栏 62 */
+/* 图标栏 64：微信式导轨，消息/通讯录/发现/我；设置只在「我」里 */
 .pc-rail {
-  flex: 0 0 62px; display: flex; flex-direction: column; align-items: center;
+  flex: 0 0 64px; display: flex; flex-direction: column; align-items: center;
   gap: 8px; padding: 12px 0;
   background: var(--topbar-bg); border-right: 1px solid var(--border);
 }
@@ -717,7 +892,7 @@ onUnmounted(() => {
 
 /* 会话栏 */
 .pc-list {
-  flex: 0 0 clamp(250px, 26vw, 320px); min-width: 0; display: flex; flex-direction: column;
+  flex: 0 0 clamp(280px, 24vw, 320px); min-width: 0; display: flex; flex-direction: column;
   background: var(--tabbar-bg); border-right: 1px solid var(--border); overflow: hidden;
 }
 .pc-list__title { padding: 12px 14px 0; font-size: calc(20px * var(--font-scale)); font-weight: 600; color: var(--text); }
@@ -849,6 +1024,29 @@ onUnmounted(() => {
 .pc-thumb img { width: 56px; height: 42px; border-radius: 8px; object-fit: cover; display: block; background: var(--search-bg); }
 .pc-thumb__name { display: block; margin-top: 3px; font-size: calc(9px * var(--font-scale)); line-height: 1.3; color: var(--text-tertiary); text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+.pc-chat { position: relative; }
+.pc-drop {
+  position: absolute; inset: 8px; z-index: 5; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 8px;
+  border: 2px dashed var(--primary); border-radius: 12px;
+  background: var(--primary-wash); color: var(--primary-deep);
+  font-size: calc(14px * var(--font-scale)); font-weight: 600; pointer-events: none;
+}
+.pc-chat__limit {
+  align-self: center; max-width: 88px; color: var(--text-tertiary);
+  font-size: calc(9px * var(--font-scale)); line-height: 1.2; text-align: center;
+}
+.pc-uploads { border-top: 1px solid var(--row-line); background: var(--surface); padding: 4px 10px 6px; }
+.pc-upload { display: grid; grid-template-columns: minmax(0, 1fr) auto 56px auto auto; align-items: center; gap: 8px; min-height: 24px; font-size: calc(11px * var(--font-scale)); }
+.pc-upload__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.pc-upload__state { color: var(--text-tertiary); white-space: nowrap; }
+.pc-upload__bar { height: 3px; background: var(--search-bg); border-radius: 3px; overflow: hidden; }
+.pc-upload__bar i { display: block; height: 100%; background: var(--primary); transition: width .12s linear; }
+.pc-upload--failed .pc-upload__bar i { background: var(--danger); }
+.pc-upload--failed .pc-upload__state { color: var(--danger); }
+.pc-upload__retry, .pc-upload__close { border: 0; background: transparent; color: var(--primary); font: inherit; cursor: pointer; padding: 2px 4px; }
+.pc-upload__close { color: var(--text-tertiary); font-size: calc(14px * var(--font-scale)); }
+
 /* 响应式：≥900 三栏；760–899 两栏（资料栏隐藏）；<760 单栏（会话栏隐藏） */
 @media (max-width: 899px) {
   .pc-info { display: none; }
@@ -857,8 +1055,8 @@ onUnmounted(() => {
   .pc-list { display: none; }
 }
 @media (min-width: 1024px) {
-  .pc-list { flex-basis: 250px; }
-  .pc-info { flex-basis: 286px; }
+  .pc-list { flex-basis: 300px; }
+  .pc-info { flex-basis: 290px; }
 }
 @media (min-width: 1200px) {
   .pc-list { flex-basis: 320px; }

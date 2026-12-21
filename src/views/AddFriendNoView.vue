@@ -8,7 +8,7 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useAppStore } from '../stores/app'
 import type { Profile } from '../core/types'
-import { parseSpreadInput, decodeCardParam, decodeCardCompact, decodeCardCompact2 } from '../core/spread'
+import { parseSpreadInput, extractCardFromScan, decodeCardParam, decodeCardCompact, decodeCardCompact2, decodeCardCompact3 } from '../core/spread'
 import { parseCard } from '../core/friend'
 import { deviceType } from '../core/device'
 import { useI18n } from '../i18n/composables/useI18n'
@@ -74,7 +74,9 @@ async function search() {
   errKind.value = ''
   busy.value = true
   try {
-    // P0-1：统一解析——NCADD: 口令直接解出名片（不用查中继）；裸 NC号 走中继查找
+    // 统一解析：NCQ3/NCQ2/NCQ1、NCADD:、URL ?add= 都直接解出名片；裸 NC号走中继查找
+    const scanned = extractCardFromScan(raw)
+    if (scanned) { await acceptCardJson(scanned); return }
     const parsed = parseSpreadInput(raw)
     if (parsed?.type === 'command') {
       try {
@@ -129,21 +131,29 @@ function retrySearch() {
   void search()
 }
 
-/** 扫「我的二维码」（HTTPS 链接 ?add=）进来的：直接解出名片，停在查找结果让用户点「添加」。 */
-async function consumeAddParam(raw: unknown) {
-  if (typeof raw !== 'string' || !raw) return
-  const json = decodeCardCompact2(raw) || decodeCardCompact(raw) || decodeCardParam(raw)
-  if (!json) { errKind.value = 'format'; error.value = t('friend.nc.format'); return }
-  error.value = ''; errKind.value = ''
-  busy.value = true
+async function acceptCardJson(json: string): Promise<boolean> {
   try {
     const card = await parseCard(json)
     peer.value = card
     peerNC.value = ''
     step.value = 'found'
+    return true
   } catch {
     errKind.value = 'format'
     error.value = t('friend.nc.format')
+    return false
+  }
+}
+
+/** 扫「我的二维码」（HTTPS 链接 ?add=）进来的：直接解出名片，停在查找结果让用户点「添加」。 */
+async function consumeAddParam(raw: unknown) {
+  if (typeof raw !== 'string' || !raw) return
+  const json = decodeCardCompact3(raw) || decodeCardCompact2(raw) || decodeCardCompact(raw) || decodeCardParam(raw)
+  if (!json) { errKind.value = 'format'; error.value = t('friend.nc.format'); return }
+  error.value = ''; errKind.value = ''
+  busy.value = true
+  try {
+    await acceptCardJson(json)
   } finally {
     busy.value = false
   }

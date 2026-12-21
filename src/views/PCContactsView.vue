@@ -4,7 +4,7 @@ import NcEmptyState from '../components/NcEmptyState.vue'
 // PC · 通讯录 + 好友资料（画布 #pc-contacts，01 篇 S38 / §4.2）
 //
 // 画布口径：
-//   图标栏 62（通讯录选中）+ 左列表 230（--tabbar-bg，标题「通讯录」18-700 --brand-deep，
+//   图标栏 64（通讯录选中）+ 左列表 230（--tabbar-bg，标题「通讯录」18-700 --brand-deep，
 //   「新的朋友」/「群聊」两行，「我的好友」分组，好友行 = 头像 40 + 名字）
 //   + 右详情（padding 30 --card-bg，标题「好友资料」16-600，.profile-hero = 66 头像 + 19-600 名字 + 13 --text-3 NC号）
 //
@@ -15,11 +15,21 @@ import NcEmptyState from '../components/NcEmptyState.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAppStore } from '../stores/app'
+import { resolvePane } from '../composables/useLayout'
 import type { Contact } from '../core/types'
 
 const store = useAppStore()
 const router = useRouter()
 const route = useRoute()
+const activePath = computed(() => {
+  const p = route.path
+  if (p === '/pc' || p === '/pc/') return '/messages'
+  return p.startsWith('/pc/') ? p.slice(3) : p
+})
+const pane = computed(() => resolvePane(activePath.value, !!route.query.c))
+function railActive(key: 'messages' | 'contacts' | 'circles' | 'me'): boolean {
+  return pane.value.section === key
+}
 const totalUnread = computed(() => Object.values(store.unread || {}).reduce((n, v) => n + (Number(v) || 0), 0))
 function badgeText(n: number) { return n > 99 ? '99+' : String(n) }
 
@@ -119,17 +129,21 @@ onMounted(() => { void store.refresh() })
     <div class="pc__body">
       <nav class="pc-rail" aria-label="主导航">
         <img class="pc-rail__logo" :src="logoSrc" alt="NoChat" />
-        <button class="pc-rail__item" title="消息" @click="router.push('/pc')">
+        <button class="pc-rail__item" :class="{ 'pc-rail__item--on': railActive('messages') }"
+          :aria-current="railActive('messages') ? 'page' : undefined" title="消息" aria-label="消息" @click="router.push('/messages')">
           <NcIcon name="message-square" :size="19" />
           <span v-if="totalUnread" class="nc-badge pc-rail__badge">{{ badgeText(totalUnread) }}</span>
         </button>
-        <button class="pc-rail__item pc-rail__item--on" title="通讯录">
+        <button class="pc-rail__item" :class="{ 'pc-rail__item--on': railActive('contacts') }"
+          :aria-current="railActive('contacts') ? 'page' : undefined" title="通讯录" aria-label="通讯录" @click="router.push('/contacts')">
           <NcIcon name="users" :size="19" />
         </button>
-        <button class="pc-rail__item" title="发现" @click="router.push('/pc/circle')">
+        <button class="pc-rail__item" :class="{ 'pc-rail__item--on': railActive('circles') }"
+          :aria-current="railActive('circles') ? 'page' : undefined" title="发现" aria-label="发现" @click="router.push('/circle')">
           <NcIcon name="circle" :size="19" />
         </button>
-        <button class="pc-rail__item" title="我" @click="router.push('/me')">
+        <button class="pc-rail__item" :class="{ 'pc-rail__item--on': railActive('me') }"
+          :aria-current="railActive('me') ? 'page' : undefined" title="我" aria-label="我" @click="router.push('/me')">
           <NcIcon name="user" :size="19" />
         </button>
       </nav>
@@ -246,7 +260,7 @@ onMounted(() => { void store.refresh() })
 .pc__body { flex: 1; min-height: 0; display: flex; }
 
 .pc-rail {
-  flex: 0 0 62px; display: flex; flex-direction: column; align-items: center;
+  flex: 0 0 64px; display: flex; flex-direction: column; align-items: center;
   gap: 8px; padding: 12px 0;
   background: var(--topbar-bg); border-right: 1px solid var(--border);
 }
@@ -265,7 +279,7 @@ onMounted(() => { void store.refresh() })
 
 /* 左列表 230 */
 .pc-list {
-  flex: 0 0 230px; min-width: 0; display: flex; flex-direction: column;
+  flex: 0 0 300px; min-width: 0; display: flex; flex-direction: column;
   background: var(--tabbar-bg); border-right: 1px solid var(--border); overflow: hidden;
 }
 .pc-list__title { padding: 16px; font-size: calc(18px * var(--font-scale)); font-weight: 700; color: var(--primary-deep); }

@@ -10,6 +10,7 @@
 const PREFIX = 'NCADD:'
 const COMPACT_PREFIX = 'NCQ1:'
 const COMPACT2_PREFIX = 'NCQ2:'
+const COMPACT3_PREFIX = 'NCQ3:'
 
 /** 把我的签名名片编码为 NC 口令（一段可复制粘贴的纯文本）。 */
 export function makeSpreadCommand(cardJson: string): string {
@@ -25,8 +26,12 @@ export type SpreadInput =
 export function parseSpreadInput(input: string): SpreadInput {
   const raw = input.trim()
   if (!raw) return null
+  // ① 紧凑名片码：NCQ3 / NCQ2 / NCQ1（复制到输入框也能直接加好友）
+  const compact = decodeCardCompact3(raw) || decodeCardCompact2(raw) || decodeCardCompact(raw)
+  if (compact) return { type: 'command', cardJson: compact }
 
-  // ① NCADD: 口令
+
+  // ② NCADD: 口令
   if (raw.toUpperCase().startsWith(PREFIX)) {
     const payload = raw.slice(PREFIX.length).trim()
     const json = fromB64Url(payload)
@@ -34,7 +39,7 @@ export function parseSpreadInput(input: string): SpreadInput {
     return null
   }
 
-  // ② 裸 NC号（含空格/短横线容错，Crockford base32 字符集）
+  // ③ 裸 NC号（含空格/短横线容错，Crockford base32 字符集）
   const cleaned = raw.toUpperCase().replace(/[\s-]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1').replace(/U/g, 'V')
   if (/^[0-9A-Z]{6,20}$/.test(cleaned)) return { type: 'nc', nc: cleaned }
 
@@ -186,6 +191,67 @@ export function decodeCardCompact2(text: string): string | null {
   } catch { return null }
 }
 
+/** ---------- 二进制紧凑码 NCQ3（比 NCQ2 更短） ----------
+ * NCQ2 的 ?ts 不参与验签，NCQ3 直接去掉；updatedAt 用 48 位整数，省 2 字节。
+ * 帧格式：version(1) + pubkey(32B) + xpub(32B) + sig(64B) + updatedAt(6B) + nameLen(1) + name(UTF8)
+ * 还原后仍是原签名名片，parseCard 的签名校验完全不变。
+ */
+export function encodeCardCompact3(cardJson: string): string {
+  const card = JSON.parse(cardJson) as { p?: any; ts?: number }
+  const p = card?.p
+  if (!p?.pubkey || !p?.xpub || !p?.sig) throw new Error('invalid card')
+  const pub = hexBytes(p.pubkey, 32)
+  const xpub = hexBytes(p.xpub, 32)
+  const sig = hexBytes(p.sig, 64)
+  const name = new TextEncoder().encode(String(p.displayName || ''))
+  if (name.length > 255) throw new Error('name too long')
+  const updatedAt = Number(p.updatedAt) || 0
+  if (!Number.isSafeInteger(updatedAt) || updatedAt < 0 || updatedAt > 0xFFFFFFFFFFFF) throw new Error('updatedAt out of range')
+  const frame = new Uint8Array(1 + 32 + 32 + 64 + 6 + 1 + name.length)
+  let o = 0
+  frame[o++] = 3
+  frame.set(pub, o); o += 32
+  frame.set(xpub, o); o += 32
+  frame.set(sig, o); o += 64
+  writeUint48(frame, o, updatedAt); o += 6
+  frame[o++] = name.length
+  frame.set(name, o)
+  return COMPACT3_PREFIX + b64UrlFromBytes(frame)
+}
+
+export function decodeCardCompact3(text: string): string | null {
+  const raw = String(text || '').trim()
+  if (!raw.toUpperCase().startsWith(COMPACT3_PREFIX)) return null
+  try {
+    const bytes = bytesFromB64Url(raw.slice(COMPACT3_PREFIX.length))
+    if (bytes.length < 136 || bytes[0] !== 3) return null
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+    let o = 1
+    const pub = bytesToHex(bytes.slice(o, o + 32)); o += 32
+    const xpub = bytesToHex(bytes.slice(o, o + 32)); o += 32
+    const sig = bytesToHex(bytes.slice(o, o + 64)); o += 64
+    const updatedAt = readUint48(view, o); o += 6
+    const nameLen = bytes[o++]
+    if (o + nameLen !== bytes.length) return null
+    const displayName = new TextDecoder().decode(bytes.slice(o, o + nameLen))
+    return JSON.stringify({
+      p: { pubkey: pub, xpub, displayName, realName: '', avatar: '', bio: '', sig, updatedAt },
+      ts: updatedAt
+    })
+  } catch { return null }
+}
+
+function writeUint48(frame: Uint8Array, offset: number, value: number): void {
+  let v = value
+  for (let i = 0; i < 6; i++) { frame[offset + i] = v & 0xFF; v = Math.floor(v / 256) }
+}
+
+function readUint48(view: DataView, offset: number): number {
+  let v = 0
+  for (let i = 0; i < 6; i++) v += view.getUint8(offset + i) * Math.pow(256, i)
+  return v
+}
+
 function hexBytes(hex: string, len: number): Uint8Array {
   const clean = String(hex || '').trim()
   if (clean.length !== len * 2 || !/^[0-9a-fA-F]+$/.test(clean)) throw new Error('invalid hex')
@@ -205,6 +271,10 @@ export function makeCardUrl(base: string, cardJson: string): string {
 export function makeCompactCardUrl(base: string, cardJson: string): string {
   return `${base.replace(/\/$/, '')}/?add=${encodeCardCompact2(cardJson)}`
 }
+/** 我的二维码专用：NCQ3 紧凑码链接，比 NCQ2 更短、扫码更容易。 */
+export function makeCompactCardUrl3(base: string, cardJson: string): string {
+  return `${base.replace(/\/$/, '')}/?add=${encodeCardCompact3(cardJson)}`
+}
 /**
  * 从任意扫码文本里取出好友名片 JSON（不验签，只做格式分流；不抛错）。
  * 支持：裸名片 JSON、品牌页 ?add=<base64url>、旧版 ?c=<encodeURIComponent(JSON)>、NCADD: 口令。
@@ -213,7 +283,7 @@ export function makeCompactCardUrl(base: string, cardJson: string): string {
 export function extractCardFromScan(raw: string): string {
   const text = String(raw || '').trim()
   if (!text) return ''
-  const compact = decodeCardCompact2(text) || decodeCardCompact(text)
+  const compact = decodeCardCompact3(text) || decodeCardCompact2(text) || decodeCardCompact(text)
   if (compact) return compact
   if (text.startsWith('{')) return text
   if (text.toUpperCase().startsWith(PREFIX)) {
@@ -225,7 +295,7 @@ export function extractCardFromScan(raw: string): string {
     let params: URLSearchParams
     try { params = new URLSearchParams(qs) } catch { return '' }
     const add = params.get('add') || ''
-    if (add) return decodeCardCompact2(add) || decodeCardCompact(add) || decodeCardParam(add) || ''
+    if (add) return decodeCardCompact3(add) || decodeCardCompact2(add) || decodeCardCompact(add) || decodeCardParam(add) || ''
     const c = params.get('c') || ''
     if (c) {
       if (c.startsWith('{')) return c

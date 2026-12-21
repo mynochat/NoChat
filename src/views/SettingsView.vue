@@ -196,14 +196,6 @@ onUnmounted(() => { if (relayTimer) clearInterval(relayTimer) })
             <span class="nc-switch__track"></span>
           </label>
         </div>
-        <div class="nc-cell nc-cell--switch">
-          <NcIcon class="nc-cell__ico" name="bolt" :size="20" />
-          <span class="nc-cell__label">开启离线提醒</span>
-          <label class="nc-switch" @click.stop>
-            <input type="checkbox" :checked="store.pushAuto" @change="toggleOfflinePush" />
-            <span class="nc-switch__track"></span>
-          </label>
-        </div>
         <div class="nc-cell" role="button" tabindex="0" @click="router.push('/settings/network')">
           <NcIcon class="nc-cell__ico" name="signal" :size="20" />
           <span class="nc-cell__label">{{ t('network.status.label') }}</span>
