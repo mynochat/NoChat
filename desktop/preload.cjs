@@ -16,6 +16,13 @@ contextBridge.exposeInMainWorld('nochatDesktop', {
     })
   },
   setBadgeCount: (count) => ipcRenderer.send('nochat:badge', { count }),
+  captureScreen: () => ipcRenderer.invoke('nochat:capture-screen'),
+  copyImage: (dataUrl) => ipcRenderer.invoke('nochat:copy-image', dataUrl),
+  onScreenshotShortcut: (callback) => {
+    const handler = () => { try { callback() } catch { /* 页面回调错误不影响主进程 */ } }
+    ipcRenderer.on('nochat:screenshot-shortcut', handler)
+    return () => ipcRenderer.removeListener('nochat:screenshot-shortcut', handler)
+  },
   onNotificationClick: (callback) => {
     const handler = (_event, payload) => {
       try { callback(payload || {}) } catch { /* 页面回调错误不影响主进程 */ }

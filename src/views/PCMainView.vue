@@ -2,6 +2,7 @@
 import NcIcon from '../components/NcIcon.vue'
 import NcEmptyState from '../components/NcEmptyState.vue'
 import AttachmentViewer from '../components/AttachmentViewer.vue'
+import PcScreenshotOverlay from '../components/PcScreenshotOverlay.vue'
 // PC · 主界面（画布 #pc-main + #pc-window，01 篇 S37 / §4.1 / §4.5）
 //
 // 画布口径（980×684 → 完整三栏）：
@@ -106,7 +107,14 @@ interface UploadItem {
 const uploads = ref<UploadItem[]>([])
 const dragDepth = ref(0)
 const dragOver = computed(() => dragDepth.value > 0)
-const screenshotSupported = computed(() => typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getDisplayMedia)
+const screenshotOpen = ref(false)
+const screenshotSrc = ref('')
+const screenshotW = ref(0)
+const screenshotH = ref(0)
+const screenshotSupported = computed(() => {
+  if (typeof window !== 'undefined' && (window as any).nochatDesktop?.captureScreen) return true
+  return typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getDisplayMedia
+})
 
 function flash(msg: string) {
   toast.value = msg
@@ -487,47 +495,78 @@ function onDrop(e: DragEvent) {
 
 let screenshotVideo: HTMLVideoElement | null = null
 async function captureScreen() {
-  if (!screenshotSupported.value) return
-  const md = navigator.mediaDevices as MediaDevices & {
-    getDisplayMedia?: (constraints: MediaStreamConstraints) => Promise<MediaStream>
-  }
-  let stream: MediaStream | null = null
+  if (!screenshotSupported.value || screenshotOpen.value) return
   try {
-    stream = await md.getDisplayMedia!({ video: true, audio: false })
-    const track = stream.getVideoTracks()[0]
-    if (!track) throw new Error('没有视频画面')
-    const video = document.createElement('video')
-    screenshotVideo = video
-    video.srcObject = stream
-    video.muted = true
-    video.playsInline = true
-    await video.play()
-    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
-    const w = video.videoWidth || 1280
-    const h = video.videoHeight || 720
-    const scale = Math.min(1, 1600 / Math.max(w, h))
-    const canvas = document.createElement('canvas')
-    canvas.width = Math.max(1, Math.round(w * scale))
-    canvas.height = Math.max(1, Math.round(h * scale))
-    const ctx = canvas.getContext('2d')
-    if (!ctx) throw new Error('浏览器不支持画布截图')
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
-    const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.86))
-    if (!blob) throw new Error('截图生成失败')
-    const file = new File([blob], `截图-${Date.now()}.jpg`, { type: 'image/jpeg' })
-    queueFiles([file])
-    flash('截图已加入发送队列')
+    const desktop = (window as unknown as { nochatDesktop?: { captureScreen?: () => Promise<{ dataUrl?: string; width?: number; height?: number }> } }).nochatDesktop
+    if (desktop?.captureScreen) {
+      const shot = await desktop.captureScreen()
+      if (shot?.dataUrl) {
+        screenshotSrc.value = shot.dataUrl
+        screenshotW.value = Number(shot.width) || 0
+        screenshotH.value = Number(shot.height) || 0
+        screenshotOpen.value = true
+        return
+      }
+    }
+    const md = navigator.mediaDevices as MediaDevices & {
+      getDisplayMedia?: (constraints: MediaStreamConstraints) => Promise<MediaStream>
+    }
+    let stream: MediaStream | null = null
+    try {
+      stream = await md.getDisplayMedia!({ video: true, audio: false })
+      const track = stream.getVideoTracks()[0]
+      if (!track) throw new Error('没有视频画面')
+      const video = document.createElement('video')
+      screenshotVideo = video
+      video.srcObject = stream
+      video.muted = true
+      video.playsInline = true
+      await video.play()
+      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+      const w = video.videoWidth || 1280
+      const h = video.videoHeight || 720
+      const canvas = document.createElement('canvas')
+      canvas.width = w; canvas.height = h
+      const ctx = canvas.getContext('2d')
+      if (!ctx) throw new Error('浏览器不支持画布截图')
+      ctx.drawImage(video, 0, 0, w, h)
+      const shotBlob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.86))
+      if (!shotBlob) throw new Error('截图编码失败')
+      screenshotSrc.value = await new Promise<string>((resolve, reject) => {
+        const fr = new FileReader()
+        fr.onload = () => resolve(String(fr.result || ''))
+        fr.onerror = () => reject(new Error('截图读取失败'))
+        fr.readAsDataURL(shotBlob)
+      })
+      screenshotW.value = w
+      screenshotH.value = h
+      screenshotOpen.value = true
+    } finally {
+      stream?.getTracks().forEach(t => t.stop())
+      if (screenshotVideo) { screenshotVideo.srcObject = null; screenshotVideo = null }
+    }
   } catch (e) {
     const name = e instanceof Error ? e.name : ''
     flash(name === 'NotAllowedError' ? '已取消屏幕共享，没有截图' : '截图失败：当前平台未授权或不支持屏幕共享')
-  } finally {
-    stream?.getTracks().forEach(t => t.stop())
-    if (screenshotVideo) {
-      screenshotVideo.srcObject = null
-      screenshotVideo = null
-    }
   }
 }
+
+function onScreenshotSend(file: File) {
+  screenshotOpen.value = false
+  screenshotSrc.value = ''
+  queueFiles([file])
+  flash('截图已加入发送队列')
+}
+function onScreenshotCopy() {
+  flash('截图已复制到剪贴板')
+}
+function onScreenshotShortcut(e: KeyboardEvent) {
+  if ((e.ctrlKey || e.metaKey) && e.altKey && e.key.toLowerCase() === 's') {
+    e.preventDefault()
+    void captureScreen()
+  }
+}
+let offScreenshotShortcut: (() => void) | null = null
 
 function playVoice(m: Message) {
   if (!m.media?.dataUrl) return
@@ -555,6 +594,9 @@ function call(kind: 'voice' | 'video') {
 watch(() => store.messages.map(m => m.id).join(','), () => { void scrollBottom() })
 
 onMounted(async () => {
+  window.addEventListener('keydown', onScreenshotShortcut)
+  const desktop = (window as unknown as { nochatDesktop?: { onScreenshotShortcut?: (cb: () => void) => () => void } }).nochatDesktop
+  offScreenshotShortcut = desktop?.onScreenshotShortcut?.(() => { void captureScreen() }) || null
   await store.refresh()
   await loadLast()
   const snap = await readMyProfileSnapshot()
@@ -579,6 +621,9 @@ onMounted(async () => {
 onUnmounted(() => {
   if (toastTimer) clearTimeout(toastTimer)
   viewer.value = null
+  window.removeEventListener('keydown', onScreenshotShortcut)
+  offScreenshotShortcut?.()
+  offScreenshotShortcut = null
 })
 </script>
 
@@ -857,6 +902,16 @@ onUnmounted(() => {
       :mime="viewer.mime"
       :is-image="viewer.isImage"
       @close="viewer = null"
+    />
+
+    <PcScreenshotOverlay
+      v-if="screenshotOpen"
+      :src="screenshotSrc"
+      :width="screenshotW"
+      :height="screenshotH"
+      @close="screenshotOpen = false"
+      @send="onScreenshotSend"
+      @copy="onScreenshotCopy"
     />
 
     <div v-if="toast" class="nc-toast">{{ toast }}</div>

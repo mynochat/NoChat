@@ -22,7 +22,7 @@ import { useQrScanner } from '../core/qrScan'
 import { useAppStore } from '../stores/app'
 import { useI18n } from '../i18n/composables/useI18n'
 import { looksLikeGroupInviteCode, parseGroupInviteCode } from '../core/group'
-import { extractCardFromScan } from '../core/spread'
+import { extractCardFromScan, extractNcFromScan } from '../core/spread'
 import { deviceType } from '../core/device'
 import jsQR from '../core/vendor/jsQR.esm.js'
 import NcIcon from '../components/NcIcon.vue'
@@ -476,6 +476,26 @@ async function onCode(raw: string) {
     clearHold()
     phase.value = 'fail'
     hold = setTimeout(() => { phase.value = 'scan'; busy.value = false; void resume() }, 1600)
+    return
+  }
+
+  // ②b NC号短码：先向转话站解析签名名片，再发好友请求。
+  const shortNc = extractNcFromScan(text)
+  if (shortNc) {
+    busy.value = true
+    stop()
+    try {
+      const peer = await store.addByNCNumber(shortNc)
+      rememberSent(peer.pubkey, peer.displayName || '')
+      phase.value = 'ok'
+      clearHold()
+      hold = setTimeout(leave, 1200)
+    } catch {
+      clearHold()
+      lastFailText = text
+      phase.value = 'fail'
+      hold = setTimeout(() => { phase.value = 'scan'; busy.value = false; void resume() }, 1600)
+    }
     return
   }
 

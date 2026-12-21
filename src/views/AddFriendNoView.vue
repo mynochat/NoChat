@@ -8,7 +8,7 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useAppStore } from '../stores/app'
 import type { Profile } from '../core/types'
-import { parseSpreadInput, extractCardFromScan, decodeCardParam, decodeCardCompact, decodeCardCompact2, decodeCardCompact3 } from '../core/spread'
+import { parseSpreadInput, extractCardFromScan, extractNcFromScan, decodeCardParam, decodeCardCompact, decodeCardCompact2, decodeCardCompact3 } from '../core/spread'
 import { parseCard } from '../core/friend'
 import { deviceType } from '../core/device'
 import { useI18n } from '../i18n/composables/useI18n'
@@ -146,21 +146,38 @@ async function acceptCardJson(json: string): Promise<boolean> {
 }
 
 /** 扫「我的二维码」（HTTPS 链接 ?add=）进来的：直接解出名片，停在查找结果让用户点「添加」。 */
+async function resolveShortNc(raw: string): Promise<boolean> {
+  const short = raw.startsWith('NC:') ? raw.slice(3) : extractNcFromScan(raw)
+  if (!short) return false
+  error.value = ''; errKind.value = ''
+  busy.value = true
+  try {
+    const r = await store.resolveNCNumber(short)
+    if (!r) { errKind.value = 'notFound'; error.value = t('friend.nc.notFound'); return true }
+    peer.value = r.card
+    peerNC.value = r.number
+    step.value = 'found'
+    return true
+  } catch {
+    errKind.value = 'network'; error.value = t('friend.nc.netFail')
+    return true
+  } finally { busy.value = false }
+}
+
 async function consumeAddParam(raw: unknown) {
   if (typeof raw !== 'string' || !raw) return
+  if (await resolveShortNc(raw)) return
   const json = decodeCardCompact3(raw) || decodeCardCompact2(raw) || decodeCardCompact(raw) || decodeCardParam(raw)
   if (!json) { errKind.value = 'format'; error.value = t('friend.nc.format'); return }
   error.value = ''; errKind.value = ''
   busy.value = true
-  try {
-    await acceptCardJson(json)
-  } finally {
-    busy.value = false
-  }
+  try { await acceptCardJson(json) } finally { busy.value = false }
 }
 
-onMounted(() => { void consumeAddParam(route.query.add) })
-watch(() => route.query.add, (v) => { if (v) void consumeAddParam(v) })
+onMounted(() => {
+  void consumeAddParam(route.query.add || route.query.n)
+})
+watch(() => route.query.add || route.query.n, (v) => { if (v) void consumeAddParam(v) })
 async function send() {
   if (!peer.value) return
   error.value = ''

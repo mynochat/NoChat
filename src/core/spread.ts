@@ -271,6 +271,34 @@ export function makeCardUrl(base: string, cardJson: string): string {
 export function makeCompactCardUrl(base: string, cardJson: string): string {
   return `${base.replace(/\/$/, '')}/?add=${encodeCardCompact2(cardJson)}`
 }
+/** 我的二维码默认短码：只带 NC号，扫描后向转话站解析签名名片；模块数最低。 */
+export function makeShortQrUrl(base: string, nc: string): string {
+  const clean = String(nc || '').trim().toUpperCase().replace(/[\s-]/g, '')
+  if (!/^[A-Z0-9]{6,20}$/.test(clean)) throw new Error('invalid nc')
+  return `${base.replace(/\/$/, '')}/?n=${encodeURIComponent(clean)}`
+}
+
+/** 从扫码文本里取 NC号短码：支持 URL ?n=、裸 NC号；其他返回空。 */
+export function extractNcFromScan(raw: string): string {
+  const text = String(raw || '').trim()
+  if (!text) return ''
+  try {
+    if (/^https?:\/\//i.test(text)) {
+      const u = new URL(text)
+      const n = u.searchParams.get('n') || ''
+      const clean = n.trim().toUpperCase().replace(/[\s-]/g, '')
+      if (/^[A-Z0-9]{6,20}$/.test(clean)) return clean
+    } else if (text.includes('?')) {
+      const qs = text.slice(text.indexOf('?') + 1).split('#')[0]
+      const n = new URLSearchParams(qs).get('n') || ''
+      const clean = n.trim().toUpperCase().replace(/[\s-]/g, '')
+      if (/^[A-Z0-9]{6,20}$/.test(clean)) return clean
+    }
+  } catch { /* fallthrough */ }
+  const parsed = parseSpreadInput(text)
+  return parsed?.type === 'nc' ? parsed.nc : ''
+}
+
 /** 我的二维码专用：NCQ3 紧凑码链接，比 NCQ2 更短、扫码更容易。 */
 export function makeCompactCardUrl3(base: string, cardJson: string): string {
   return `${base.replace(/\/$/, '')}/?add=${encodeCardCompact3(cardJson)}`

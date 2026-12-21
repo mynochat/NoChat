@@ -59,6 +59,21 @@
           "deleted": false
         }
       ]
+    },
+    "v0.8.18": {
+      "release_id": 1487756,
+      "assets": [
+        {
+          "id": 4265765,
+          "name": "NoChat-0.8.18-Setup-x64.exe",
+          "deleted": false
+        },
+        {
+          "id": 4265766,
+          "name": "NoChat-0.8.18-Setup-x64.exe.blockmap",
+          "deleted": false
+        }
+      ]
     }
   }
 }

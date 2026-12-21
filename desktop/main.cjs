@@ -2,7 +2,7 @@
 // - 打包 dist 到本地，启动 127.0.0.1 回环静态服务，离线可打开界面
 // - ?pwa=1 让前端进入已安装态，不再展示“安装到电脑”引导页
 // - 关窗隐藏到托盘，保持页面与 WebSocket 在线；托盘可恢复、开机自启或真正退出
-const { app, BrowserWindow, Tray, Menu, nativeImage, shell, ipcMain, Notification } = require('electron')
+const { app, BrowserWindow, Tray, Menu, nativeImage, shell, ipcMain, Notification, desktopCapturer, screen, clipboard, globalShortcut } = require('electron')
 const { autoUpdater } = require('electron-updater')
 const path = require('node:path')
 const fs = require('node:fs')
@@ -130,6 +130,27 @@ if (!gotLock) {
     const raw = Number(payload && payload.count)
     const count = Number.isFinite(raw) ? Math.max(0, Math.min(99, Math.trunc(raw))) : 0
     try { app.setBadgeCount(count) } catch { /* 平台不支持角标时静默 */ }
+  })
+
+  // PC 截图：Electron desktopCapturer 取全屏原图，交给渲染层选区/标注；
+  // 截图只在本地处理与剪贴板/当前聊天使用，不上传任何截图服务。
+  ipcMain.handle('nochat:capture-screen', async () => {
+    const display = screen.getPrimaryDisplay()
+    const scale = display.scaleFactor || 1
+    const width = Math.max(1, Math.round(display.size.width * scale))
+    const height = Math.max(1, Math.round(display.size.height * scale))
+    const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width, height }, fetchWindowIcons: false })
+    const source = sources.find(s => String(s.display_id) === String(display.id)) || sources[0]
+    if (!source) throw new Error('no screen source')
+    const size = source.thumbnail.getSize()
+    return { dataUrl: source.thumbnail.toDataURL(), width: size.width, height: size.height }
+  })
+  ipcMain.handle('nochat:copy-image', (_event, dataUrl) => {
+    if (typeof dataUrl !== 'string' || !/^data:image\//.test(dataUrl)) return false
+    const img = nativeImage.createFromDataURL(dataUrl)
+    if (img.isEmpty()) return false
+    clipboard.writeImage(img)
+    return true
   })
 
   // 自动更新静默安装前避开正在通话的时段：由渲染层上报是否在通话/来电中。
@@ -323,7 +344,16 @@ if (!gotLock) {
     try {
       const origin = process.env.NOCHAT_URL || await startLocalServer()
       createWindow(origin.endsWith('/') ? origin : origin + '/')
-      if (!SMOKE) { createTray(); setupAutoUpdater() }
+      if (!SMOKE) {
+        createTray(); setupAutoUpdater()
+        // 微信式截图快捷键：窗口在托盘时也能唤起 NoChat 并进入截图。
+        try {
+          globalShortcut.register('CommandOrControl+Alt+S', () => {
+            showWindow()
+            if (win) win.webContents.send('nochat:screenshot-shortcut')
+          })
+        } catch { /* 快捷键被占用时不阻断应用 */ }
+      }
     } catch (e) {
       console.error(e)
       if (SMOKE) app.exit(4)
@@ -331,6 +361,6 @@ if (!gotLock) {
   })
 
   app.on('window-all-closed', () => { if (!SMOKE) { /* keep alive in tray */ } })
-  app.on('before-quit', () => { quitting = true; for (const t of updateTimers) { clearTimeout(t); clearInterval(t) } updateTimers = []; try { app.setBadgeCount(0) } catch {} try { localServer && localServer.close() } catch {} })
+  app.on('before-quit', () => { quitting = true; for (const t of updateTimers) { clearTimeout(t); clearInterval(t) } updateTimers = []; try { globalShortcut.unregisterAll() } catch {} try { app.setBadgeCount(0) } catch {} try { localServer && localServer.close() } catch {} })
   app.on('activate', () => showWindow())
 }

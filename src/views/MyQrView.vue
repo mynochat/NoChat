@@ -15,7 +15,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '../stores/app'
 import { getProfile } from '../core/db'
-import { makeSpreadCommand, makeCompactCardUrl3 } from '../core/spread'
+import { makeSpreadCommand, makeCompactCardUrl3, makeShortQrUrl } from '../core/spread'
 import { installUrl } from '../core/config'
 import { makeQr } from '../core/qr'
 import { deviceType } from '../core/device'
@@ -76,8 +76,10 @@ async function build() {
     spreadCode.value = cmd
     // 2026-12-19 老板实测：纯文本码系统相机扫出来只是一串字，新用户根本进不来。
     // 改成 HTTPS 链接：相机一扫直接打开 NoChat 品牌页（未装 → 安装引导；已装 → 直达加好友）。
-    // NCQ3 比 NCQ2 更短，模块更稀，系统相机识别率更高。
-    const link = makeCompactCardUrl3(installUrl(), card)
+    // 默认只放 NC号短码：模块数最少，识别最稳；扫码后由转话站解析签名名片。
+    const nc = displayNC.value || await store.setNCNumber().catch(() => '')
+    if (!nc) throw new Error('no nc')
+    const link = makeShortQrUrl(installUrl(), nc)
     qr.value = await makeQr(link, { width: 440, margin: 4, errorCorrectionLevel: 'M' })
   } catch {
     qr.value = ''

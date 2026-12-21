@@ -86,12 +86,16 @@ describe('多端同步 T1-T14', () => {
     const friend = await deriveIdentity(randomSeed())
     await contacts.addContact(await mkProfile(friend, '老王'))
 
-    await chat.sendDM(friend.edPubHex, { type: 'text', text: '你好' })
-    await waitFor(() => published.some(e => e.kind === EVENT_KIND.SELF_SYNC && e.tags.some(t => t[0] === 'sid')))
+    const sent = await chat.sendDM(friend.edPubHex, { type: 'text', text: '你好' })
+    // 只认这条消息自己的副本：addContact 会另发通讯录同步包（同样带 sid 标签），
+    // 并行负载超过 800ms 防抖窗口时不能被误算成第二条消息副本。
+    const isSentCopy = (e: WireEvent) => e.kind === EVENT_KIND.SELF_SYNC
+      && e.tags.find(t => t[0] === 'sid')?.[1] === sent.clientId
+    await waitFor(() => published.some(isSentCopy))
     await settle()
 
     const dm = published.filter(e => e.kind === EVENT_KIND.DM)
-    const copy = published.filter(e => e.kind === EVENT_KIND.SELF_SYNC && e.tags.some(t => t[0] === 'sid'))
+    const copy = published.filter(isSentCopy)
     expect(dm).toHaveLength(1)
     expect(copy).toHaveLength(1)
     // 副本只发给我自己，且带设备标签（用来判断"自己发的自己别吃"）

@@ -340,8 +340,11 @@ onMounted(async () => {
   // 2026-12-19：系统相机扫「我的二维码」进来的是 ?add=<名片>（位于 # 之前）。
   // 先存进 sessionStorage：装 PWA / 创建身份 / 重启都不丢，进主壳后直达加好友。
   try {
-    const sp = new URLSearchParams(location.search).get('add')
+    const search = new URLSearchParams(location.search)
+    const sp = search.get('add')
+    const sn = search.get('n')
     if (sp) stashPendingAdd(sp)
+    else if (sn) stashPendingAdd('NC:' + sn)
   } catch { /* ignore */ }
   window.addEventListener('nochat:book-call', onBookCall as EventListener)
   window.addEventListener(TOAST_EVENT, onGlobalToast as EventListener)
