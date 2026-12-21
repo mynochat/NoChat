@@ -1,0 +1,1 @@
+import{a0 as o,$ as s}from"./bootstrap-adLDOLKz.js";const i="video-inbox";async function r(){const a=await o(i);return Array.isArray(a)?a.filter(t=>t&&typeof t.id=="string").sort((t,n)=>n.ts-t.ts):[]}async function d(){return(await r()).filter(a=>!a.read).length}async function c(a){const t=await r();await s(i,t.map(n=>({...n,read:!0})))}export{r as l,c as m,d as u};
