@@ -1,0 +1,64 @@
+{
+  "releases": {
+    "v0.8.14": {
+      "release_id": 1485369,
+      "assets": [
+        {
+          "id": 4254455,
+          "name": "NoChat-0.8.14-Setup-x64.exe.blockmap",
+          "deleted": true
+        },
+        {
+          "id": 4254458,
+          "name": "NoChat-0.8.14-Setup-x64.exe",
+          "deleted": true
+        }
+      ]
+    },
+    "v0.8.15": {
+      "release_id": 1486540,
+      "assets": [
+        {
+          "id": 4257964,
+          "name": "NoChat-0.8.15-Setup-x64.exe.blockmap",
+          "deleted": true
+        },
+        {
+          "id": 4257963,
+          "name": "NoChat-0.8.15-Setup-x64.exe",
+          "deleted": true
+        }
+      ]
+    },
+    "v0.8.16": {
+      "release_id": 1486714,
+      "assets": [
+        {
+          "id": 4258412,
+          "name": "NoChat-0.8.16-Setup-x64.exe.blockmap",
+          "deleted": false
+        },
+        {
+          "id": 4258411,
+          "name": "NoChat-0.8.16-Setup-x64.exe",
+          "deleted": true
+        }
+      ]
+    },
+    "v0.8.17": {
+      "release_id": 1487390,
+      "assets": [
+        {
+          "id": 4260468,
+          "name": "NoChat-0.8.17-Setup-x64.exe.blockmap",
+          "deleted": false
+        },
+        {
+          "id": 4260492,
+          "name": "NoChat-0.8.17-Setup-x64.exe",
+          "deleted": false
+        }
+      ]
+    }
+  }
+}
