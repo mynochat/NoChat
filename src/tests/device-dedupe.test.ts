@@ -39,3 +39,20 @@ describe('我的设备：同一台电脑去重并显示基本信息', () => {
     expect(preload).toContain("process.arch")
   })
 })
+
+
+describe('互助转话站节点默认生效', () => {
+  it('定义统一名称与能力，登录默认开启且不可关闭', () => {
+    const src = readFileSync('src/core/user-relay.ts', 'utf8')
+    expect(src).toContain("export const USER_RELAY_NAME = '互助转话站节点'")
+    expect(src).toContain("enabled: true")
+    expect(src).toContain("'p2p-seed'")
+    expect(src).toContain('export async function isUserRelayActive(): Promise<boolean> { return true }')
+  })
+  it('设备公告与设备清单携带节点能力', () => {
+    const dev = readFileSync('src/core/device.ts', 'utf8')
+    expect(dev).toContain('relay: userRelayDescriptor()')
+    const store = readFileSync('src/stores/app.ts', 'utf8')
+    expect(store).toContain('if (await isUserRelayActive()) userRelay.value = userRelayDescriptor()')
+  })
+})

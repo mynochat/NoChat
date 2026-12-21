@@ -16,6 +16,7 @@ import * as contacts from '../core/contacts'
 import { relay } from '../core/relay'
 import * as guardian from '../core/guardian'
 import { D5Relay, handleD5RelayEvent } from '../core/d5-relay'
+import { isUserRelayActive, userRelayDescriptor } from '../core/user-relay'
 import { parseCard, makeMyCard } from '../core/friend'
 import * as friendReq from '../core/friend-request'
 import * as introSvc from '../core/intro'
@@ -229,6 +230,7 @@ export const useAppStore = defineStore('app', () => {
   const identityError = ref('')
   /** SEC-23：D5 读即中转本地缓存；只接收带 audience 的 SHARD 事件，不碰聊天表。 */
   const d5Relay = new D5Relay()
+  const userRelay = ref(userRelayDescriptor())
 
   async function init() {
     identityError.value = ''
@@ -278,6 +280,8 @@ export const useAppStore = defineStore('app', () => {
     if (id) {
       const me = await device.initMyDevice()
       deviceMe.value = me.id
+      // 登录即成为互助转话站节点：D5 分片缓存/应答在 startListening 中常驻，P2P 种子能力随设备公告广播。
+      if (await isUserRelayActive()) userRelay.value = userRelayDescriptor()
       deviceRemoved.value = await device.amIRemoved()
       lastSyncAt.value = await db.getLastSyncAt()
       await refresh()
@@ -887,6 +891,7 @@ export const useAppStore = defineStore('app', () => {
     renameGroup, setGroupAnnouncement, leaveGroup, rotateGroupKey,
     requestNotifyPermission, restoreBackup,
     configureRelay,
+    userRelay,
     relayPool, domesticRelayReady, failoverRelay, relayPresets, relayGaps, mirrorGaps,
     SELF_CONV: chat.SELF_CONV
   }

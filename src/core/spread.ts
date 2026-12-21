@@ -9,6 +9,7 @@
 
 const PREFIX = 'NCADD:'
 const COMPACT_PREFIX = 'NCQ1:'
+const COMPACT2_PREFIX = 'NCQ2:'
 
 /** 把我的签名名片编码为 NC 口令（一段可复制粘贴的纯文本）。 */
 export function makeSpreadCommand(cardJson: string): string {
@@ -136,6 +137,65 @@ export function decodeCardParam(param: string): string | null {
   return fromB64Url(raw)
 }
 
+/** ---------- 二进制紧凑码 NCQ2（二维码专用，比 NCQ1 更稀） ----------
+ * 帧格式：version(1) + pubkey(32B) + xpub(32B) + sig(64B) + updatedAt(8B) + nameLen(1) + name(UTF8) + ts(8B)
+ * 不套 JSON、不套外层 base64，直接整帧 base64url；还原后仍是原签名名片。
+ */
+export function encodeCardCompact2(cardJson: string): string {
+  const card = JSON.parse(cardJson) as { p?: any; ts?: number }
+  const p = card?.p
+  if (!p?.pubkey || !p?.xpub || !p?.sig) throw new Error('invalid card')
+  const pub = hexBytes(p.pubkey, 32)
+  const xpub = hexBytes(p.xpub, 32)
+  const sig = hexBytes(p.sig, 64)
+  const name = new TextEncoder().encode(String(p.displayName || ''))
+  if (name.length > 255) throw new Error('name too long')
+  const frame = new Uint8Array(1 + 32 + 32 + 64 + 8 + 1 + name.length + 8)
+  let o = 0
+  frame[o++] = 2
+  frame.set(pub, o); o += 32
+  frame.set(xpub, o); o += 32
+  frame.set(sig, o); o += 64
+  new DataView(frame.buffer).setBigUint64(o, BigInt(Number(p.updatedAt) || 0)); o += 8
+  frame[o++] = name.length
+  frame.set(name, o); o += name.length
+  new DataView(frame.buffer).setBigUint64(o, BigInt(Number(card.ts) || 0))
+  return COMPACT2_PREFIX + b64UrlFromBytes(frame)
+}
+
+export function decodeCardCompact2(text: string): string | null {
+  const raw = String(text || '').trim()
+  if (!raw.toUpperCase().startsWith(COMPACT2_PREFIX)) return null
+  try {
+    const bytes = bytesFromB64Url(raw.slice(COMPACT2_PREFIX.length))
+    if (bytes.length < 146 || bytes[0] !== 2) return null
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+    let o = 1
+    const pub = bytesToHex(bytes.slice(o, o + 32)); o += 32
+    const xpub = bytesToHex(bytes.slice(o, o + 32)); o += 32
+    const sig = bytesToHex(bytes.slice(o, o + 64)); o += 64
+    const updatedAt = Number(view.getBigUint64(o)); o += 8
+    const nameLen = bytes[o++]
+    if (o + nameLen + 8 > bytes.length) return null
+    const displayName = new TextDecoder().decode(bytes.slice(o, o + nameLen)); o += nameLen
+    const ts = Number(view.getBigUint64(o))
+    return JSON.stringify({
+      p: { pubkey: pub, xpub, displayName, realName: '', avatar: '', bio: '', sig, updatedAt },
+      ts
+    })
+  } catch { return null }
+}
+
+function hexBytes(hex: string, len: number): Uint8Array {
+  const clean = String(hex || '').trim()
+  if (clean.length !== len * 2 || !/^[0-9a-fA-F]+$/.test(clean)) throw new Error('invalid hex')
+  return Uint8Array.from((clean.match(/../g) || []).map(x => parseInt(x, 16)))
+}
+
+function bytesToHex(bytes: Uint8Array): string {
+  return Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('')
+}
+
 /** 我的二维码用的可扫链接：品牌页 + ?add=名片。未装用户先看安装引导，已装用户直达加好友。 */
 export function makeCardUrl(base: string, cardJson: string): string {
   return `${base.replace(/\/$/, '')}/?add=${encodeCardParam(cardJson)}`
@@ -143,7 +203,7 @@ export function makeCardUrl(base: string, cardJson: string): string {
 
 /** 我的二维码专用：紧凑码链接，模块数更少，手机相机识别率更高。 */
 export function makeCompactCardUrl(base: string, cardJson: string): string {
-  return `${base.replace(/\/$/, '')}/?add=${encodeCardCompact(cardJson)}`
+  return `${base.replace(/\/$/, '')}/?add=${encodeCardCompact2(cardJson)}`
 }
 /**
  * 从任意扫码文本里取出好友名片 JSON（不验签，只做格式分流；不抛错）。
@@ -153,7 +213,7 @@ export function makeCompactCardUrl(base: string, cardJson: string): string {
 export function extractCardFromScan(raw: string): string {
   const text = String(raw || '').trim()
   if (!text) return ''
-  const compact = decodeCardCompact(text)
+  const compact = decodeCardCompact2(text) || decodeCardCompact(text)
   if (compact) return compact
   if (text.startsWith('{')) return text
   if (text.toUpperCase().startsWith(PREFIX)) {
@@ -165,7 +225,7 @@ export function extractCardFromScan(raw: string): string {
     let params: URLSearchParams
     try { params = new URLSearchParams(qs) } catch { return '' }
     const add = params.get('add') || ''
-    if (add) return decodeCardCompact(add) || decodeCardParam(add) || ''
+    if (add) return decodeCardCompact2(add) || decodeCardCompact(add) || decodeCardParam(add) || ''
     const c = params.get('c') || ''
     if (c) {
       if (c.startsWith('{')) return c

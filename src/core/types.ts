@@ -275,6 +275,8 @@ export interface DeviceInfo {
   /** 被连设备的本机名称与基础信息（桌面壳/浏览器提供），用于去重和展示 */
   machineKey?: string
   profile?: { name?: string; os?: string; arch?: string; appVersion?: string; ua?: string }
+  /** 该设备默认承担的互助转话站节点能力（登录即生效） */
+  relay?: { kind: string; name: string; enabled: boolean; capabilities: readonly string[] }
 }
 
 // ---------- 多端同步包（SELF_SYNC / kind 1017） ----------

@@ -16,6 +16,7 @@ import type { WireEvent, DeviceInfo } from './types'
 import { relay } from './relay'
 import { syncDevice, syncOnPeerOnline, myDeviceId } from './sync'
 import { DIST_EVENT_KIND, KEEPALIVE_FOREGROUND_MS, KEEPALIVE_BACKGROUND_MS } from './distributed-constants'
+import { userRelayDescriptor } from './user-relay'
 import { buildKeepaliveEvent, buildHaveDigest, KEEPALIVE_EVENT_MAX_BYTES } from './keepalive'
 
 /** 判定本机设备形态（只用于给清单起个默认名，不参与任何权限）。 */
@@ -87,7 +88,7 @@ export async function initMyDevice(): Promise<{ id: string; isMain: boolean }> {
   const profile = localDeviceProfile()
   if (!list.some(d => d.id === id)) {
     const type = deviceType()
-    const entry: DeviceInfo = { id, type, name: profile.name || defaultDeviceName(type), ts: Date.now(), status: 'active', rev: Date.now(), machineKey: profile.machineKey, profile }
+    const entry: DeviceInfo = { id, type, name: profile.name || defaultDeviceName(type), ts: Date.now(), status: 'active', rev: Date.now(), machineKey: profile.machineKey, profile, relay: userRelayDescriptor() }
     await saveDevices(dedupeDevices([...list, entry]))
     syncDevice(entry)
   }
@@ -113,7 +114,7 @@ export async function announceDevice(): Promise<void> {
   const profile = localDeviceProfile()
   const body = JSON.stringify({
     deviceId, type: me?.type || deviceType(), name: me?.name || profile.name || defaultDeviceName(deviceType()),
-    rev: me?.rev || Date.now(), machineKey: profile.machineKey, profile
+    rev: me?.rev || Date.now(), machineKey: profile.machineKey, profile, relay: userRelayDescriptor()
   })
   const ev = await buildSignedEvent(id.edSeedHex, id.edPubHex, EVENT_KIND.DEVICE_ANNOUNCE,
     [['p', id.edPubHex], ['d', deviceId], ['v', '1']], body)
@@ -188,24 +189,25 @@ export async function handleDeviceEvent(ev: WireEvent): Promise<'device' | 'remo
       const idx = list.findIndex(d => d.id === body.deviceId)
       const rev = typeof body.rev === 'number' ? body.rev : Date.now()
       const profile = body.profile && typeof body.profile === 'object' ? body.profile : undefined
+      const relay = body.relay && typeof body.relay === 'object' ? body.relay : undefined
       const machineKey = typeof body.machineKey === 'string' && body.machineKey ? body.machineKey : undefined
       const duplicateAt = machineKey ? list.findIndex(d => d.machineKey === machineKey && d.id !== body.deviceId) : -1
       if (duplicateAt >= 0) {
         // 同一台电脑换 deviceId 重装：只更新原条目，不再新增一行。
         const next = list.slice()
         const old = next[duplicateAt]
-        next[duplicateAt] = { ...old, ts: Date.now(), rev: Math.max(old.rev || 0, rev), name: old.name || body.name || '设备', machineKey, profile: profile || old.profile }
+        next[duplicateAt] = { ...old, ts: Date.now(), rev: Math.max(old.rev || 0, rev), name: old.name || body.name || '设备', machineKey, profile: profile || old.profile, relay: relay || old.relay }
         await saveDevices(next)
       } else if (idx < 0) {
         const entry: DeviceInfo = {
           id: body.deviceId, type: body.type || 'desktop', name: body.name || '设备',
-          ts: Date.now(), status: 'active', rev, machineKey, profile
+          ts: Date.now(), status: 'active', rev, machineKey, profile, relay: relay || userRelayDescriptor()
         }
         await saveDevices(dedupeDevices([...list, entry]))
       } else {
         // 已移出的设备重新上线：不自动复活（回来要走「添加设备」）
         const next = list.slice()
-        next[idx] = { ...list[idx], ts: Date.now(), type: body.type || list[idx].type, name: list[idx].name || body.name || '设备', machineKey: machineKey || list[idx].machineKey, profile: profile || list[idx].profile }
+        next[idx] = { ...list[idx], ts: Date.now(), type: body.type || list[idx].type, name: list[idx].name || body.name || '设备', machineKey: machineKey || list[idx].machineKey, profile: profile || list[idx].profile, relay: relay || list[idx].relay }
         await saveDevices(next)
       }
       // 别的端上线 → 回一份全量快照，让对方按 rev 合并补齐（方案 §3.2.3）

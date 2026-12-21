@@ -8,7 +8,7 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useAppStore } from '../stores/app'
 import type { Profile } from '../core/types'
-import { parseSpreadInput, decodeCardParam, decodeCardCompact } from '../core/spread'
+import { parseSpreadInput, decodeCardParam, decodeCardCompact, decodeCardCompact2 } from '../core/spread'
 import { parseCard } from '../core/friend'
 import { deviceType } from '../core/device'
 import { useI18n } from '../i18n/composables/useI18n'
@@ -132,7 +132,7 @@ function retrySearch() {
 /** 扫「我的二维码」（HTTPS 链接 ?add=）进来的：直接解出名片，停在查找结果让用户点「添加」。 */
 async function consumeAddParam(raw: unknown) {
   if (typeof raw !== 'string' || !raw) return
-  const json = decodeCardCompact(raw) || decodeCardParam(raw)
+  const json = decodeCardCompact2(raw) || decodeCardCompact(raw) || decodeCardParam(raw)
   if (!json) { errKind.value = 'format'; error.value = t('friend.nc.format'); return }
   error.value = ''; errKind.value = ''
   busy.value = true

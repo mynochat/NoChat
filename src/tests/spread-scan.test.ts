@@ -45,7 +45,7 @@ describe('扫码名片解析 extractCardFromScan', () => {
     }, ts: 654321 })
     const oldUrl = makeCardUrl('https://mynochat.github.io/NoChat/', realCard)
     const compactUrl = makeCompactCardUrl('https://mynochat.github.io/NoChat/', realCard)
-    expect(compactUrl.length).toBeLessThan(oldUrl.length * 0.8)
+    expect(compactUrl.length).toBeLessThan(oldUrl.length * 0.55)
     expect(extractCardFromScan(compactUrl)).toBe(realCard)
   })
 
@@ -77,7 +77,7 @@ describe('扫码名片解析 extractCardFromScan', () => {
 
   it('系统相机打开链接的加好友页也兼容紧凑 ?add=', () => {
     const src = readFileSync('src/views/AddFriendNoView.vue', 'utf8')
-    expect(src).toContain('decodeCardCompact(raw) || decodeCardParam(raw)')
+    expect(src).toContain('decodeCardCompact2(raw) || decodeCardCompact(raw) || decodeCardParam(raw)')
   })
 
   it('扫码页确实走统一解析（不再只认 ?c=）', () => {

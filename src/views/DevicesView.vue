@@ -40,7 +40,7 @@ function isRemoved(d: DeviceInfo) { return d.status === 'removed' }
 function deviceDetail(d: DeviceInfo): string {
   const p = d.profile
   if (!p) return ''
-  return [p.os, p.arch, p.appVersion ? `NoChat ${p.appVersion}` : ''].filter(Boolean).join(' · ')
+  return [p.os, p.arch, p.appVersion ? `NoChat ${p.appVersion}` : '', d.relay?.enabled ? d.relay.name : ''].filter(Boolean).join(' · ')
 }
 
 function deviceTime(ts: number) {
