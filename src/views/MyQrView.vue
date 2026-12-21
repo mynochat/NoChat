@@ -15,7 +15,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '../stores/app'
 import { getProfile } from '../core/db'
-import { makeSpreadCommand, makeCardUrl } from '../core/spread'
+import { makeSpreadCommand, makeCompactCardUrl } from '../core/spread'
 import { installUrl } from '../core/config'
 import { makeQr } from '../core/qr'
 import { deviceType } from '../core/device'
@@ -76,8 +76,8 @@ async function build() {
     spreadCode.value = cmd
     // 2026-12-19 老板实测：纯文本码系统相机扫出来只是一串字，新用户根本进不来。
     // 改成 HTTPS 链接：相机一扫直接打开 NoChat 品牌页（未装 → 安装引导；已装 → 直达加好友）。
-    const link = makeCardUrl(installUrl(), card)
-    qr.value = await makeQr(link, { width: 420, margin: 4 })
+    const link = makeCompactCardUrl(installUrl(), card)
+    qr.value = await makeQr(link, { width: 440, margin: 4, errorCorrectionLevel: 'M' })
   } catch {
     qr.value = ''
     flash(t('qr.buildFail'))
@@ -179,8 +179,8 @@ onMounted(build)
   display: inline-flex; align-items: center; justify-content: center;
   padding: 18px; background: var(--qr-bg); border-radius: 12px;
 }
-.q-card img { display: block; width: 186px; height: 186px; }
-.q-card__ph { width: 186px; height: 186px; display: flex; align-items: center; justify-content: center; color: var(--qr-fg); }
+.q-card img { display: block; width: 220px; height: 220px; }
+.q-card__ph { width: 220px; height: 220px; display: flex; align-items: center; justify-content: center; color: var(--qr-fg); }
 
 /* 画布 .qr-tip：13 号 --text-2 居中 1.6，最大宽 300 */
 .q-tip {

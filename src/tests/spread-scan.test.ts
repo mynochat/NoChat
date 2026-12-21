@@ -6,12 +6,13 @@ import { clearAll, getContact, listRequests, saveIdentity } from '../core/db'
 import { profileCanonical } from '../core/events'
 import type { IdentityKeys, Profile, WireEvent } from '../core/types'
 import {
-  extractCardFromScan, makeCardUrl, encodeCardParam, makeSpreadCommand
+  extractCardFromScan, makeCardUrl, makeCompactCardUrl, encodeCardParam, makeSpreadCommand
 } from '../core/spread'
 import {
   acceptRequest, receiveFriendAccept, receiveFriendRequest, sendFriendRequest
 } from '../core/friend-request'
 import { relay } from '../core/relay'
+import { parseCard } from '../core/friend'
 
 async function useIdentity(id: IdentityKeys): Promise<void> {
   await saveIdentity({ ...id, recoveryConfirmed: true, createdAt: Date.now() })
@@ -37,6 +38,28 @@ describe('扫码名片解析 extractCardFromScan', () => {
     expect(extractCardFromScan(url)).toBe(cardJson)
   })
 
+  it('紧凑名片码比旧码短得多，且扫码后仍还原同一张名片', () => {
+    const realCard = JSON.stringify({ p: {
+      pubkey: 'a'.repeat(64), xpub: 'b'.repeat(64), displayName: '张三',
+      realName: '', avatar: '', bio: '', sig: 'c'.repeat(128), updatedAt: 123456
+    }, ts: 654321 })
+    const oldUrl = makeCardUrl('https://mynochat.github.io/NoChat/', realCard)
+    const compactUrl = makeCompactCardUrl('https://mynochat.github.io/NoChat/', realCard)
+    expect(compactUrl.length).toBeLessThan(oldUrl.length * 0.8)
+    expect(extractCardFromScan(compactUrl)).toBe(realCard)
+  })
+
+  it('紧凑码还原后的名片签名仍通过验签', async () => {
+    const B = await deriveIdentity(randomSeed())
+    const profile = await signedCard(B, '紧凑名片')
+    const card = JSON.stringify({ p: profile, ts: Date.now() })
+    const scanned = extractCardFromScan(makeCompactCardUrl('https://mynochat.github.io/NoChat/', card))
+    expect(scanned).toBeTruthy()
+    const parsed = await parseCard(scanned!)
+    expect(parsed.pubkey).toBe(B.edPubHex)
+    expect(parsed.displayName).toBe('紧凑名片')
+  })
+
   it('兼容旧版 ?c=、裸 JSON、NCADD: 口令', () => {
     expect(extractCardFromScan('https://example.com/?c=' + encodeURIComponent(cardJson))).toBe(cardJson)
     expect(extractCardFromScan(cardJson)).toBe(cardJson)
@@ -50,6 +73,11 @@ describe('扫码名片解析 extractCardFromScan', () => {
     expect(extractCardFromScan('随便一段文字')).toBe('')
     expect(extractCardFromScan('https://mynochat.github.io/NoChat/?add=!!!')).toBe('')
     expect(extractCardFromScan('')).toBe('')
+  })
+
+  it('系统相机打开链接的加好友页也兼容紧凑 ?add=', () => {
+    const src = readFileSync('src/views/AddFriendNoView.vue', 'utf8')
+    expect(src).toContain('decodeCardCompact(raw) || decodeCardParam(raw)')
   })
 
   it('扫码页确实走统一解析（不再只认 ?c=）', () => {

@@ -40,6 +40,8 @@ export interface MakeQrOptions {
   width?: number
   /** 静区（白边）格数，最低 4（规范要求）；传更小会被抬到 4 */
   margin?: number
+  /** 纠错等级，默认 M；弱光/小屏扫码更稳 */
+  errorCorrectionLevel?: 'L' | 'M' | 'Q' | 'H'
 }
 
 /** 把一段文本（URL / 名片码 / 会话码）做成二维码 dataURL。全站只走这一个函数。 */
@@ -47,6 +49,7 @@ export async function makeQr(text: string, opts: MakeQrOptions = {}): Promise<st
   return QRCode.toDataURL(text, {
     width: opts.width ?? 260,
     margin: Math.max(QR_QUIET_ZONE, opts.margin ?? QR_QUIET_ZONE),
-    color: qrColors()
+    color: qrColors(),
+    errorCorrectionLevel: opts.errorCorrectionLevel ?? 'M'
   })
 }

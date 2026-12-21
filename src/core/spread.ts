@@ -8,6 +8,7 @@
 //   裸 NC号 是退化形式，两者共用解析入口。
 
 const PREFIX = 'NCADD:'
+const COMPACT_PREFIX = 'NCQ1:'
 
 /** 把我的签名名片编码为 NC 口令（一段可复制粘贴的纯文本）。 */
 export function makeSpreadCommand(cardJson: string): string {
@@ -58,6 +59,76 @@ export function encodeCardParam(cardJson: string): string {
   return toB64Url(cardJson)
 }
 
+/** ---------- 紧凑名片码（二维码专用） ----------
+ * 老码把整张 JSON 名片塞进 URL，base64 后仍很长，二维码模块太密，iPhone 相机经常识别不出。
+ * 紧凑格式只保留验签必需字段，并把 64/128 位 hex 转回原始字节再 base64url：
+ *   pubkey 64hex → 43 字符，xpub 64hex → 43 字符，sig 128hex → 86 字符。
+ * 还原后仍是同一张 JSON 名片，parseCard 的签名校验完全不变。
+ */
+export function encodeCardCompact(cardJson: string): string {
+  const card = JSON.parse(cardJson) as { p?: any; ts?: number }
+  const p = card?.p
+  if (!p?.pubkey || !p?.xpub || !p?.sig) throw new Error('invalid card')
+  const compact = [
+    hexToB64Url(p.pubkey),
+    hexToB64Url(p.xpub),
+    String(p.displayName || ''),
+    hexToB64Url(p.sig),
+    Number(p.updatedAt) || 0,
+    Number(card.ts) || 0,
+  ]
+  return COMPACT_PREFIX + toB64Url(JSON.stringify(compact))
+}
+
+/** 紧凑码还原为原名片 JSON；不是紧凑码或损坏则返回 null。 */
+export function decodeCardCompact(text: string): string | null {
+  const raw = String(text || '').trim()
+  if (!raw.toUpperCase().startsWith(COMPACT_PREFIX)) return null
+  try {
+    const json = fromB64Url(raw.slice(COMPACT_PREFIX.length))
+    const arr = JSON.parse(json || '') as unknown[]
+    if (!Array.isArray(arr) || arr.length < 6) return null
+    const profile = {
+      pubkey: b64UrlToHex(String(arr[0])),
+      xpub: b64UrlToHex(String(arr[1])),
+      displayName: String(arr[2] || ''),
+      realName: '',
+      avatar: '',
+      bio: '',
+      sig: b64UrlToHex(String(arr[3])),
+      updatedAt: Number(arr[4]) || 0,
+    }
+    if (!profile.pubkey || !profile.xpub || !profile.sig) return null
+    return JSON.stringify({ p: profile, ts: Number(arr[5]) || 0 })
+  } catch { return null }
+}
+
+function b64UrlFromBytes(bytes: Uint8Array): string {
+  let bin = ''
+  for (const b of bytes) bin += String.fromCharCode(b)
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+
+function bytesFromB64Url(s: string): Uint8Array {
+  const b64 = String(s || '').replace(/-/g, '+').replace(/_/g, '/')
+  const padded = b64 + '='.repeat((4 - b64.length % 4) % 4)
+  const bin = atob(padded)
+  const bytes = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+  return bytes
+}
+
+function hexToB64Url(hex: string): string {
+  const clean = String(hex || '').trim()
+  if (!clean || clean.length % 2 || !/^[0-9a-fA-F]+$/.test(clean)) throw new Error('invalid hex')
+  const pairs = clean.match(/../g) || []
+  return b64UrlFromBytes(new Uint8Array(pairs.map(x => parseInt(x, 16))))
+}
+
+function b64UrlToHex(s: string): string {
+  return Array.from(bytesFromB64Url(s)).map(b => b.toString(16).padStart(2, '0')).join('')
+}
+
 /** URL ?add= 参数 → 名片 JSON；损坏返回 null（不抛错）。 */
 export function decodeCardParam(param: string): string | null {
   const raw = String(param || '').trim()
@@ -69,6 +140,11 @@ export function decodeCardParam(param: string): string | null {
 export function makeCardUrl(base: string, cardJson: string): string {
   return `${base.replace(/\/$/, '')}/?add=${encodeCardParam(cardJson)}`
 }
+
+/** 我的二维码专用：紧凑码链接，模块数更少，手机相机识别率更高。 */
+export function makeCompactCardUrl(base: string, cardJson: string): string {
+  return `${base.replace(/\/$/, '')}/?add=${encodeCardCompact(cardJson)}`
+}
 /**
  * 从任意扫码文本里取出好友名片 JSON（不验签，只做格式分流；不抛错）。
  * 支持：裸名片 JSON、品牌页 ?add=<base64url>、旧版 ?c=<encodeURIComponent(JSON)>、NCADD: 口令。
@@ -77,6 +153,8 @@ export function makeCardUrl(base: string, cardJson: string): string {
 export function extractCardFromScan(raw: string): string {
   const text = String(raw || '').trim()
   if (!text) return ''
+  const compact = decodeCardCompact(text)
+  if (compact) return compact
   if (text.startsWith('{')) return text
   if (text.toUpperCase().startsWith(PREFIX)) {
     const parsed = parseSpreadInput(text)
@@ -87,7 +165,7 @@ export function extractCardFromScan(raw: string): string {
     let params: URLSearchParams
     try { params = new URLSearchParams(qs) } catch { return '' }
     const add = params.get('add') || ''
-    if (add) return decodeCardParam(add) || ''
+    if (add) return decodeCardCompact(add) || decodeCardParam(add) || ''
     const c = params.get('c') || ''
     if (c) {
       if (c.startsWith('{')) return c
