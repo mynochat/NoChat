@@ -355,6 +355,19 @@ export async function fetchGroupMeta(groupId: string, ttlMs = 8000): Promise<Gro
   return getGroupRoles(groupId)
 }
 
+const DISMISSED_GROUPS_KEY = 'nochat:dismissed-groups-v1'
+
+/** 已解散的群写入本机黑名单，防止中继上的旧群钥匙/入群回执把群复活。 */
+export async function isGroupDismissed(groupId: string): Promise<boolean> {
+  const list = await getKV<string[]>(DISMISSED_GROUPS_KEY) || []
+  return list.includes(groupId)
+}
+
+export async function markGroupDismissed(groupId: string): Promise<void> {
+  const list = await getKV<string[]>(DISMISSED_GROUPS_KEY) || []
+  if (list.includes(groupId)) return
+  await setKV(DISMISSED_GROUPS_KEY, [groupId, ...list].slice(0, 200))
+}
 // ---------- GROUP_DISMISS(1042)：仅群主解散，成员收到后删本机群与消息 ----------
 
 export async function dismissGroup(groupId: string): Promise<GroupDismissResult> {
@@ -368,6 +381,7 @@ export async function dismissGroup(groupId: string): Promise<GroupDismissResult>
   const { published } = await publishToMembers(
     g, EVENT_KIND.GROUP_DISMISS, JSON.stringify(body), to => groupDismissTags(groupId, to)
   )
+  await markGroupDismissed(groupId)
   await removeGroupLocal(groupId)
   return { groupId, published, dismissed: true }
 }
@@ -391,6 +405,7 @@ export async function receiveGroupDismiss(ev: WireEvent): Promise<boolean> {
   if (!g) return false
   const cur = derive(g)
   if (!cur.owner || cur.owner !== ev.pub) return false
+  await markGroupDismissed(gid)
   await removeGroupLocal(gid)
   return true
 }
@@ -699,6 +714,7 @@ export async function receiveGroupJoinDecide(ev: WireEvent): Promise<boolean> {
   const gid = firstTag(ev.tags, TAGS.group)
   const to = firstTag(ev.tags, TAGS.recipient)
   if (!gid || to !== id.edPubHex) return false
+  if (await isGroupDismissed(gid)) return false
   const raw = await readJoinBody(ev, id.xSeedHex)
   if (!raw || raw.g !== gid || raw.to !== id.edPubHex || raw.from !== ev.pub) return false
   const out = await getKV<GroupInviteInfo & { requestedAt?: number }>(inviteKey(gid))
@@ -811,3 +827,4 @@ export async function receiveGroupJoinDecide(ev: WireEvent): Promise<boolean> {
   if (out) await delKV(inviteKey(gid))
   return changed
 }
+

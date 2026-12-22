@@ -338,4 +338,6 @@ export const ru = {
   'video.feed.recommend': 'Рекомендуем',
   'video.feed.favorite': 'Сохранить',
   'video.feed.inbox': 'Активность',
+  'pair.cam.working': "Проверка кода входа…",
+  'friend.scan.working': "Добавление друга…",
 } as const

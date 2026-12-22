@@ -95,6 +95,16 @@ try {
   assert.equal(sent.length, 1)
   ok('PUSH_HINT 验签、来电 30 秒 TTL、事件 ID 去重')
 
+  const staleHint = lib.buildSignedEvent({
+    pub: owner.edPubHex,
+    created_at: Math.floor(Date.now() / 1000) - 900,
+    kind: lib.KINDS.PUSH_HINT,
+    tags: [['p', owner.edPubHex], ['e', 'c'.repeat(64)], ['t', 'dm'], ['x', '30'], ['v', '1']],
+    content: '',
+  }, owner.edSeedHex)
+  assert.equal(lib.parsePushHint(staleHint), null)
+  ok('过期 PUSH_HINT 被拒绝，昨天事件不会今天弹通知')
+
   const goneHint = lib.buildSignedEvent({
     pub: owner.edPubHex,
     created_at: Math.floor(Date.now() / 1000),

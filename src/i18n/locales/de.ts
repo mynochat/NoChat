@@ -333,4 +333,6 @@ export const de = {
   'video.feed.recommend': 'Empfohlen',
   'video.feed.favorite': 'Merken',
   'video.feed.inbox': 'Aktivität',
+  'pair.cam.working': "Anmeldecode wird geprüft…",
+  'friend.scan.working': "Freund wird hinzugefügt…",
 } as const

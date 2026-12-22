@@ -56,15 +56,18 @@ export function localDeviceProfile(): NonNullable<DeviceInfo['profile']> & { mac
 }
 
 /** 同一台电脑重装/换 deviceId 后只保留一条：按 machineKey 合并，保留旧 id 避免权限记录失效。 */
-export function dedupeDevices(list: DeviceInfo[]): DeviceInfo[] {
+export function dedupeDevices(list: DeviceInfo[], myId = ''): DeviceInfo[] {
   const seen = new Map<string, number>()
   const out: DeviceInfo[] = []
   for (const d of list) {
-    const key = d.machineKey || (d.type === 'desktop' && d.profile?.name ? `desktop:${d.profile.name}|${d.profile.os || ''}` : '')
+    const key = d.machineKey || (d.type === 'desktop' ? `desktop:${d.profile?.name || d.name || 'device'}|${d.profile?.os || ''}|${d.profile?.arch || ''}` : `${d.type}:${d.name || ''}`)
     if (key && seen.has(key)) {
       const at = seen.get(key)!
       const old = out[at]
-      if ((d.rev || d.ts || 0) > (old.rev || old.ts || 0)) out[at] = { ...d, id: old.id }
+      const mine = !!myId && d.id === myId
+      const oldMine = !!myId && old.id === myId
+      const newer = (d.rev || d.ts || 0) > (old.rev || old.ts || 0)
+      if (mine || (!oldMine && newer)) out[at] = { ...d, id: old.id }
       continue
     }
     if (key) seen.set(key, out.length)
@@ -306,3 +309,4 @@ export function stopDeviceKeepalive(): void {
 
 /** 本模块使用的心跳 kind，供 app.ts 分发/测试断言。 */
 export function keepaliveKind(): number { return DIST_EVENT_KIND.KEEPALIVE }
+

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import InputContextMenu from '../components/InputContextMenu.vue'
+import { filesFromPasteEvent, readClipboardImageFile } from '../core/clipboard'
+import { useInputContextMenu } from '../composables/useInputContextMenu'
 import NcEmptyState from '../components/NcEmptyState.vue'
 import NcIcon from '../components/NcIcon.vue'
 import AttachmentViewer from '../components/AttachmentViewer.vue'
@@ -336,6 +339,12 @@ const directStateLabel = computed(() => {
 
 const draft = ref('')
 const inputEl = ref<HTMLTextAreaElement | null>(null)
+const {
+  visible: inputMenuVisible, x: inputMenuX, y: inputMenuY,
+  hasSelection: inputMenuHasSelection, canPaste: inputMenuCanPaste,
+  open: openInputMenu, close: closeInputMenu,
+  copy: copyInput, cut: cutInput, paste: pasteInput, selectAll: selectAllInput
+} = useInputContextMenu(() => inputEl.value)
 const showEmoji = ref(false)
 const showTools = ref(false)
 const toolPage = ref(0)
@@ -554,6 +563,18 @@ async function sendEmoji(e: string) {
   }
 }
 
+async function onPaste(e: ClipboardEvent) {
+  const files = filesFromPasteEvent(e)
+  const pastedImage = files.length ? null : await readClipboardImageFile()
+  if (pastedImage) files.push(pastedImage)
+  const images = files.filter(f => /^image\//i.test(f.type))
+  if (!images.length) return
+  e.preventDefault()
+  closeInputMenu()
+  for (const file of images) {
+    await onImage({ target: { files: [file], value: '' } } as unknown as Event)
+  }
+}
 async function onImage(e: Event) {
   const input = e.target as HTMLInputElement
   const file = input.files?.[0]
@@ -1021,7 +1042,7 @@ onUnmounted(() => {
         </button>
         <div v-if="!voiceMode" class="nc-compose__field">
           <textarea ref="inputEl" v-model="draft" class="nc-compose__input" rows="1" :placeholder="t('chat.input.placeholder')"
-            @input="onDraftInput" @keydown="onInputKeydown" @compositionstart="onCompositionStart" @compositionend="onCompositionEnd" />
+            @input="onDraftInput" @paste="onPaste" @contextmenu="openInputMenu" @keydown="onInputKeydown" @compositionstart="onCompositionStart" @compositionend="onCompositionEnd" />
           <button type="button" class="nc-compose__inline-mic" :aria-label="t('chat.holdToTalk')" @click="voiceMode = true">
             <NcIcon name="mic" :size="22" />
           </button>
@@ -1185,6 +1206,11 @@ onUnmounted(() => {
 
     <div v-if="toast" class="nc-toast">{{ toast }}</div>
   </section>
+  <InputContextMenu
+    :visible="inputMenuVisible" :x="inputMenuX" :y="inputMenuY"
+    :has-selection="inputMenuHasSelection" :can-paste="inputMenuCanPaste"
+    @close="closeInputMenu" @copy="copyInput" @cut="cutInput" @paste="pasteInput" @select-all="selectAllInput"
+  />
 </template>
 
 <style scoped>
@@ -1379,6 +1405,7 @@ onUnmounted(() => {
 .nc-location__coord { font-size: calc(11px * var(--font-scale)); opacity: .72; }
 .nc-page--chat .nc-bubble.nc-location::after { display: none; }
 </style>
+
 
 
 

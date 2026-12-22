@@ -328,4 +328,6 @@ export const fr = {
   'video.feed.recommend': 'Découvrir',
   'video.feed.favorite': 'Enregistrer',
   'video.feed.inbox': 'Activité',
+  'pair.cam.working': "Vérification du code de connexion…",
+  'friend.scan.working': "Ajout de l’ami…",
 } as const

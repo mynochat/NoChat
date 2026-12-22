@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import InputContextMenu from '../components/InputContextMenu.vue'
+import { filesFromPasteEvent, readClipboardImageFile } from '../core/clipboard'
+import { useInputContextMenu } from '../composables/useInputContextMenu'
 import NcIcon from '../components/NcIcon.vue'
 import NcEmptyState from '../components/NcEmptyState.vue'
 import AttachmentViewer from '../components/AttachmentViewer.vue'
@@ -95,6 +98,12 @@ const MAX_CHAT_FILE_BYTES = 25 * 1024 * 1024
 const INPUT_MIN_HEIGHT = 40
 const INPUT_MAX_HEIGHT = 120
 const inputEl = ref<HTMLTextAreaElement | null>(null)
+const {
+  visible: inputMenuVisible, x: inputMenuX, y: inputMenuY,
+  hasSelection: inputMenuHasSelection, canPaste: inputMenuCanPaste,
+  open: openInputMenu, close: closeInputMenu,
+  copy: copyInput, cut: cutInput, paste: pasteInput, selectAll: selectAllInput
+} = useInputContextMenu(() => inputEl.value)
 const sending = ref(false)
 const followBottom = ref(true)
 let composing = false
@@ -366,6 +375,18 @@ async function sendEmoji(e: string) {
   }
 }
 
+async function onPaste(e: ClipboardEvent) {
+  const files = filesFromPasteEvent(e)
+  const pastedImage = files.length ? null : await readClipboardImageFile()
+  if (pastedImage) files.push(pastedImage)
+  const images = files.filter(f => /^image\//i.test(f.type))
+  if (!images.length) return
+  e.preventDefault()
+  closeInputMenu()
+  for (const file of images) {
+    await onImage({ target: { files: [file], value: '' } } as unknown as Event)
+  }
+}
 async function onImage(e: Event) {
   const input = e.target as HTMLInputElement
   const file = input.files?.[0]
@@ -864,7 +885,7 @@ onUnmounted(() => {
               class="pc-chat__input"
               rows="1"
               placeholder="发消息…"
-              @input="onDraftInput"
+              @input="onDraftInput" @paste="onPaste" @contextmenu="openInputMenu"
               @keydown="onInputKeydown"
               @compositionstart="onCompositionStart"
               @compositionend="onCompositionEnd"
@@ -951,6 +972,11 @@ onUnmounted(() => {
 
     <div v-if="toast" class="nc-toast">{{ toast }}</div>
   </section>
+  <InputContextMenu
+    :visible="inputMenuVisible" :x="inputMenuX" :y="inputMenuY"
+    :has-selection="inputMenuHasSelection" :can-paste="inputMenuCanPaste"
+    @close="closeInputMenu" @copy="copyInput" @cut="cutInput" @paste="pasteInput" @select-all="selectAllInput"
+  />
 </template>
 
 <style scoped>
@@ -1039,7 +1065,7 @@ onUnmounted(() => {
 .pc-row__time { font-size: calc(11px * var(--font-scale)); color: var(--text-tertiary); white-space: nowrap; }
 
 /* 聊天区 */
-.pc-chat { flex: 1 1 360px; min-width: 0; display: flex; flex-direction: column; background: var(--chat-bg); }
+.pc-chat { flex: 1 1 360px; min-width: 0; min-height: 0; height: 100%; overflow: hidden; display: flex; flex-direction: column; background: var(--chat-bg); }
 .pc-chat__top {
   flex: 0 0 50px; height: 50px; display: flex; align-items: center; gap: 10px;
   padding: 0 14px; background: var(--topbar-bg); border-bottom: 1px solid var(--row-line);
@@ -1174,3 +1200,4 @@ onUnmounted(() => {
 .nc-location__name { font-size: calc(13px * var(--font-scale)); font-weight: 600; }
 .nc-location__coord { font-size: calc(10px * var(--font-scale)); opacity: .72; }
 </style>
+

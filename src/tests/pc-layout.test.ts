@@ -4,6 +4,13 @@ import { readFileSync } from 'node:fs'
 const read = (p: string) => readFileSync(p, 'utf8')
 
 describe('任务线 D · PC 微信式三栏', () => {
+  it('聊天区高度受窗口约束，输入区不会被消息挤出', () => {
+    const s = read('src/views/PCMainView.vue')
+    expect(s).toMatch(/\.pc-chat \{[^}]*min-height: 0[^}]*overflow: hidden/)
+    expect(s).toContain('.pc-chat__msgs {')
+    expect(s).toContain('.pc-chat__tools {')
+  })
+
   it('PC 主界面是 64px 导轨 + 会话列 + 聊天区 + 资料栏', () => {
     const s = read('src/views/PCMainView.vue')
     expect(s).toMatch(/flex: 0 0 64px/)

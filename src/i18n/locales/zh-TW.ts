@@ -633,6 +633,7 @@ export const zhTW = {
   'pair.cam.wrongCode': '此碼不是「新增裝置」的二維碼。請對準新裝置畫面上的二維碼。',
   'pair.manual.notFound': '這段內容裡沒有找到裝置碼。請把新裝置上二維碼下面那一整行連結複製過來。',
   'pair.cam.starting': '正在開啟相機…',
+  'pair.cam.working': "正在驗証登入碼…",
   'pair.cam.align': '對準二維碼，自動辨識',
   'pair.cam.retry': '重試一次',
   'pair.manual.hide': '收起手動輸入',
@@ -968,6 +969,7 @@ export const zhTW = {
   'friend.scan.unsupported': "本裝置/瀏覽器無法開啟相機掃描。",
   'friend.scan.camFailed': "相機打不開，可能被其他應用程式佔用，點螢幕重試。",
   'friend.scan.sent': "已傳送好友邀請",
+  'friend.scan.working': "正在新增好友…",
   'friend.scan.invalid': "不是有效的NC二維碼",
   'friend.scan.scanning': "正在掃描…",
   'friend.scan.found': "已辨識好友二維碼",
@@ -1342,7 +1344,7 @@ export const zhTW = {
   'notify.introAnon': "有人給你介紹了一位朋友",
   'notify.hello': "有人在遇見跟你打招呼",
   'notify.meetMessage': "遇見裡有一條新消息",
-  'notify.accepted': "對方通過了你的好友請求",
+  'notify.accepted': "已新增為好友",
   'meet.chat.imageAlt': "圖片",
   'call.retry': "重撥",
   'call.bookCall': "發訊息預約通話",
@@ -1529,3 +1531,4 @@ export const zhTW = {
   'video.feed.favorite': '收藏',
   'video.feed.inbox': '互動訊息',
 } satisfies Record<MessageKey, string>
+

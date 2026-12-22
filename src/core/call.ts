@@ -19,6 +19,7 @@
 //  - ICE 预热：App 启动时后台收集候选，真正来电时省 2~4 秒。
 //  - 来电预告：主叫同时发一条 DM（kind 1001），接收方即使错过信令也能看到"有人呼叫过"。
 import { getIdentity, getKV, setKV } from './db'
+import { buildPushHint, publishPushHintEvent } from './push'
 import { encryptFor, decryptFrom } from './crypto'
 import { buildSignedEvent } from './events'
 import { EVENT_KIND, TAGS, firstTag } from './types'
@@ -78,6 +79,8 @@ let installed = false
 
 // ---------- 层 0：主叫超时 / 未接来电 / ICE 预热 ----------
 export const CALL_TIMEOUT_MS = 30 * 1000
+/** 旧事件重放不能今天弹昨天来电：超过 2 分钟（或未来 30 秒）的信令一律忽略。 */
+export const CALL_SIGNAL_MAX_AGE_MS = 2 * 60 * 1000
 export const MISSED_CALLS_KEY = 'missed-calls'
 export interface MissedCall {
   sid: string
@@ -384,6 +387,9 @@ async function handleCallSignal(ev: WireEvent): Promise<boolean> {
   if (to !== id.edPubHex) return false
   let sig: Signal
   try { sig = JSON.parse(await decryptFrom(id.xSeedHex, ev.content)) } catch { return false }
+  // 过期信令（昨天离线、今天重连重放）绝不能重新响铃/写未接来电。
+  const ageMs = Date.now() - Number(ev.created_at || 0) * 1000
+  if (!Number.isFinite(ageMs) || ageMs > CALL_SIGNAL_MAX_AGE_MS || ageMs < -30_000) return false
   // 只有成功解密并识别为通话信令后才记入去重，启动早期身份未就绪时不能把重投的 offer 永久吞掉。
   if (ev.id) {
     seenCallSignalIds.add(ev.id)
@@ -478,6 +484,14 @@ function installIncoming() {
   relay.onEvent(ev => { void handleCallSignal(ev) })
 }
 
+/** 通话类零内容提示：只有类型、事件 ID、TTL；消息正文永不进推送通道。 */
+async function publishCallHint(toPub: string, eventId: string, type: string, ttlSec = 30): Promise<boolean> {
+  try {
+    const hint = await buildPushHint(toPub, eventId, type, ttlSec)
+    return await publishPushHintEvent(hint)
+  } catch { return false }
+}
+
 /** 主叫发起通话（CallView 主叫模式调用）。 */
 export async function startOutgoing(opts: { video: boolean; peer: CallPeer }): Promise<boolean> {
   installIncoming()
@@ -507,6 +521,8 @@ export async function startOutgoing(opts: { video: boolean; peer: CallPeer }): P
   const offerEvent = await buildSignalEvent({ t: 'offer', sid: mySession, sdp: JSON.stringify(pc.localDescription), fromXPub: id.xPubHex, video: opts.video })
   const ok = offerEvent ? await sendSignalEvent(offerEvent) : false
   if (!ok) { setState('error'); return false }
+  // 立即给对端推一条“通话邀请”零内容提醒；好友离线时由用户节点代发。
+  void publishCallHint(opts.peer.edPub, mySession, 'call', 30)
   // 层 0：主叫超时检测——30 秒无 answer 自动结束；期间每 3.5 秒用同一事件重发 offer（接收端按 ev.id 去重）。
   clearOutgoingTimer()
   if (offerEvent) offerRetryTimer = setInterval(() => {
@@ -517,6 +533,7 @@ export async function startOutgoing(opts: { video: boolean; peer: CallPeer }): P
     if (currentState === 'connecting') {
       const peerPub = peer?.edPub || ''
       void saveMissedCall({ sid: mySession, peerPub, peerName: opts.peer.edPub.slice(0, 8), video: opts.video, ts: Date.now(), direction: 'out' })
+      if (peerPub) void publishCallHint(peerPub, mySession, 'missed-call', 24 * 60 * 60)
       setState('ended')
       endedHandler?.()
       try { pc?.close() } catch { /* noop */ }

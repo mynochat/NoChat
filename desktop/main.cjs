@@ -156,6 +156,10 @@ if (!gotLock) {
     const size = source.thumbnail.getSize()
     return { dataUrl: source.thumbnail.toDataURL(), width: size.width, height: size.height }
   })
+  ipcMain.handle('nochat:read-clipboard', () => {
+    const img = clipboard.readImage()
+    return { text: clipboard.readText(), imageDataUrl: img.isEmpty() ? '' : img.toDataURL() }
+  })
   ipcMain.handle('nochat:copy-image', (_event, dataUrl) => {
     if (typeof dataUrl !== 'string' || !/^data:image\//.test(dataUrl)) return false
     const img = nativeImage.createFromDataURL(dataUrl)
@@ -375,3 +379,4 @@ if (!gotLock) {
   app.on('before-quit', () => { quitting = true; for (const t of updateTimers) { clearTimeout(t); clearInterval(t) } updateTimers = []; try { globalShortcut.unregisterAll() } catch {} try { app.setBadgeCount(0) } catch {} try { localServer && localServer.close() } catch {} })
   app.on('activate', () => showWindow())
 }
+

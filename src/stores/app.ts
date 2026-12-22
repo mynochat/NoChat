@@ -437,8 +437,12 @@ export const useAppStore = defineStore('app', () => {
         return
       }
       if (ev.kind === EVENT_KIND.FRIEND_ACCEPT) {
+        const mine = await friendReq.consumeSentRequest(ev.pub)
         const ok = await friendReq.receiveFriendAccept(ev)
-        if (ok) { await refresh(); configureRelay(); publishBackup(); await notifyNewMessage(tr('notify.accepted'), '/messages') }
+        if (ok) {
+          await refresh(); configureRelay(); publishBackup()
+          if (mine) await notifyNewMessage(tr('notify.accepted'), '/messages')
+        }
         return
       }
       // 设备事件：上线广播（互相补快照）/ 被移出（软下线）/ 已废除的 GRANT·ROTATE（忽略）
@@ -487,13 +491,20 @@ export const useAppStore = defineStore('app', () => {
         else unread.value[msg.convId] = (unread.value[msg.convId] || 0) + 1
         await notifyNewMessage('你有新消息', `/chat/${encodeURIComponent(msg.convId)}`)
       }
+      else if (ev.kind === EVENT_KIND.DM) {
+        // 群钥匙 DM 不产生聊天消息，但会新建/更新群；必须刷新群列表，否则 PC 端看不到新群。
+        await refresh()
+      }
     })
     relay.connect()
     // 连上中继后：补发离线队列 + 发一次全量快照（新设备/离线端借此一次补齐）
     const pump = async () => {
       if (!relay.hasConnection()) return
       try {
+        // 上线补拉最近 7 天发给本号的事件：好友请求、群钥匙、离线消息、群消息。
+        relay.requestBackfill(Math.floor(Date.now() / 1000) - 7 * 24 * 60 * 60)
         await sync.syncOnOnline()
+        await refresh()
         syncReady.value = true
       } catch { /* 同步失败不影响聊天 */ }
     }
@@ -924,4 +935,7 @@ export const useAppStore = defineStore('app', () => {
     SELF_CONV: chat.SELF_CONV
   }
 })
+
+
+
 

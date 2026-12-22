@@ -630,6 +630,7 @@ export const zhCN = {
   'pair.cam.wrongCode': '此码不是「添加设备」的二维码。请对准新设备屏幕上的二维码。',
   'pair.manual.notFound': '这段内容里没有找到设备码。请把新设备上二维码下面那一整行链接复制过来。',
   'pair.cam.starting': '正在打开相机…',
+  'pair.cam.working': "正在验证登录码…",
   'pair.cam.align': '对准二维码，自动识别',
   'pair.cam.retry': '重试一次',
   'pair.manual.hide': '收起手动输入',
@@ -965,6 +966,7 @@ export const zhCN = {
   'friend.scan.unsupported': "本设备/浏览器无法打开相机扫码。",
   'friend.scan.camFailed': "相机打不开，可能被其他应用占用，点屏幕重试。",
   'friend.scan.sent': "已发送好友请求",
+  'friend.scan.working': "正在添加好友…",
   'friend.scan.invalid': "不是有效的NC二维码",
   'friend.scan.scanning': "正在扫描…",
   'friend.scan.found': "已识别好友二维码",
@@ -1339,7 +1341,7 @@ export const zhCN = {
   'notify.introAnon': "有人给你介绍了一位朋友",
   'notify.hello': "有人在遇见跟你打招呼",
   'notify.meetMessage': "遇见里有一条新消息",
-  'notify.accepted': "对方通过了你的好友请求",
+  'notify.accepted': "已添加为好友",
   'meet.chat.imageAlt': "图片",
   'call.retry': "重拨",
   'call.bookCall': "发消息预约通话",
@@ -1526,4 +1528,5 @@ export const zhCN = {
   'video.feed.favorite': '收藏',
   'video.feed.inbox': '互动消息',
 } as const
+
 

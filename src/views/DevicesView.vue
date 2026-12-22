@@ -26,7 +26,7 @@ const confirmTarget = ref<DeviceInfo | null>(null)
 const busy = ref(false)
 
 import { dedupeDevices } from '../core/device'
-const devices = computed<DeviceInfo[]>(() => dedupeDevices(store.deviceList || []))
+const devices = computed<DeviceInfo[]>(() => dedupeDevices(store.deviceList || [], store.deviceMe))
 const activeCount = computed(() => devices.value.filter(d => d.status !== 'removed').length)
 
 function flash(msg: string) {
@@ -154,3 +154,4 @@ onMounted(async () => {
 .nc-device__detail { margin-top: 2px; font-size: calc(12px * var(--font-scale)); color: var(--text-tertiary); }
 .nc-device__time { font-size: calc(13px * var(--font-scale)); color: var(--text-tertiary); }
 </style>
+

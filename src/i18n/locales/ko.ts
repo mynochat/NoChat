@@ -338,4 +338,6 @@ export const ko = {
   'video.feed.recommend': '추천',
   'video.feed.favorite': '저장',
   'video.feed.inbox': '알림',
+  'pair.cam.working': "로그인 코드 확인 중…",
+  'friend.scan.working': "친구 추가 중…",
 } as const

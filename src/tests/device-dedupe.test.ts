@@ -24,7 +24,7 @@ describe('我的设备：同一台电脑去重并显示基本信息', () => {
 
   it('设备页显示电脑名称/系统/架构/版本，且使用去重后的清单', () => {
     const v = readFileSync('src/views/DevicesView.vue', 'utf8')
-    expect(v).toContain('dedupeDevices(store.deviceList || [])')
+    expect(v).toContain('dedupeDevices(store.deviceList || [], store.deviceMe)')
     expect(v).toContain('function deviceDetail')
     expect(v).toContain('p.os')
     expect(v).toContain('p.arch')
@@ -59,3 +59,4 @@ describe('互助转话站节点默认生效', () => {
     expect(store).toContain('if (await isUserRelayActive()) userRelay.value = userRelayDescriptor()')
   })
 })
+

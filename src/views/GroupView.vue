@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import InputContextMenu from '../components/InputContextMenu.vue'
+import { filesFromPasteEvent, readClipboardImageFile } from '../core/clipboard'
+import { useInputContextMenu } from '../composables/useInputContextMenu'
 import NcEmptyState from '../components/NcEmptyState.vue'
 import { locateCurrentPlace } from '../core/meet-location'
 import { mapTilePrimary, mapTileFallback, openMapUrl, formatCoord } from '../core/location-map'
@@ -19,6 +22,12 @@ const gid = computed(() => String(route.params.gid || ''))
 
 const draft = ref('')
 const inputEl = ref<HTMLTextAreaElement | null>(null)
+const {
+  visible: inputMenuVisible, x: inputMenuX, y: inputMenuY,
+  hasSelection: inputMenuHasSelection, canPaste: inputMenuCanPaste,
+  open: openInputMenu, close: closeInputMenu,
+  copy: copyInput, cut: cutInput, paste: pasteInput, selectAll: selectAllInput
+} = useInputContextMenu(() => inputEl.value)
 let composing = false
 let lastCompositionEnd = 0
 const INPUT_MIN_HEIGHT = 40
@@ -300,6 +309,18 @@ function onMapError(e: Event, loc: LocationPayload) {
 function openLocation(loc: LocationPayload) { try { window.open(openMapUrl(loc), '_blank', 'noopener,noreferrer') } catch { /* ignore */ } }
 function coordText(loc: LocationPayload): string { return formatCoord(loc) }
 
+async function onPaste(e: ClipboardEvent) {
+  const files = filesFromPasteEvent(e)
+  const pastedImage = files.length ? null : await readClipboardImageFile()
+  if (pastedImage) files.push(pastedImage)
+  const images = files.filter(f => /^image\//i.test(f.type))
+  if (!images.length) return
+  e.preventDefault()
+  closeInputMenu()
+  for (const file of images) {
+    await onImage({ target: { files: [file], value: '' } } as unknown as Event)
+  }
+}
 async function onImage(e: Event) {
   const input = e.target as HTMLInputElement
   const file = input.files?.[0]
@@ -508,8 +529,7 @@ onUnmounted(() => {
         <div class="nc-header__title">{{ groupName }} <span class="nc-header__sub">{{ t('group.memberCount', { count: memberCount }) }}</span></div>
       </div>
       <div class="nc-header__actions">
-        <button type="button" class="nc-icon-btn" :aria-label="t('call.video')" @click="router.push(`/call/${gid}?video=1`)"><NcIcon name="video" :size="22" /></button>
-        <button type="button" class="nc-icon-btn" :aria-label="t('call.voice')" @click="router.push(`/call/${gid}`)"><NcIcon name="phone" :size="22" /></button>
+        <button type="button" class="nc-icon-btn" :aria-label="t('group.manage.title')" @click="showManage = true"><NcIcon name="more-horizontal" :size="22" /></button>
       </div>
     </header>
 
@@ -561,7 +581,7 @@ onUnmounted(() => {
         </button>
         <div v-if="!voiceMode" class="nc-compose__field">
           <textarea ref="inputEl" v-model="draft" class="nc-compose__input" rows="1" :placeholder="t('group.chat.placeholder')"
-            @input="onDraftInput" @keydown="onInputKeydown" @compositionstart="onCompositionStart" @compositionend="onCompositionEnd" />
+            @input="onDraftInput" @paste="onPaste" @contextmenu="openInputMenu" @keydown="onInputKeydown" @compositionstart="onCompositionStart" @compositionend="onCompositionEnd" />
           <button type="button" class="nc-compose__inline-mic" :aria-label="t('chat.holdToTalk')" @click="voiceMode = true">
             <NcIcon name="mic" :size="22" />
           </button>
@@ -623,9 +643,6 @@ onUnmounted(() => {
         <button v-for="e in EMOJIS" :key="e" @click="sendEmoji(e)">{{ e }}</button>
       </div>
     </div>
-
-    <!-- #1093：页眉不放图标；群聊功能入口改为页内右下角悬浮按钮 -->
-    <button type="button" class="g-entries-fab" aria-label="群聊功能" @click="showEntries = true"><NcIcon name="more-horizontal" :size="20" /></button>
 
     <!-- 群管理抽屉 -->
     <div v-if="showManage" class="nc-overlay" @click.self="showManage = false">
@@ -708,6 +725,11 @@ onUnmounted(() => {
 
     <div v-if="toast" class="nc-toast">{{ toast }}</div>
   </section>
+  <InputContextMenu
+    :visible="inputMenuVisible" :x="inputMenuX" :y="inputMenuY"
+    :has-selection="inputMenuHasSelection" :can-paste="inputMenuCanPaste"
+    @close="closeInputMenu" @copy="copyInput" @cut="cutInput" @paste="pasteInput" @select-all="selectAllInput"
+  />
 </template>
 
 <style scoped>
@@ -731,7 +753,6 @@ onUnmounted(() => {
 
 .g-body { padding: 16px; }
 .nc-page--chat { position: relative; }
-.g-entries-fab { position: absolute; right: 12px; bottom: calc(118px + var(--safe-bottom, 0px)); z-index: 5; display: inline-flex; align-items: center; justify-content: center; padding: 6px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text-secondary); font-size: var(--font-xs); font-family: inherit; box-shadow: 0 4px 14px rgba(0, 0, 0, .12); cursor: pointer; }
 .nc-bubble--image img { border-radius: 8px; }
 
 /* 微信式输入区（群聊）：与单聊保持同一手感 */
@@ -800,4 +821,6 @@ onUnmounted(() => {
 .nc-location__coord { font-size: calc(11px * var(--font-scale)); opacity: .72; }
 .nc-page--chat .nc-bubble.nc-location::after { display: none; }
 </style>
+
+
 

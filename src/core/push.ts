@@ -300,6 +300,22 @@ export async function buildPushHint(toPub: string, eventId: string, type: string
   )
 }
 
+/** 零内容提示事件可靠投递：优先等中继 OK，失败用同一事件 ID 重投，避免“提示发了但没推到”。 */
+export async function publishPushHintEvent(hint: WireEvent): Promise<boolean> {
+  for (let i = 0; i < 3; i++) {
+    try {
+      const ackFn = (relay as unknown as { publishWithAck?: (e: WireEvent, ms?: number) => Promise<{ status?: string }> }).publishWithAck
+      if (typeof ackFn === 'function') {
+        const ack = await ackFn.call(relay, hint, 900)
+        if (ack && (ack.status === 'delivered' || ack.status === 'unconfirmed')) return true
+      }
+      if (relay.publish(hint)) return true
+    } catch { /* 下一轮重试 */ }
+    await new Promise(resolve => setTimeout(resolve, 150 + i * 150))
+  }
+  return false
+}
+
 /** 订阅某个授权节点的 Web Push 代发能力；没有公告节点时明确失败。 */
 export async function subscribePush(options: SubscribePushOptions = {}): Promise<{ ok: boolean; reason?: string }> {
   if (!pushAvailable()) return { ok: false, reason: 'unsupported' }

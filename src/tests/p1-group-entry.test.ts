@@ -25,9 +25,9 @@ describe('P1 群聊页四入口契约', () => {
     }
   })
 
-  it('齿轮按钮打开四入口菜单（showEntries），标题仍保留原群管理抽屉', () => {
-    expect(GV).toMatch(/aria-label="群聊功能" @click="showEntries = true"/)
-    expect(GV).toContain('v-if="showEntries"')
+  it('右上角三点打开群成员与群信息，标题仍可打开群管理抽屉', () => {
+    expect(GV).toContain('name="more-horizontal"')
+    expect(GV).toContain('@click="showManage = true"')
     expect(GV).toMatch(/nc-u-clickable-title" @click="showManage = true"/)
   })
 })

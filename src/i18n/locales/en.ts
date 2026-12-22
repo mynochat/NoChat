@@ -707,6 +707,7 @@ export const en = {
   'pair.manual.notFound':
     "No device code found in that text. Copy the entire line of link text below the new device's QR code.",
   'pair.cam.starting': 'Opening camera…',
+  'pair.cam.working': "Verifying login code…",
   'pair.cam.align': 'Line up the QR code for auto-detection',
   'pair.cam.retry': 'Try once more',
   'pair.manual.hide': 'Hide manual entry',
@@ -1043,6 +1044,7 @@ export const en = {
   'friend.scan.unsupported': "This device or browser can't open the camera to scan.",
   'friend.scan.camFailed': "Can't open the camera; another app may be using it. Tap the screen to retry.",
   'friend.scan.sent': "Friend request sent",
+  'friend.scan.working': "Adding friend…",
   'friend.scan.invalid': "Not a valid NC QR code",
   'friend.scan.scanning': "Scanning…",
   'friend.scan.found': "Friend code found",
@@ -1417,7 +1419,7 @@ export const en = {
   'notify.introAnon': "Someone introduced a friend to you",
   'notify.hello': "Someone said hello in Meet",
   'notify.meetMessage': "A new message in Meet",
-  'notify.accepted': "They accepted your friend request",
+  'notify.accepted': "Friend added",
   'meet.chat.imageAlt': "Image",
   'call.retry': "Call again",
   'call.bookCall': "Send a message",
@@ -1604,3 +1606,4 @@ export const en = {
   'video.feed.favorite': 'Save',
   'video.feed.inbox': 'Activity',
 } satisfies Record<MessageKey, string>
+

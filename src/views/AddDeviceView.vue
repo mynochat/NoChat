@@ -63,6 +63,7 @@ const openedAt = ref('')
 // 「我是新设备→显示我的二维码」保留为第二方向，不默认进入。
 const videoEl = ref<HTMLVideoElement | null>(null)
 const scanMsg = ref('')
+const scanWorking = ref(false)
 const manualOpen = ref(false)
 const manualClaim = ref('')
 // SP-04：qrScan（含内置 jsQR 47KB）仅在实际需要扫设备码时按需加载，登录码页冷启不拉。
@@ -81,6 +82,7 @@ async function ensureScanner(): Promise<void> {
   await scanLoading
 }
 async function startScan(): Promise<void> {
+  scanWorking.value = false
   await ensureScanner()
   await scanApi?.start()
 }
@@ -167,6 +169,8 @@ function onScanCode(raw: string) {
     return
   }
   scanMsg.value = ''
+  scanWorking.value = true
+  stopScan()
   void beginApprove(parsed.s, parsed.x)
 }
 
@@ -175,6 +179,7 @@ function submitManual() {
   if (!parsed) { scanMsg.value = t('pair.manual.notFound'); return }
   stopScan()
   scanMsg.value = ''
+  scanWorking.value = true
   void beginApprove(parsed.s, parsed.x)
 }
 
@@ -194,6 +199,7 @@ async function backToScan() {
   stopTick()
   expired.value = false
   role.value = 'scan'
+  scanWorking.value = false
   // 取景框是 v-if 渲染的，必须等 DOM 挂上 <video> 再开相机，否则拿不到 video 元素。
   await nextTick()
   void startScan()
@@ -490,6 +496,11 @@ onUnmounted(() => { cancelWait?.(); stopTick(); stopScan() })
           </div>
 
           <p class="nc-scan__tip">{{ scanState === 'starting' ? t('pair.cam.starting') : t('pair.cam.align') }}</p>
+          <div v-if="scanWorking" class="nc-dev-scan-working" role="status">
+            <span class="nc-dev-scan-working__spinner" aria-hidden="true"></span>
+            <p class="nc-scan__tip">{{ t('pair.cam.working') }}</p>
+          </div>
+
           <p v-if="scanHint" class="nc-hint nc-warn">{{ scanHint }}</p>
 
           <button class="nc-btn nc-btn--secondary nc-btn--block nc-u-mt-2" @click="startScan">{{ t('pair.cam.retry') }}</button>
@@ -687,5 +698,12 @@ onUnmounted(() => { cancelWait?.(); stopTick(); stopScan() })
 .nc-sas { border-radius: 12px; }
 .nc-invite__ok { border-radius: 999px; }
 .nc-dev-confirm__ask { margin: 12px 0 2px; font-size: calc(15px * var(--font-scale)); color: var(--text); }
+.nc-dev-scan-working { display:flex; flex-direction:column; align-items:center; gap:12px; padding:18px 0 4px; }
+.nc-dev-scan-working__spinner {
+  width:44px; height:44px; border-radius:50%;
+  border:4px solid var(--border, #ececf0); border-top-color: var(--primary, #2F6FED);
+  animation: nc-dev-scan-spin .8s linear infinite;
+}
+@keyframes nc-dev-scan-spin { to { transform: rotate(360deg); } }
 </style>
 

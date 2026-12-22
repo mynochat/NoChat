@@ -69,7 +69,7 @@ describe('i18n · 默认语言与 10 语种语言包', () => {
         expect(report.locales[which].missing, which + ' missing').toEqual([])
       }
     }
-    expect(Object.keys(zhCN)).toHaveLength(1440)
+    expect(Object.keys(zhCN)).toHaveLength(1442)
     expect(checkI18nIntegrity()).toEqual([])
   })
 
@@ -229,3 +229,4 @@ describe('i18n · 术语例外（07 §4.2）', () => {
     expect(report.violations.filter((v) => v.includes('中文禁词'))).toEqual([])
   })
 })
+

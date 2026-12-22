@@ -337,4 +337,6 @@ export const ja = {
   'video.feed.recommend': 'おすすめ',
   'video.feed.favorite': '保存',
   'video.feed.inbox': '通知',
+  'pair.cam.working': "ログインコードを確認中…",
+  'friend.scan.working': "友だちを追加中…",
 } as const

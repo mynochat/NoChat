@@ -34,7 +34,7 @@ const { t } = useI18n()
 const blocked = deviceType() !== 'phone'
 
 /** scan=正常取景；ok=好友请求已发出；fail=码像名片但验签不过 */
-type Phase = 'scan' | 'ok' | 'fail'
+type Phase = 'scan' | 'working' | 'ok' | 'fail'
 
 const phase = ref<Phase>('scan')
 const videoEl = ref<HTMLVideoElement | null>(null)
@@ -443,6 +443,7 @@ async function onCode(raw: string) {
   const claim = parseClaim(text)
   if (claim) {
     busy.value = true
+    phase.value = 'working'
     stop()
     try {
       await router.replace({ path: '/add-device', query: { s: claim.s, x: claim.x } })
@@ -459,6 +460,7 @@ async function onCode(raw: string) {
     const invite = parseGroupInviteCode(text)
     if (invite) {
       busy.value = true
+      phase.value = 'working'
       stop()
       try {
         const query: Record<string, string> = {
@@ -483,6 +485,7 @@ async function onCode(raw: string) {
   const shortNc = extractNcFromScan(text)
   if (shortNc) {
     busy.value = true
+    phase.value = 'working'
     stop()
     try {
       const peer = await store.addByNCNumber(shortNc)
@@ -503,6 +506,7 @@ async function onCode(raw: string) {
   const card = extractCardFromScan(text)
   if (card && isCardShape(card)) {
     busy.value = true
+    phase.value = 'working'
     stop()
     try {
       const peer = await store.sendFriendRequest(card, '')
@@ -640,8 +644,14 @@ onUnmounted(() => {
       </button>
     </div>
 
+    <!-- 已识别到码，立即反馈； NC 号解析/好友请求需要等中继，不能让用户以为没反应 -->
+    <div v-if="phase === 'working'" class="nc-scan__done nc-scan__done--working" role="status">
+      <span class="nc-scan__spinner" aria-hidden="true"></span>
+      <p class="nc-scan__tip">{{ t('friend.scan.working') }}</p>
+    </div>
+
     <!-- 好友请求已发出：对勾 + 一行字，1.2s 后自动返回 -->
-    <div v-if="phase === 'ok'" class="nc-scan__done">
+    <div v-else-if="phase === 'ok'" class="nc-scan__done">
       <NcIcon name="check" :size="2" class="nc-scan__ico nc-scan__ico--ok" />
       <p class="nc-scan__tip">{{ t('friend.scan.sent') }}</p>
     </div>
@@ -933,5 +943,12 @@ onUnmounted(() => {
 
 .nc-scan-view { background: #000; color: #fff; }
 
-/* 批次2视觉接线 */</style>
+/* 批次2视觉接线 */.nc-scan__done--working { gap: 18px; }
+.nc-scan__spinner {
+  width: 54px; height: 54px; border-radius: 50%;
+  border: 4px solid rgba(255,255,255,.25); border-top-color: #fff;
+  animation: nc-scan-spin .8s linear infinite;
+}
+@keyframes nc-scan-spin { to { transform: rotate(360deg); } }
+</style>
 

@@ -10,9 +10,9 @@ import { randomUuid } from './capabilities'
 import { publishSelfSync, receiveSelfSync, syncGroupPut, syncGroupDel } from './sync'
 import { loadOutbox, saveOutbox, MAILBOX_REPUBLISH_MS, MAILBOX_MAX_AGE_MS, type OutboxRecord } from './outbox'
 import { applyReadReceipt } from './read-receipts'
-import { getGroupRoles, receiveGroupDismiss, receiveGroupJoinDecide, receiveGroupJoinRequest, receiveGroupMeta, receiveGroupNick, updateGroupMeta } from './group'
-import { applyGroupKeyProof, verifyGroupKeyProof, type GroupKeyProof } from './group-key'
-import { buildPushHint } from './push'
+import { getGroupRoles, isGroupDismissed, receiveGroupDismiss, receiveGroupJoinDecide, receiveGroupJoinRequest, receiveGroupMeta, receiveGroupNick, updateGroupMeta } from './group'
+import { applyGroupKeyProof, signGroupKeyProof, verifyGroupKeyProof, type GroupKeyProof } from './group-key'
+import { buildPushHint, publishPushHintEvent } from './push'
 import { saveMyProfileSnapshot } from './profile-cache'
 
 // 消息快路径：本地先落库秒显；网络侧只做「尽力投递 + 有界重试」。
@@ -374,7 +374,7 @@ async function publishPushHints(ev: WireEvent, type: string, recipients: string[
   for (const to of Array.from(new Set(recipients)).filter(Boolean)) {
     try {
       const hint = await buildPushHint(to, ev.id, type, 30)
-      relay.publish(hint)
+      await publishPushHintEvent(hint)
     } catch { /* 推送提示是尽力而为，不影响消息投递 */ }
   }
 }
@@ -768,6 +768,7 @@ async function receiveLegacySelfNote(ev: WireEvent, myPub: string, xSeedHex: str
 // 收到群钥匙：首次加入时建群；更新时校验发送者身份与版本号，防重放。
 async function applyGroupKey(body: MessageBody, fromPub: string, myPubLocal: string) {
   if (!body.groupId || !body.key) return
+  if (await isGroupDismissed(body.groupId)) return
   const proof = (body as MessageBody & { proof?: unknown; keyProof?: unknown }).proof
     ?? (body as MessageBody & { proof?: unknown; keyProof?: unknown }).keyProof
   const g = await getGroup(body.groupId)
@@ -782,10 +783,10 @@ async function applyGroupKey(body: MessageBody, fromPub: string, myPubLocal: str
       owner: p.issuer,
       admins: [],
       metaRev: p.metaRev,
-      members: [
+      members: normalizeGroupMembers((body as MessageBody & { members?: unknown }).members, [
         { pubkey: fromPub, invitedBy: fromPub },
         { pubkey: myPubLocal, invitedBy: fromPub }
-      ],
+      ]),
       createdAt: Date.now()
     } as Group)
     return
@@ -804,6 +805,13 @@ async function applyGroupKey(body: MessageBody, fromPub: string, myPubLocal: str
     authority,
     legacy: { key: body.key, keyVersion: body.keyVersion }
   })
+  const incomingMembers = normalizeGroupMembers((body as MessageBody & { members?: unknown }).members, [])
+  // 同一把钥匙也可能只是成员表更新：凭据有效时允许补齐成员，否则后入群的人永远看不到先入群的人。
+  if (result.status === 'current' && incomingMembers.length) {
+    g.members = incomingMembers
+    await putGroup(g)
+    return
+  }
   if (result.status !== 'applied' || !result.key || !result.keyVersion) return
   const withRoles = g as Group & { owner?: string; admins?: string[]; metaRev?: number }
   withRoles.owner = authority.owner || withRoles.owner
@@ -811,7 +819,27 @@ async function applyGroupKey(body: MessageBody, fromPub: string, myPubLocal: str
   withRoles.metaRev = authority.metaRev
   g.key = result.key
   g.keyVersion = result.keyVersion
+  if (incomingMembers.length) g.members = incomingMembers
   await putGroup(g)
+}
+
+/** 群钥匙载荷携带的成员表才是完整成员；缺字段时退回旧的两端列表，防止群成员只剩 2 人。 */
+function normalizeGroupMembers(raw: unknown, fallback: Member[]): Member[] {
+  if (!Array.isArray(raw)) return fallback
+  const out: Member[] = []
+  const seen = new Set<string>()
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue
+    const pubkey = String((item as Member).pubkey || '')
+    if (!/^[0-9a-fA-F]{64}$/.test(pubkey) || seen.has(pubkey)) continue
+    seen.add(pubkey)
+    out.push({
+      ...(item as Member),
+      pubkey,
+      invitedBy: String((item as Member).invitedBy || '')
+    })
+  }
+  return out.length ? out : fallback
 }
 
 /** 只接受更新的资料，防止 relay 迟到重放的旧资料冲掉新头像/昵称。updatedAt 在签名范围内。 */
@@ -851,6 +879,25 @@ export async function createGroup(): Promise<string> {
   return gid
 }
 
+/** 群钥匙分发必须带签名凭据：否则接收端按 0.8.0 安全线拒收，群聊建不起来。 */
+async function sendGroupKeyTo(groupId: string, toPub: string, key: string, keyVersion: number, notice: string, members?: Member[]): Promise<void> {
+  const me = await getIdentity()
+  const c = await getContact(toPub)
+  if (!me || !c?.profile?.xpub) return
+  const roles = await getGroupRoles(groupId, me.edPubHex).catch(() => null)
+  const proof = await signGroupKeyProof({
+    groupId, key, keyVersion, issuer: me.edPubHex,
+    metaRev: roles?.rev || 0, ts: Date.now()
+  }, { edSeedHex: me.edSeedHex, edPubHex: me.edPubHex })
+  const keyBody = {
+    v: '1', type: 'group-key', groupId, key, keyVersion, text: notice,
+    clientId: randomUuid(), proof,
+    ...(members && members.length ? { members } : {})
+  }
+  const content = await encryptFor(c.profile.xpub, bodyToJson(keyBody as MessageBody))
+  const ev = await buildSignedEvent(me.edSeedHex, me.edPubHex, EVENT_KIND.DM, [['p', toPub], ['v', '1']], content)
+  relay.publish(ev)
+}
 // 拉人：只能从自己通讯录里拉。拉进来的人由我负责。
 export async function inviteToGroup(groupId: string, pubkey: string) {
   const me = await getIdentity(); const g = await getGroup(groupId); const c = await getContact(pubkey)
@@ -859,12 +906,11 @@ export async function inviteToGroup(groupId: string, pubkey: string) {
   g.members.push({ pubkey, invitedBy: me.edPubHex })
   await putGroup(g)
   syncGroupPut(g)
-  // 把当前群钥匙加密发给新成员（否则他解不开群消息）
-  if (c.profile?.xpub) {
-    const keyBody: MessageBody = { v: '1', type: 'group-key', groupId, key: g.key, keyVersion: 1, text: `【系统】${me.edPubHex.slice(0, 6)} 邀请你加入群聊`, clientId: randomUuid() }
-    const content = await encryptFor(c.profile.xpub, bodyToJson(keyBody))
-    const ev = await buildSignedEvent(me.edSeedHex, me.edPubHex, EVENT_KIND.DM, [['p', pubkey], ['v', '1']], content)
-    relay.publish(ev)
+  // 每次成员变化后，给所有成员重发同一钥匙 + 最新成员表：
+  // 先入群的人才会看到后入群的人，群不会停在 2 人。
+  for (const m of g.members) {
+    if (!m.pubkey) continue
+    await sendGroupKeyTo(groupId, m.pubkey, g.key, g.keyVersion ?? 1, `【系统】${me.edPubHex.slice(0, 6)} 更新群成员`, g.members)
   }
 }
 
@@ -890,12 +936,7 @@ export async function kickFromGroup(groupId: string, pubkey: string): Promise<bo
   // 给留下的每个成员单独加密分发新钥匙（通过 DM 加密通道）
   for (const m of g.members) {
     if (m.pubkey === me.edPubHex) continue
-    const c = await getContact(m.pubkey)
-    if (!c?.profile?.xpub) continue
-    const keyBody: MessageBody = { v: '1', type: 'group-key', groupId, key: g.key, keyVersion: nextVer, text: '【系统】群密钥已更新', clientId: randomUuid() }
-    const content = await encryptFor(c.profile.xpub, bodyToJson(keyBody))
-    const ev = await buildSignedEvent(me.edSeedHex, me.edPubHex, EVENT_KIND.DM, [['p', m.pubkey], ['v', '1']], content)
-    relay.publish(ev)
+    await sendGroupKeyTo(groupId, m.pubkey, g.key, nextVer, '【系统】群密钥已更新', g.members)
   }
   return true
 }
@@ -941,6 +982,10 @@ export async function rotateGroupKey(groupId: string): Promise<boolean> {
 }
 
 export { listMessages }
+
+
+
+
 
 
 

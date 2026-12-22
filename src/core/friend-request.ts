@@ -51,6 +51,21 @@ export async function mySignedCard(): Promise<Profile> {
   return profile
 }
 
+const SENT_REQUESTS_KEY = 'friend-request-sent-v1'
+
+async function markSentRequest(pub: string): Promise<void> {
+  const list = await getKV<string[]>(SENT_REQUESTS_KEY) || []
+  if (list.includes(pub)) return
+  await setKV(SENT_REQUESTS_KEY, [pub, ...list].slice(0, 200))
+}
+
+/** 只有本机真正发出过请求的设备才提示“对方通过”，避免同号其他端或重放事件误报。 */
+export async function consumeSentRequest(pub: string): Promise<boolean> {
+  const list = await getKV<string[]>(SENT_REQUESTS_KEY) || []
+  if (!list.includes(pub)) return false
+  await setKV(SENT_REQUESTS_KEY, list.filter(x => x !== pub))
+  return true
+}
 // 扫码后「拨号」：把我的名片加密发给对方，请对方通过。不直接进通讯录。
 // 会短暂等待中继连上；若确实发不出去则抛错，让 UI 明确提示（不能假装发出去了）。
 export async function sendFriendRequest(targetCard: Profile, greeting = ''): Promise<void> {

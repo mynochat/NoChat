@@ -80,10 +80,12 @@ function notifyText(p: PushPayload): { title: string; body: string } {
   switch (p.type) {
     case 'call':
       return { title: 'NoChat', body: '你有一条 NoChat 通话邀请' }
+    case 'missed-call':
+      return { title: 'NoChat', body: '你有一个未接来电' }
     case 'friend-request':
       return { title: 'NoChat', body: '有人想加你为好友' }
     case 'friend-accept':
-      return { title: 'NoChat', body: '对方通过了你的好友请求' }
+      return { title: 'NoChat', body: '已添加为好友' }
     case 'intro':
       return { title: 'NoChat', body: '有人给你介绍了一位朋友' }
     case 'hello':
@@ -244,5 +246,6 @@ self.addEventListener('message', (event: ExtendableMessageEvent) => {
     )
   }
 })
+
 
 

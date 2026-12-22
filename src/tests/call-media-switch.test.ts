@@ -28,6 +28,10 @@ vi.mock('../core/events', () => ({
 }))
 vi.mock('../core/relay', () => ({ relay: mocks.relay }))
 vi.mock('../core/capabilities', () => ({ randomUuid: () => 'sid-1' }))
+vi.mock('../core/push', () => ({
+  buildPushHint: vi.fn(async () => ({ id: 'hint-event', kind: 1004, tags: [], content: '', created_at: Math.floor(Date.now() / 1000), sig: 'x' })),
+  publishPushHintEvent: vi.fn(async () => true)
+}))
 vi.mock('../core/callkeep', () => ({
   callkeepReportIncoming: vi.fn(async () => {}),
   callkeepAvailable: () => false

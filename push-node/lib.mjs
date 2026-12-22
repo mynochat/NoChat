@@ -12,6 +12,8 @@ import { x25519 } from '@noble/curves/ed25519.js'
 const enc = new TextEncoder()
 const dec = new TextDecoder()
 
+export const PUSH_HINT_MAX_AGE_SEC = 300
+
 export const KINDS = Object.freeze({
   PUSH_HINT: 1004,
   PUSH_NODE_ANNOUNCE: 1026,
@@ -359,6 +361,8 @@ export function buildPushPayload(type, eventId, ttl) {
 
 export function parsePushHint(ev, now = Date.now()) {
   if (!ev || ev.kind !== KINDS.PUSH_HINT || !verifyWireEvent(ev)) return null
+  const ageSec = Math.floor(now / 1000) - Number(ev.created_at || 0)
+  if (!Number.isFinite(ageSec) || ageSec > PUSH_HINT_MAX_AGE_SEC || ageSec < -30) return null
   const ownerPub = tag(ev, 'p')
   const eventId = tag(ev, 'e')
   const type = tag(ev, 't')
@@ -503,7 +507,8 @@ export function createRelayListener({ config, identity, vapid, grants, log = () 
     const since = Math.max(0, Math.floor(Date.now() / 1000) - config.sinceSeconds)
     const all = [{ kinds: [KINDS.WAKE_GRANT], '#p': [identity.edPubHex], since }]
     const owners = authorizedOwners(grants)
-    if (owners.length) all.push({ kinds: [KINDS.PUSH_HINT], '#p': owners, since })
+    const hintSince = Math.max(0, Math.floor(Date.now() / 1000) - PUSH_HINT_MAX_AGE_SEC)
+    if (owners.length) all.push({ kinds: [KINDS.PUSH_HINT], '#p': owners, since: hintSince })
     return all
   }
   function refreshSubscriptions() {

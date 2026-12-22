@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import InputContextMenu from '../components/InputContextMenu.vue'
+import { filesFromPasteEvent, readClipboardImageFile } from '../core/clipboard'
+import { useInputContextMenu } from '../composables/useInputContextMenu'
 import NcIcon from '../components/NcIcon.vue'
 import NcEmptyState from '../components/NcEmptyState.vue'
 import AttachmentViewer from '../components/AttachmentViewer.vue'
@@ -34,6 +37,12 @@ const activeId = ref('')
 const lastById = ref<Record<string, Message>>({})
 const draft = ref('')
 const inputEl = ref<HTMLTextAreaElement | null>(null)
+const {
+  visible: inputMenuVisible, x: inputMenuX, y: inputMenuY,
+  hasSelection: inputMenuHasSelection, canPaste: inputMenuCanPaste,
+  open: openInputMenu, close: closeInputMenu,
+  copy: copyInput, cut: cutInput, paste: pasteInput, selectAll: selectAllInput
+} = useInputContextMenu(() => inputEl.value)
 const toast = ref('')
 const listEl = ref<HTMLElement | null>(null)
 const MAX_CHAT_FILE_BYTES = 25 * 1024 * 1024
@@ -348,6 +357,18 @@ async function sendEmoji(e: string) {
   finally { sending.value = false }
 }
 
+async function onPaste(e: ClipboardEvent) {
+  const files = filesFromPasteEvent(e)
+  const pastedImage = files.length ? null : await readClipboardImageFile()
+  if (pastedImage) files.push(pastedImage)
+  const images = files.filter(f => /^image\//i.test(f.type))
+  if (!images.length) return
+  e.preventDefault()
+  closeInputMenu()
+  for (const file of images) {
+    await onImage({ target: { files: [file], value: '' } } as unknown as Event)
+  }
+}
 async function onImage(e: Event) {
   const input = e.target as HTMLInputElement
   const file = input.files?.[0]
@@ -717,7 +738,7 @@ onUnmounted(() => {
               rows="1"
               placeholder="发消息…"
               :disabled="!activeId"
-              @input="onDraftInput"
+              @input="onDraftInput" @paste="onPaste" @contextmenu="openInputMenu"
               @keydown="onInputKeydown"
               @compositionstart="onCompositionStart"
               @compositionend="onCompositionEnd"
@@ -782,6 +803,11 @@ onUnmounted(() => {
 
     <div v-if="toast" class="nc-toast">{{ toast }}</div>
   </div>
+  <InputContextMenu
+    :visible="inputMenuVisible" :x="inputMenuX" :y="inputMenuY"
+    :has-selection="inputMenuHasSelection" :can-paste="inputMenuCanPaste"
+    @close="closeInputMenu" @copy="copyInput" @cut="cutInput" @paste="pasteInput" @select-all="selectAllInput"
+  />
 </template>
 
 <style scoped>
@@ -1059,3 +1085,4 @@ onUnmounted(() => {
 .nc-location__name { font-size: calc(14px * var(--font-scale)); font-weight: 600; }
 .nc-location__coord { font-size: calc(11px * var(--font-scale)); opacity: .72; }
 </style>
+

@@ -41,6 +41,10 @@ vi.mock('../core/events', () => ({
 }))
 vi.mock('../core/relay', () => ({ relay: h.relay }))
 vi.mock('../core/capabilities', () => ({ randomUuid: () => 'sid-new' }))
+vi.mock('../core/push', () => ({
+  buildPushHint: vi.fn(async () => ({ id: 'hint-event', kind: 1004, tags: [], content: '', created_at: Math.floor(Date.now() / 1000), sig: 'x' })),
+  publishPushHintEvent: vi.fn(async () => true)
+}))
 vi.mock('../core/callkeep', () => ({ callkeepReportIncoming: vi.fn(async () => {}), callkeepStopRinging: vi.fn(async () => {}), callkeepAvailable: () => false }))
 vi.mock('../core/call-turn', () => ({ getIceServers: h.getIceServers, getCallQuality: vi.fn(async () => 'direct') }))
 vi.mock('../core/call-group', () => ({ installGroupCallListener: h.installGroupCallListener }))
@@ -90,7 +94,6 @@ describe('通话信令往返：来电 → 接听 → answer → ICE completed', 
   beforeEach(() => {
     FakePC.instances = []
     h.published.length = 0
-    h.handler = null
     vi.stubGlobal('RTCPeerConnection', FakePC)
     vi.stubGlobal('navigator', { mediaDevices: { getUserMedia } })
   })
@@ -132,4 +135,19 @@ describe('通话信令往返：来电 → 接听 → answer → ICE completed', 
     expect(callPc.addTrack).toHaveBeenCalled()
     off()
   })
+  it('昨天的来电信令今天重连重放不会响铃/写未接来电', async () => {
+    const incoming: any[] = []
+    const off = onIncoming(c => incoming.push(c))
+    const stale = {
+      id: 'stale-offer-1', pub: PEER.edPub, kind: EVENT_KIND.CALL_SIGNAL,
+      tags: [[TAGS.recipient, h.identity.edPubHex], [TAGS.shard, 'sid-stale'], [TAGS.version, '1']],
+      content: JSON.stringify({ t: 'offer', sid: 'sid-stale', sdp: JSON.stringify({ type: 'offer', sdp: 'old' }), fromXPub: PEER.xPub, video: false }),
+      created_at: Math.floor(Date.now() / 1000) - 180, sig: 'x'
+    }
+    h.handler!(stale)
+    await new Promise(r => setTimeout(r, 20))
+    expect(incoming).toHaveLength(0)
+    off()
+  })
+
 })
