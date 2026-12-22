@@ -23,7 +23,6 @@ const store = useAppStore()
 const router = useRouter()
 const { t, locale } = useI18n()
 const showMenu = ref(false)
-const searchOpen = ref(false)
 const isPhone = deviceType() === 'phone'
 type ConversationPrefsWithHidden = ConversationPrefs & { hidden?: boolean }
 const convPrefs = ref<Record<string, ConversationPrefsWithHidden>>({})
@@ -175,15 +174,18 @@ const selfSummary = computed(() => {
   })
 })
 
-async function toggleSearch() {
-  if (searchOpen.value) {
-    searchOpen.value = false
-    searchQuery.value = ''
-    return
-  }
-  searchOpen.value = true
+async function focusSearch() {
   await nextTick(() => searchInput.value?.focus())
 }
+function goRequests() {
+  if (convLongPressed) { convLongPressed = false; return }
+  router.push('/requests')
+}
+/** 「新的朋友」角标：未读好友请求数（与通讯录「新的朋友」同一数据源）。 */
+const requestBadge = computed(() => {
+  const n = Number(store.unreadRequests || 0)
+  return n > 99 ? '99+' : (n > 0 ? String(n) : '')
+})
 
 function goChat(id: string) {
   if (convLongPressed) { convLongPressed = false; return }
@@ -322,9 +324,9 @@ onUnmounted(() => {
 <template>
   <section class="nc-page nc-page--list nc-msg-page">
     <header class="nc-header nc-header--top">
-      <span class="nc-header__title">{{ t('chat.header.back') }}</span>
+      <span class="nc-header__title">{{ t('home.tab.chats') }}</span>
       <div class="nc-header__actions">
-        <button type="button" class="nc-icon-btn" :aria-label="t('common.search')" @click="toggleSearch">
+        <button type="button" class="nc-icon-btn" :aria-label="t('common.search')" @click="focusSearch">
           <NcIcon name="search" :size="22" />
         </button>
         <button type="button" class="nc-icon-btn" :aria-label="t('aria.newChat')" @click="showMenu = true">
@@ -342,23 +344,37 @@ onUnmounted(() => {
     </div>
 
     <div class="nc-page__body">
-      <label v-if="searchOpen || q" class="nc-search nc-u-mb-3">
+      <label class="nc-search nc-u-mb-3">
         <NcIcon name="search" :size="18"  />
         <input ref="searchInput" v-model="searchQuery" type="search" :placeholder="t('msg.search.placeholder')" :aria-label="t('common.search')" />
       </label>
 
-      <ul v-if="!q" class="nc-list nc-u-mb-3">
-        <li v-if="!isHidden(store.SELF_CONV)" class="nc-list-item nc-list-item--pinned" :class="{ 'is-pinned': isPinned(store.SELF_CONV) }" @click="goChat(store.SELF_CONV)" @contextmenu.prevent="onConvContextMenu(store.SELF_CONV, $event)" @touchstart.passive="onConvTouchStart(store.SELF_CONV, $event)" @touchmove.passive="onConvTouchMove" @touchend.passive="onConvTouchEnd" @touchcancel.passive="onConvTouchEnd" role="button" tabindex="0">
+      <ul v-if="!q" class="nc-list nc-u-mb-3 nc-quick">
+        <li v-if="!isHidden(store.SELF_CONV)" class="nc-list-item nc-quick-row" :class="{ 'is-pinned': isPinned(store.SELF_CONV) }" @click="goChat(store.SELF_CONV)" @contextmenu.prevent="onConvContextMenu(store.SELF_CONV, $event)" @touchstart.passive="onConvTouchStart(store.SELF_CONV, $event)" @touchmove.passive="onConvTouchMove" @touchend.passive="onConvTouchEnd" @touchcancel.passive="onConvTouchEnd" role="button" tabindex="0">
           <span class="nc-avatar nc-avatar--tint">
-            <NcIcon name="paperclip" :size="22"  />
+            <NcIcon name="paperclip" :size="20"  />
           </span>
           <div class="nc-list-item__body">
             <div class="nc-list-item__l1">
-              <span class="nc-list-item__name">{{ t('home.self') }}</span>
+              <span class="nc-list-item__name">{{ t('msg.self.label') }}</span>
               <span class="nc-list-item__ags"><span class="nc-list-item__time">{{ selfTime }}</span></span>
             </div>
             <div class="nc-list-item__desc">{{ selfSummary }}</div>
           </div>
+          <NcIcon class="nc-row-chev" name="chevron-right" :size="16" />
+        </li>
+        <li class="nc-list-item nc-quick-row" role="button" tabindex="0" :aria-label="t('contacts.newFriends')" @click="goRequests">
+          <span class="nc-avatar nc-avatar--tint">
+            <NcIcon name="user-plus" :size="20" />
+          </span>
+          <div class="nc-list-item__body">
+            <div class="nc-list-item__l1">
+              <span class="nc-list-item__name">{{ t('contacts.newFriends') }}</span>
+            </div>
+            <div class="nc-list-item__desc">{{ t('msg.newFriends.desc') }}</div>
+          </div>
+          <span v-if="requestBadge" class="nc-badge nc-quick-row__badge">{{ requestBadge }}</span>
+          <NcIcon class="nc-row-chev" name="chevron-right" :size="16" />
         </li>
       </ul>
 
@@ -405,6 +421,7 @@ onUnmounted(() => {
                 </div>
                 <div class="nc-list-item__desc">{{ summary(c.pubkey) }}</div>
               </div>
+              <NcIcon class="nc-row-chev" name="chevron-right" :size="16" />
             </li>
           </ul>
         </template>
@@ -424,6 +441,7 @@ onUnmounted(() => {
                 </div>
                 <div class="nc-list-item__desc">{{ summary(g.id) }}</div>
               </div>
+              <NcIcon class="nc-row-chev" name="chevron-right" :size="16" />
             </li>
           </ul>
         </template>
@@ -509,7 +527,10 @@ onUnmounted(() => {
 
 .nc-page--messages .nc-cellgrp--flush > .nc-cell { min-height: 72px; }
 .nc-page--messages .nc-badge--alert { background: var(--accent); color: var(--on-primary); border-radius: 999px; }
-.nc-page--messages .nc-avatar { border-radius: 10px; }
+.nc-page--messages .nc-avatar { width: 40px; height: 40px; border-radius: 8px; font-size: calc(17px * var(--font-scale)); }
+.nc-page--messages .nc-list-item { min-height: 60px; }
+.nc-row-chev { flex: none; color: var(--text-tertiary, #b0b5bd); }
+.nc-quick-row__badge { flex: none; }
 .nc-page--messages .nc-list-item.is-pinned { background: var(--surface-tint); }
 .nc-page--messages .nc-list-item.is-muted .nc-list-item__name { color: var(--text-tertiary); }
 

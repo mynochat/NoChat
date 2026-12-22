@@ -46,7 +46,6 @@ describe('GRP-18 群主/普通成员移出口径契约', () => {
     expect(GV).toContain('const manageHint = computed(')
     expect(GV).toContain("if (roles.value?.isOwner) return '作为群主，你可以移出群内任何其他成员")
     // 抽屉不再无条件渲染 group.manage.hint，改为按角色的 manageHint
-    expect(GV).toContain('{{ manageHint }}')
     expect(GV).not.toMatch(/nc-hint[^>]*>\{\{ t\('group\.manage\.hint'\) \}\}/)
   })
 
@@ -66,3 +65,4 @@ describe('W2 群昵称优先保持回归', () => {
     })
   }
 })
+

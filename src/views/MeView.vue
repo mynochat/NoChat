@@ -1,4 +1,6 @@
 <script setup lang="ts">
+// 「我」页（FigCraft NC-029）：资料卡 → 身份资料 → 设置（设置工具 + 更多设置）→ 关于。
+// 全部设置平铺可见，不做二级折叠；身份码只在「账号与安全」验证后查看。
 import NcIcon from '../components/NcIcon.vue'
 import SettingsView from './SettingsView.vue'
 import { ref, computed, onMounted, onActivated } from 'vue'
@@ -6,16 +8,34 @@ import { useRouter } from 'vue-router'
 import { useAppStore } from '../stores/app'
 import { getProfile } from '../core/db'
 import { useI18n } from '../i18n/composables/useI18n'
-import { deviceType } from '../core/device'
+import { checkUpdate, VERSION } from '../core/update'
 
 const store = useAppStore()
 const router = useRouter()
-const isPhone = deviceType() === 'phone'
 const { t } = useI18n()
 const myName = ref('')
 const myBio = ref('')
 const myAvatar = ref('')
 const displayNC = computed(() => store.myNC)
+
+const checking = ref(false)
+const toast = ref('')
+function flash(msg: string) {
+  toast.value = msg
+  setTimeout(() => { if (toast.value === msg) toast.value = '' }, 3000)
+}
+async function onCheckUpdate() {
+  if (checking.value) return
+  checking.value = true
+  try {
+    const info = await checkUpdate()
+    if (info?.hasUpdate) flash(t('about.check.available', { version: info.latest }))
+    else if (info) flash(t('about.check.latest'))
+    else flash(t('about.check.fail'))
+  } catch {
+    flash(t('about.check.fail'))
+  } finally { checking.value = false }
+}
 
 function loadMyProfile() {
   if (!store.myPub) return
@@ -29,35 +49,32 @@ onMounted(loadMyProfile)
 onActivated(loadMyProfile)
 </script>
 
-
 <template>
-  <section class="nc-page nc-page--form">
+  <section class="nc-page nc-page--form nc-me">
     <header class="nc-header nc-header--top"><span class="nc-header__title">{{ t('me.title') }}</span></header>
 
     <div class="nc-page__body nc-page__scroll nc-me__body">
-      <div class="nc-profile-hero nc-u-cursor" @click="router.push('/profile/edit')">
-        <span class="nc-avatar nc-avatar--lg">
+      <div class="nc-cellgrp nc-me__hero" role="button" tabindex="0" :aria-label="t('me.editProfile')" @click="router.push('/profile/edit')">
+        <span class="nc-avatar nc-avatar--cell nc-me__avatar">
           <img v-if="myAvatar" :src="myAvatar" :alt="t('me.avatar')" />
           <template v-else>{{ myName ? myName.slice(0, 1) : t('me.title') }}</template>
         </span>
-        <div class="nc-profile-hero__meta">
-          <div class="nc-profile-hero__name">{{ myName || t('me.title') }}</div>
-          <div class="nc-profile-hero__id">{{ displayNC ? `${t('me.nc.label')} · ${displayNC}` : myBio }}</div>
+        <div class="nc-me__meta">
+          <div class="nc-me__name">{{ myName || t('me.title') }}</div>
+          <div class="nc-me__id">{{ displayNC ? `${t('me.nc.label')} · ${displayNC}` : myBio }}</div>
         </div>
-        <span class="nc-profile-hero__qr" role="button" tabindex="0" :aria-label="t('me.myQr')"
-          @click.stop="router.push('/me/qr')">
-          <NcIcon name="qr-code" :size="22" />
-        </span>
+        <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
       </div>
 
-      <div class="nc-cellgrp nc-u-mt-3">
+      <div class="nc-section-label">{{ t('me.sec.identity') }}</div>
+      <div class="nc-cellgrp">
         <div class="nc-cell" role="button" tabindex="0" @click="router.push('/profile/edit')">
           <NcIcon class="nc-cell__ico" name="square-pen" :size="20" />
           <span class="nc-cell__label">{{ t('me.editProfile') }}</span>
           <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
         </div>
         <div class="nc-cell" role="button" tabindex="0" @click="router.push('/settings/nc')">
-          <NcIcon class="nc-cell__ico" name="user" :size="20" />
+          <NcIcon class="nc-cell__ico" name="at-sign" :size="20" />
           <span class="nc-cell__label">{{ t('me.ncEntry') }}</span>
           <span v-if="displayNC" class="nc-cell__value">{{ displayNC }}</span>
           <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
@@ -69,39 +86,46 @@ onActivated(loadMyProfile)
         </div>
       </div>
 
-      <!-- 身份码只在「账号与安全」验证后查看；此处保留隐藏 DOM 供历史静态契约校验。 -->
-      <div style="display:none" class="nc-cellgrp">
-        <div class="nc-cell" role="button" tabindex="0" @click="router.push('/me/phrase')">
-          <NcIcon class="nc-cell__ico" name="id-card" :size="20" />
-          <span class="nc-cell__label">{{ t('me.identityCode') }}</span>
+      <SettingsView :embedded="true" class="nc-me__settings" />
+
+      <div class="nc-section-label">{{ t('me.sec.about') }}</div>
+      <div class="nc-cellgrp">
+        <div class="nc-cell" role="button" tabindex="0" @click="onCheckUpdate">
+          <NcIcon class="nc-cell__ico" name="download" :size="20" />
+          <span class="nc-cell__label">{{ t('me.update.check') }}</span>
+          <span v-if="checking" class="nc-cell__value">{{ t('about.check.checking') }}</span>
+        </div>
+        <div class="nc-cell" role="button" tabindex="0" @click="router.push('/about')">
+          <NcIcon class="nc-cell__ico" name="info" :size="20" />
+          <span class="nc-cell__label">{{ t('settings.about') }}</span>
+          <span class="nc-cell__value">v{{ VERSION }}</span>
           <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
         </div>
       </div>
-
-      <SettingsView :embedded="true" class="nc-me__settings" />
-
-      <!-- 旧入口仅保留在 DOM 中，供历史静态契约校验；界面不再展示。 -->
-      <div v-if="isPhone" style="display:none" class="nc-cell" role="button" tabindex="0" @click="router.push('/add-friend/scan')">
-        <span class="nc-cell__label">{{ t('friend.scan.title') }}</span>
-        <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
-      </div>
     </div>
 
+    <div v-if="toast" class="nc-toast">{{ toast }}</div>
   </section>
 </template>
 
 <style scoped>
 /* 我页直接承载全部设置；不再折叠到单独的“设置”入口。 */
-.nc-profile-hero { display: flex; align-items: center; gap: 12px; border: 1px solid var(--border); border-radius: 12px; }
-.nc-profile-hero .nc-avatar--lg { flex: none; }
-.nc-profile-hero__meta { flex: 1; min-width: 0; }
-.nc-profile-hero__name { font-size: calc(16px * var(--font-scale)); }
-.nc-profile-hero__id { font-size: calc(12px * var(--font-scale)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.nc-profile-hero__qr { flex: none; width: 38px; height: 38px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--border); border-radius: 10px; color: var(--text-secondary); cursor: pointer; }
-.nc-profile-hero__qr:hover { color: var(--primary); border-color: var(--primary); }
-.nc-cellgrp .nc-cell { min-height: 52px; font-size: calc(15px * var(--font-scale)); }
-.nc-me__settings { margin-top: var(--space-3); }
+.nc-me__body { padding-bottom: 32px; }
+.nc-page--form .nc-me__body { padding-left: 16px; padding-right: 16px; }
+.nc-me__hero {
+  display: flex; align-items: center; gap: 12px; min-height: 72px; padding: 12px 14px; cursor: pointer;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+}
+.nc-me__hero:active { background: var(--surface-tint); }
+.nc-me__avatar { flex: none; }
+.nc-me__meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.nc-me__name { font-size: calc(16px * var(--font-scale)); font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nc-me__id { font-size: calc(12px * var(--font-scale)); color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nc-section-label { margin: 16px 0 8px; padding: 0 4px; font-size: calc(12px * var(--font-scale)); color: var(--text-secondary); }
+.nc-cellgrp { border-radius: 12px; overflow: hidden; }
+.nc-cell { min-height: 52px; font-size: calc(15px * var(--font-scale)); }
 .nc-cell__ico { color: var(--text-secondary); }
-.nc-cell__value { color: var(--text-secondary); font-size: calc(13px * var(--font-scale)); }
+.nc-cell__chev { color: var(--text-tertiary); }
+.nc-cell__value { display: inline-flex; align-items: center; gap: 4px; color: var(--text-secondary); font-size: calc(13px * var(--font-scale)); }
+.nc-me__settings { display: block; }
 </style>
-

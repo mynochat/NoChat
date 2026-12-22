@@ -41,9 +41,10 @@ describe('「我」页 · 头像昵称 NC 号入口恢复', () => {
     expect(me).toContain("t('me.ncEntry')")
   })
 
-  it('保留我的二维码与我的身份码入口，并仍内嵌全部设置', () => {
+  it('保留我的二维码入口、内嵌全部设置；身份码只在账号与安全（0.8.21）', () => {
     expect(me).toContain("router.push('/me/qr')")
-    expect(me).toContain("router.push('/me/phrase')")
+    expect(me).not.toContain("router.push('/me/phrase')")
+    expect(read('src/views/AccountSecurityView.vue')).toContain("router.push('/me/phrase')")
     expect(me).toContain('<SettingsView :embedded="true"')
   })
 

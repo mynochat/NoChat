@@ -4,13 +4,15 @@ import { readFileSync } from 'node:fs'
 const read = (p: string) => readFileSync(p, 'utf8')
 
 describe('0.8.17 微信式 P0 习惯', () => {
-  it('消息页标题/搜索/加号菜单按微信收敛', () => {
+  it('消息页标题/搜索/加号菜单按 FigCraft NC-001 收敛（0.8.21：搜索常驻 + 新的朋友入口）', () => {
     const s = read('src/views/MessagesView.vue')
-    expect(s).toContain("{{ t('chat.header.back') }}")
-    expect(s).toContain('async function toggleSearch()')
-    expect(s).toContain('v-if="searchOpen || q"')
+    expect(s).toContain("{{ t('home.tab.chats') }}")
+    expect(s).toContain('async function focusSearch()')
+    expect(s).not.toContain('v-if="searchOpen || q"')
     expect(s).toContain("router.push('/add-friend/scan')")
-    expect(s).not.toContain("router.push('/requests')")
+    expect(s).toContain("router.push('/requests')")
+    expect(s).toContain("t('msg.self.label')")
+    expect(s).toContain("t('msg.newFriends.desc')")
     expect(s).toContain("router.push('/add-friend/no')")
     expect(s).toContain('createGroup')
   })

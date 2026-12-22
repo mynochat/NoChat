@@ -21,15 +21,15 @@ function badgeText(n: number) { return n > 99 ? '99+' : String(n) }
 
 interface RailItem {
   path: string
-  label: string
+  labelKey: 'nav.messages' | 'nav.contacts' | 'nav.discover' | 'nav.me'
   key: 'messages' | 'contacts' | 'circles' | 'me'
-  icon: 'message-square' | 'users' | 'circle' | 'user'
+  icon: 'message-square' | 'users' | 'compass' | 'user'
 }
 const items: readonly RailItem[] = [
-  { path: '/messages', label: '消息', key: 'messages', icon: 'message-square' },
-  { path: '/contacts', label: '通讯录', key: 'contacts', icon: 'users' },
-  { path: '/circle', label: '发现', key: 'circles', icon: 'circle' },
-  { path: '/me', label: '我', key: 'me', icon: 'user' },
+  { path: '/messages', labelKey: 'nav.messages', key: 'messages', icon: 'message-square' },
+  { path: '/contacts', labelKey: 'nav.contacts', key: 'contacts', icon: 'users' },
+  { path: '/circle', labelKey: 'nav.discover', key: 'circles', icon: 'compass' },
+  { path: '/me', labelKey: 'nav.me', key: 'me', icon: 'user' },
 ]
 function isActive(key: string): boolean {
   return pane.value.section === key
@@ -56,7 +56,7 @@ watch(() => route.path, p => { if (p === '/me' || p.startsWith('/profile')) void
   <div class="nc-rail-group">
     <button v-for="item in items" :key="item.path" type="button" class="nc-rail-btn"
       :class="{ 'nc-rail-btn--on': isActive(item.key) }"
-      :aria-label="item.label" :title="item.label" :aria-current="isActive(item.key) ? 'page' : undefined"
+      :aria-label="t(item.labelKey)" :title="t(item.labelKey)" :aria-current="isActive(item.key) ? 'page' : undefined"
       @click="go(item.path)">
       <NcIcon :name="item.icon" :size="20" class="nc-rail-btn__ic" />
       <span v-if="item.key === 'messages' && totalUnread" class="nc-rail-btn__badge">{{ badgeText(totalUnread) }}</span>

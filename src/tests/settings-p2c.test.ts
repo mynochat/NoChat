@@ -4,15 +4,19 @@ import { readFileSync } from 'node:fs'
 const read = (p: string) => readFileSync(p, 'utf8')
 
 describe('P2-C 设置与通知入口收敛', () => {
-  it('我页首卡右侧直接放二维码小图标', () => {
+  it('我页身份资料里保留我的二维码入口（FigCraft NC-029）', () => {
     const me = read('src/views/MeView.vue')
-    expect(me).toMatch(/nc-profile-hero__qr[\s\S]{0,260}name="qr-code"/)
-    expect(me).toContain("@click.stop=\"router.push('/me/qr')\"")
+    expect(me).toContain("router.push('/me/qr')")
+    expect(me).toMatch(/name="qr-code"[\s\S]{0,200}t\('me\.myQr'\)/)
+    expect(me).toContain("router.push('/profile/edit')")
+    expect(me).toContain("router.push('/settings/nc')")
+    expect(me).toContain("t('me.sec.identity')")
   })
 
   it('通用/外观恢复三项平铺：语言 / 字体大小 / 外观，不再折叠', () => {
     const s = read('src/views/SettingsView.vue')
-    expect(s).toContain('通用/外观')
+    expect(s).toContain("t('me.sec.tools')")
+    expect(s).toContain("t('me.sec.more')")
     expect(s).not.toContain('showGeneral')
     for (const p of ['/settings/language', '/settings/font', '/settings/appearance']) {
       expect(s).toContain(`router.push('${p}')`)
@@ -23,6 +27,7 @@ describe('P2-C 设置与通知入口收敛', () => {
     const s = read('src/views/SettingsView.vue')
     expect(s).not.toContain('showGeneral')
     expect(s).not.toContain('s-general__opt')
+    expect(s).not.toContain('通用/外观')
     for (const p of ["/settings/language", '/settings/font', '/settings/appearance']) expect(s).toContain(p)
   })
 

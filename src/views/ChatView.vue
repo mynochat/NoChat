@@ -895,12 +895,14 @@ onUnmounted(() => {
 
 <template>
   <section class="nc-page nc-page--chat">
-    <header class="nc-header nc-header--center">
+    <header class="nc-header nc-header--chat">
       <button class="nc-icon-btn nc-back" :aria-label="t('aria.back')" @click="router.back()">
         <NcIcon name="arrow-left" :size="22" />
-        <span>{{ t('chat.header.back') }}</span>
       </button>
-      <span class="nc-header__title">{{ title }}</span>
+      <div class="nc-chat__headtext">
+        <span class="nc-header__title">{{ title }}</span>
+        <span class="nc-chat__sub">{{ t('about.e2ee') }}</span>
+      </div>
       <div class="nc-header__actions">
         <button type="button" class="nc-icon-btn" :aria-label="t('aria.more')" @click="router.push('/chat/' + id + '/detail')">
           <NcIcon name="more-horizontal" :size="24" />
@@ -1222,7 +1224,13 @@ onUnmounted(() => {
 .nc-page--chat .nc-chat__time { font-size: calc(12px * var(--font-scale)); color: var(--text-tertiary); }
 /* 返回显示上一级标题；右上操作统一收进 .nc-header__actions */
 .nc-page--chat { position: relative; }
-.nc-page--chat .nc-header .nc-back { width: auto; min-width: 0; height: 44px; padding: 0 2px; gap: 2px; border-radius: 8px; }
+.nc-page--chat .nc-header--chat { justify-content: flex-start; gap: 6px; min-height: 56px; }
+.nc-page--chat .nc-header--chat .nc-header__title {
+  flex: none; text-align: left; font-size: calc(16px * var(--font-scale)); font-weight: 600; line-height: 21px;
+}
+.nc-chat__headtext { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 1px; }
+.nc-chat__sub { font-size: calc(11px * var(--font-scale)); line-height: 15px; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nc-page--chat .nc-header .nc-back { width: 34px; min-width: 34px; height: 44px; padding: 0 2px; gap: 2px; border-radius: 8px; }
 .nc-page--chat .nc-header__actions { display: flex; align-items: center; flex: none; margin-left: auto; }
 .nc-page--chat .nc-header__actions .nc-icon-btn { width: 44px; height: 44px; }
 .nc-page--chat .nc-direct-fab { position: absolute; right: 14px; bottom: calc(118px + var(--safe-bottom, 0px)); z-index: 5; padding: 7px 12px; font-size: var(--font-sm); background: var(--surface); box-shadow: 0 4px 14px rgba(0, 0, 0, .12); }
@@ -1300,19 +1308,19 @@ onUnmounted(() => {
 .nc-forward-item__kind { flex: none; color: var(--text-tertiary); font-size: var(--font-xs); }
 .nc-forward-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 /* 微信式输入区：语音/键盘切换、圆角输入框、圆形表情/加号、两页工具面板 */
-.nc-compose { padding: 8px 10px calc(var(--safe-bottom) + 8px); background: var(--tabbar-bg); }
+.nc-compose { padding: 8px 10px calc(var(--safe-bottom) + 8px); background: var(--surface); border-top: 1px solid var(--row-line); }
 .nc-compose__row { display: flex; gap: 8px; min-height: 52px; align-items: center; }
 .nc-compose__circle {
   flex: 0 0 32px; width: 32px; height: 32px; min-width: 32px; padding: 0;
-  display: grid; place-items: center; border: 1px solid var(--border-strong, #b7b7b7); border-radius: 50%;
+  display: grid; place-items: center; border: 0; border-radius: 50%;
   background: transparent; color: var(--text); cursor: pointer;
 }
 .nc-compose__circle:active { opacity: .6; }
 .nc-compose__field { position: relative; flex: 1; min-width: 0; }
 .nc-compose__input {
   width: 100%; height: 40px; min-height: 40px; max-height: 120px;
-  padding: 8px 38px 8px 12px; border: 0; border-radius: 6px;
-  background: var(--surface); color: var(--text); resize: none;
+  padding: 8px 38px 8px 12px; border: 0; border-radius: 8px;
+  background: var(--bg-subtle, #f5f6f8); color: var(--text); resize: none;
   font-family: inherit; font-size: calc(16px * var(--font-scale)); line-height: 1.4;
   outline: none; box-sizing: border-box; overflow-y: hidden;
   -webkit-appearance: none; appearance: none;
@@ -1326,13 +1334,13 @@ onUnmounted(() => {
   border: 0; background: transparent; color: var(--text-secondary); cursor: pointer;
 }
 .nc-compose__voice-pad {
-  flex: 1; height: 40px; min-width: 0; border: 0; border-radius: 6px;
-  background: var(--surface); color: var(--text); font-family: inherit;
+  flex: 1; height: 40px; min-width: 0; border: 0; border-radius: 8px;
+  background: var(--bg-subtle, #f5f6f8); color: var(--text); font-family: inherit;
   font-size: calc(16px * var(--font-scale)); cursor: pointer;
   -webkit-touch-callout: none; user-select: none;
 }
 .nc-compose__send {
-  flex: none; height: 40px; min-height: 40px; padding: 0 14px; border: 0; border-radius: 6px;
+  flex: none; height: 38px; min-height: 38px; padding: 0 14px; border: 0; border-radius: 8px;
   background: var(--success); color: var(--on-primary);
   font-family: inherit; font-size: calc(14px * var(--font-scale)); font-weight: 600;
   line-height: 1; white-space: nowrap; cursor: pointer;
@@ -1369,13 +1377,14 @@ onUnmounted(() => {
 .nc-attachment-empty { display: inline-block; padding: 10px 14px; }
 /* ===== P2-B：微信气泡口径（颜色/圆角/尖角） ===== */
 .nc-page--chat .nc-bubble {
-  background: #fff; border: 1px solid #e5e5e5; color: #191919;
-  border-radius: 5px; box-shadow: none;
-  font-size: calc(15px * var(--font-scale)); line-height: 1.6;
+  background: #fff; border: 0; color: #111318;
+  border-radius: 8px; box-shadow: none;
+  padding: 9px 12px;
+  font-size: calc(15px * var(--font-scale)); line-height: 1.5;
 }
 .nc-page--chat .nc-msg--self .nc-bubble {
-  background: #2f6fed; border-color: #2f6fed; color: #ffffff;
-  box-shadow: none;
+  background: #2f6fed; border: 0; color: #ffffff;
+  border-radius: 8px; box-shadow: none;
 }
 .nc-page--chat .nc-bubble:not(.nc-bubble--image):not(.nc-bubble--emoji):not(.nc-bubble--recalled)::after {
   content: ''; display: block; position: absolute; top: 12px;
@@ -1389,7 +1398,7 @@ onUnmounted(() => {
 }
 .nc-page--chat .nc-bubble.nc-bubble--image,
 .nc-page--chat .nc-msg--self .nc-bubble.nc-bubble--image {
-  padding: 0; background: transparent; border: 0; border-radius: 5px; box-shadow: none;
+  padding: 0; background: transparent; border: 0; border-radius: 8px; box-shadow: none;
 }
 .nc-page--chat .nc-bubble.nc-bubble--image::after,
 .nc-page--chat .nc-bubble.nc-bubble--emoji::after,

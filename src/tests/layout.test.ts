@@ -2,6 +2,8 @@
 // 批次 4 三端布局契约：断点、统一入口、12 个高频族的列表/资料栏归属、壳尺寸红线。
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
+import { zhCN } from '../i18n/locales/zh-CN'
+import { en } from '../i18n/locales/en'
 import { mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import AppDetailPane from '../layouts/AppDetailPane.vue'
@@ -252,17 +254,22 @@ describe('50 个 UI 族 · 全部进三端壳', () => {
   })
 })
 
-describe('底部导航文案（#973）', () => {
-  it('手机底部 Tab 为 消息 / 通讯录 / 发现 / 我（圈子改名发现）；平板/PC 导轨同步', () => {
+describe('底部导航文案（#973 / 0.8.21 走 i18n）', () => {
+  it('手机底部 Tab 为 消息 / 通讯录 / 发现 / 我（词条化，三端一致，发现用指南针图标）', () => {
     const src = readFileSync('src/layouts/AppMainLayout.vue', 'utf8')
     const m = src.match(/const tabs = \[([\s\S]*?)\] as const/)
     expect(m).toBeTruthy()
-    for (const s of ["label: '消息'", "label: '通讯录'", "label: '发现'", "label: '我'"]) expect(m![1]).toContain(s)
-    expect(m![1]).not.toContain("label: '圈子'")
+    for (const s of ["labelKey: 'nav.messages'", "labelKey: 'nav.contacts'", "labelKey: 'nav.discover'", "labelKey: 'nav.me'"]) expect(m![1]).toContain(s)
+    expect(m![1]).not.toContain("nav.circle")
     const quick = src.match(/const quickTabs = \[([\s\S]*?)\] as const/)
-    expect(quick![1]).toContain("label: '发现'")
+    expect(quick![1]).toContain("labelKey: 'nav.discover'")
+    expect(quick![1]).toContain("icon: 'compass'")
     const rail = readFileSync('src/layouts/AppSideNav.vue', 'utf8')
-    expect(rail).toContain("label: '发现'")
-    expect(rail).not.toContain("label: '圈子'")
+    expect(rail).toContain("labelKey: 'nav.discover'")
+    expect(rail).toContain("icon: 'compass'")
+    expect(rail).not.toContain("labelKey: 'nav.circle'")
+    // 词条真值：中文 发现；英文 Discover
+    expect(zhCN['nav.discover']).toBe('发现')
+    expect(en['nav.discover']).toBe('Discover')
   })
 })

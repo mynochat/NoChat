@@ -4,10 +4,15 @@ import { readFileSync } from 'node:fs'
 // #1044 微信式发现页：/circle 是干净的「发现」入口列表（圈子/视频号/遇见），不再把图标群+视频号 banner 堆进 feed。
 describe('发现页（#1044）', () => {
   const d = readFileSync('src/views/DiscoverView.vue', 'utf8')
-  it('发现页是微信式入口列表：圈子→/circle/feed、视频号→/v、遇见→/meet', () => {
-    expect(d).toContain("path: '/circle/feed', label: '圈子'")
-    expect(d).toContain("path: '/v', label: '视频号'")
-    expect(d).toContain("path: '/meet', label: '遇见'")
+  it('发现页按 FigCraft NC-V2-001 五入口：圈子/视频号/扫一扫/搜一搜/遇见（词条化）', () => {
+    for (const p of ["path: '/circle/feed'", "path: '/v'", "path: '/add-friend/scan'", "path: '/search'", "path: '/meet'"]) {
+      expect(d).toContain(p)
+    }
+    expect(d).toContain("t('discover.friends')")
+    expect(d).toContain("t('discover.scan')")
+    expect(d).toContain("t('discover.search')")
+    expect(d).toContain("t('discover.meet')")
+    expect(d).toContain("t('nav.discover')")
     expect(d).toContain('discover__head')
   })
   it('圈子 feed 页去掉顶部图标群与视频号 banner，只留返回+标题+发布', () => {
@@ -34,7 +39,7 @@ describe('发现页（#1044）', () => {
     expect(c).toContain('class="c-cover__img"')
   })
   it('#1055 扫一扫进发现、我里的遇见移除、通知/互助默认开', () => {
-    expect(d).toContain("path: '/add-friend/scan', label: '扫一扫'")
+    expect(d).toContain("path: '/add-friend/scan'")
     const me = readFileSync('src/views/MeView.vue', 'utf8')
     expect(me).not.toContain('@click="openMeet"')
     const app = readFileSync('src/App.vue', 'utf8')

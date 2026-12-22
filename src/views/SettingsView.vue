@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import NcIcon from '../components/NcIcon.vue'
-// 设置页：语言 / 字体大小 / 外观的唯一入口；账号、设备、通知、网络、翻译与关于统一收敛在此。
+// 设置区（嵌入「我」页）：设置工具 + 更多设置；关于由我页统一承载。
+// 语言 / 字体大小 / 外观 / 通知 / 网络 / 翻译 / 账号与设备全部平铺可见，不折叠。
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '../stores/app'
@@ -14,6 +15,7 @@ import {
   type Lang,
 } from '../core/translate'
 import { useTranslatePrefs } from '../composables/useTranslatePrefs'
+import type { Locale, MessageKey } from '../i18n/types'
 
 const props = defineProps<{ embedded?: boolean }>()
 const router = useRouter()
@@ -23,7 +25,23 @@ const { autoTranslate, targetLang, setAutoTranslate, setTargetLang } = useTransl
 const isPhone = deviceType() === 'phone'
 const showLangPicker = ref(false)
 const themePref = ref<ThemePref>(getThemePref())
-const themeLabel = computed(() => themePref.value === 'dark' ? '深色' : themePref.value === 'light' ? '浅色' : '跟随系统')
+const themeLabel = computed(() => t(
+  themePref.value === 'dark' ? 'settings.theme.dark'
+    : themePref.value === 'light' ? 'settings.theme.light' : 'settings.theme.system',
+))
+
+const LOCALE_LABEL_KEYS: Record<Locale, MessageKey> = {
+  'zh-CN': 'settings.language.zhCN',
+  'zh-TW': 'settings.language.zhTW',
+  en: 'settings.language.en',
+  ja: 'settings.language.ja',
+  ko: 'settings.language.ko',
+  fr: 'settings.language.fr',
+  es: 'settings.language.es',
+  de: 'settings.language.de',
+  ru: 'settings.language.ru',
+  pt: 'settings.language.pt',
+}
 
 const notifyOn = ref(typeof Notification !== 'undefined' && Notification.permission === 'granted')
 const notifyBusy = ref(false)
@@ -45,9 +63,7 @@ const relayStatusText = computed(() => {
   return t('network.status.offline')
 })
 
-const localeLabel = computed(() =>
-  t(locale.value === 'en' ? 'settings.language.en' : 'settings.language.zhCN'),
-)
+const localeLabel = computed(() => t(LOCALE_LABEL_KEYS[locale.value] || 'settings.language.en'))
 const targetLangLabel = computed(() => targetLang.value)
 const fontScaleLabel = computed(() => t(`settings.font.level.${store.fontScale}`))
 
@@ -142,65 +158,36 @@ onUnmounted(() => { if (relayTimer) clearInterval(relayTimer) })
     </header>
 
     <div :class="props.embedded ? 's-body s-body--embedded' : 'nc-page__body nc-page__scroll s-body'">
-      <div class="nc-section-label">通用/外观</div>
+      <div class="nc-section-label">{{ t('me.sec.tools') }}</div>
       <div class="nc-cellgrp">
+        <div class="nc-cell nc-cell--switch">
+          <NcIcon class="nc-cell__ico" name="bell" :size="20" />
+          <span class="nc-cell__label">{{ t('me.notify.title') }}</span>
+          <label class="nc-switch" @click.stop>
+            <input type="checkbox" :checked="notifyOn" :disabled="notifyBusy" :aria-label="t('me.notify.title')" @change="toggleNotify" />
+            <span class="nc-switch__track"></span>
+          </label>
+        </div>
+        <div v-if="isPhone" class="nc-cell" role="button" tabindex="0" @click="router.push('/add-friend/scan')">
+          <NcIcon class="nc-cell__ico" name="scan-line" :size="20" />
+          <span class="nc-cell__label">{{ t('discover.scan') }}</span>
+          <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
+        </div>
+        <div class="nc-cell" role="button" tabindex="0" @click="router.push('/settings/appearance')">
+          <NcIcon class="nc-cell__ico" name="sun" :size="20" />
+          <span class="nc-cell__label">{{ t('me.theme.title') }}</span>
+          <span class="nc-cell__value">{{ themeLabel }}</span>
+          <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
+        </div>
         <div class="nc-cell" role="button" tabindex="0" @click="router.push('/settings/language')">
           <NcIcon class="nc-cell__ico" name="message-square" :size="20" />
           <span class="nc-cell__label">{{ t('settings.language') }}</span>
           <span class="nc-cell__value">{{ localeLabel }}</span>
           <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
         </div>
-        <div class="nc-cell" role="button" tabindex="0" @click="router.push('/settings/font')">
-          <NcIcon class="nc-cell__ico" name="file" :size="20" />
-          <span class="nc-cell__label">{{ t('settings.fontSize') }}</span>
-          <span class="nc-cell__value">{{ fontScaleLabel }}</span>
-          <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
-        </div>
-        <div class="nc-cell" role="button" tabindex="0" @click="router.push('/settings/appearance')">
-          <NcIcon class="nc-cell__ico" name="settings" :size="20" />
-          <span class="nc-cell__label">{{ t('aria.appearance') }}</span>
-          <span class="nc-cell__value">{{ themeLabel }}</span>
-          <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
-        </div>
-      </div>
-
-      <div class="nc-section-label">账号与设备</div>
-      <div class="nc-cellgrp">
-        <div class="nc-cell" role="button" tabindex="0" @click="router.push('/account/security')">
-          <NcIcon class="nc-cell__ico" name="lock" :size="20" />
-          <span class="nc-cell__label">账号与安全</span>
-          <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
-        </div>
-        <div class="nc-cell" role="button" tabindex="0" @click="router.push('/privacy')">
-          <NcIcon class="nc-cell__ico" name="shield" :size="20" />
-          <span class="nc-cell__label">隐私</span>
-          <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
-        </div>
-        <div class="nc-cell" role="button" tabindex="0" @click="router.push('/devices')">
-          <NcIcon class="nc-cell__ico" name="phone-device" :size="20" />
-          <span class="nc-cell__label">我的设备</span>
-          <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
-        </div>
-        <div v-if="isPhone" class="nc-cell" role="button" tabindex="0" @click="router.push('/add-friend/scan')">
-          <NcIcon class="nc-cell__ico" name="scan-line" :size="20" />
-          <span class="nc-cell__label">{{ t('aria.scan') }}</span>
-          <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
-        </div>
-      </div>
-
-      <div class="nc-section-label">通知与网络</div>
-      <div class="nc-cellgrp">
-        <div class="nc-cell nc-cell--switch">
-          <NcIcon class="nc-cell__ico" name="bell" :size="20" />
-          <span class="nc-cell__label">{{ t('settings.notifications') }}</span>
-          <label class="nc-switch" @click.stop>
-            <input type="checkbox" :checked="notifyOn" :disabled="notifyBusy" @change="toggleNotify" />
-            <span class="nc-switch__track"></span>
-          </label>
-        </div>
         <div class="nc-cell" role="button" tabindex="0" @click="router.push('/settings/network')">
           <NcIcon class="nc-cell__ico" name="signal" :size="20" />
-          <span class="nc-cell__label">{{ t('network.status.label') }}</span>
+          <span class="nc-cell__label">{{ t('settings.relayStation') }}</span>
           <span class="nc-cell__value">
             <NcIcon v-if="relayStatus === 'connected'" name="check" :size="16" />
             <NcIcon v-else-if="relayStatus === 'connecting' || relayStatus === 'partial'" name="loader-circle" :size="16" />
@@ -211,8 +198,14 @@ onUnmounted(() => { if (relayTimer) clearInterval(relayTimer) })
         </div>
       </div>
 
-      <div class="nc-section-label">翻译</div>
+      <div class="nc-section-label">{{ t('me.sec.more') }}</div>
       <div class="nc-cellgrp">
+        <div class="nc-cell" role="button" tabindex="0" @click="router.push('/settings/font')">
+          <NcIcon class="nc-cell__ico" name="file" :size="20" />
+          <span class="nc-cell__label">{{ t('settings.fontSize') }}</span>
+          <span class="nc-cell__value">{{ fontScaleLabel }}</span>
+          <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
+        </div>
         <div class="nc-cell nc-cell--switch">
           <NcIcon class="nc-cell__ico" name="message-square" :size="20" />
           <span class="nc-cell__label">{{ t('chat.trans.title') }}</span>
@@ -222,7 +215,7 @@ onUnmounted(() => { if (relayTimer) clearInterval(relayTimer) })
           </label>
         </div>
         <div class="nc-cell" role="button" tabindex="0" @click="showLangPicker = !showLangPicker">
-          <NcIcon class="nc-cell__ico" name="file" :size="20" />
+          <NcIcon class="nc-cell__ico" name="link" :size="20" />
           <span class="nc-cell__label">{{ t('chat.trans.targetLang') }}</span>
           <span class="nc-cell__value">{{ targetLangLabel }}</span>
           <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
@@ -231,14 +224,19 @@ onUnmounted(() => { if (relayTimer) clearInterval(relayTimer) })
           <button v-for="l in SUPPORTED_LANGUAGES" :key="l" class="nc-lang-picker__item"
             :class="{ 'nc-lang-picker__item--on': targetLang === l }" @click="chooseLang(l)">{{ l }}</button>
         </div>
-      </div>
-
-      <div class="nc-section-label">关于</div>
-      <div class="nc-cellgrp">
-        <div class="nc-cell" role="button" tabindex="0" @click="router.push('/about')">
-          <NcIcon class="nc-cell__ico" name="info" :size="20" />
-          <span class="nc-cell__label">{{ t('settings.about') }}</span>
-          <span class="nc-cell__value">v{{ VERSION }}</span>
+        <div class="nc-cell" role="button" tabindex="0" @click="router.push('/account/security')">
+          <NcIcon class="nc-cell__ico" name="lock" :size="20" />
+          <span class="nc-cell__label">{{ t('settings.accountSecurity') }}</span>
+          <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
+        </div>
+        <div class="nc-cell" role="button" tabindex="0" @click="router.push('/privacy')">
+          <NcIcon class="nc-cell__ico" name="shield" :size="20" />
+          <span class="nc-cell__label">{{ t('settings.privacy') }}</span>
+          <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
+        </div>
+        <div class="nc-cell" role="button" tabindex="0" @click="router.push('/devices')">
+          <NcIcon class="nc-cell__ico" name="phone-device" :size="20" />
+          <span class="nc-cell__label">{{ t('settings.devices') }}</span>
           <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
         </div>
         <div class="nc-cell" role="button" tabindex="0" @click="router.push('/settings/clear-data')">
@@ -265,13 +263,13 @@ onUnmounted(() => { if (relayTimer) clearInterval(relayTimer) })
 </template>
 
 <style scoped>
-.s-body { padding: 16px; }
+.s-body { padding: 0 16px 8px; }
 .nc-page--embedded { display: block; background: transparent; }
 .s-body--embedded { padding: 0; overflow: visible; height: auto; max-height: none; -webkit-overflow-scrolling: auto; }
 .nc-header { min-height: 48px; background: var(--surface); border-bottom: 1px solid var(--row-line); }
 .nc-header__title { font-size: calc(17px * var(--font-scale)); font-weight: 600; color: var(--text); }
 .nc-icon-btn { min-width: 44px; min-height: 44px; color: var(--text); }
-.nc-section-label { margin: 16px 0 8px; font-size: calc(12px * var(--font-scale)); color: var(--text-secondary); }
+.nc-section-label { margin: 16px 0 8px; padding: 0 4px; font-size: calc(12px * var(--font-scale)); color: var(--text-secondary); }
 .nc-cellgrp { border-radius: 12px; overflow: hidden; }
 .nc-cell { min-height: 52px; font-size: calc(15px * var(--font-scale)); }
 .nc-cell__ico { color: var(--text-secondary); }

@@ -135,9 +135,11 @@ describe('页面审查 P0 第二批（B 假开关清零）', () => {
 
 describe('页面审查 P0 第二批（C 消费端越权拦截）', () => {
   it('PC/平板：/me、/me/qr 隐藏扫一扫入口，扫一扫页与找回页降级为「请在手机上操作」', () => {
-    const me = read('src/views/MeView.vue')
-    expect(me).toContain("deviceType() === 'phone'")
-    expect(me).toMatch(/v-if="isPhone"[^>]*@click="router\.push\('\/add-friend\/scan'\)"/)
+    const set = read('src/views/SettingsView.vue')
+    expect(set).toContain("deviceType() === 'phone'")
+    expect(set).toMatch(/v-if="isPhone"[^>]*@click="router\.push\('\/add-friend\/scan'\)"/)
+    // 0.8.21：我把扫一扫收进内嵌设置区，我页根级不再重复放
+    expect(read('src/views/MeView.vue')).not.toContain("router.push('/add-friend/scan')")
     const qr = read('src/views/MyQrView.vue')
     expect(qr).toContain("deviceType() === 'phone'")
     // #1093：页眉图标已去，扫一扫只保留页内入口（仍仅手机显示）

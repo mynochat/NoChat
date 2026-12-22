@@ -12,11 +12,13 @@ import AppListPane from './AppListPane.vue'
 import AppDetailPane from './AppDetailPane.vue'
 import { resolvePane, useLayout } from '../composables/useLayout'
 import { useAppStore } from '../stores/app'
+import { useI18n } from '../i18n/composables/useI18n'
 
 const route = useRoute()
 const router = useRouter()
 const { isPc, isTablet } = useLayout()
 const store = useAppStore()
+const { t } = useI18n()
 const totalUnread = computed(() => Object.values(store.unread || {}).reduce((n, v) => n + (Number(v) || 0), 0))
 function badgeText(n: number) { return n > 99 ? '99+' : String(n) }
 const pane = computed(() => resolvePane(route.path, !!route.query.c))
@@ -30,17 +32,17 @@ const routeTransitionName = computed(() => {
   return isIOS ? 'nc-route-ios' : 'nc-route-fade'
 })
 const quickTabs = [
-  { path: '/messages', label: '消息', key: 'messages', icon: 'message-square' },
-  { path: '/contacts', label: '通讯录', key: 'contacts', icon: 'users' },
-  { path: '/circle', label: '发现', key: 'circles', icon: 'circle' },
-  { path: '/me', label: '我', key: 'me', icon: 'user' },
+  { path: '/messages', labelKey: 'nav.messages', key: 'messages', icon: 'message-square' },
+  { path: '/contacts', labelKey: 'nav.contacts', key: 'contacts', icon: 'users' },
+  { path: '/circle', labelKey: 'nav.discover', key: 'circles', icon: 'compass' },
+  { path: '/me', labelKey: 'nav.me', key: 'me', icon: 'user' },
 ] as const
 
 const tabs = [
-  { path: '/messages', label: '消息', key: 'messages' },
-  { path: '/contacts', label: '通讯录', key: 'contacts' },
-  { path: '/circle', label: '发现', key: 'circles' },
-  { path: '/me', label: '我', key: 'me' },
+  { path: '/messages', labelKey: 'nav.messages', key: 'messages' },
+  { path: '/contacts', labelKey: 'nav.contacts', key: 'contacts' },
+  { path: '/circle', labelKey: 'nav.discover', key: 'circles' },
+  { path: '/me', labelKey: 'nav.me', key: 'me' },
 ] as const
 
 // 只有四个根栏目显示底部 TabBar；会话与二/三级页一律隐藏（route.meta.tab 可显式声明根栏目）
@@ -69,7 +71,7 @@ function goTab(path: string) {
     <template #top>
       <nav class="nc-tab-quick" aria-label="平板主导航">
         <button v-for="item in quickTabs" :key="item.path" type="button" class="nc-tab-quick__btn"
-          :class="{ 'is-on': quickActive(item.key) }" :aria-label="item.label" :title="item.label" @click="goTab(item.path)">
+          :class="{ 'is-on': quickActive(item.key) }" :aria-label="t(item.labelKey)" :title="t(item.labelKey)" @click="goTab(item.path)">
           <NcIcon :name="item.icon" :size="18" />
           <span v-if="item.key === 'messages' && totalUnread" class="nc-badge nc-tab-quick__badge">{{ badgeText(totalUnread) }}</span>
         </button>
@@ -89,13 +91,13 @@ function goTab(path: string) {
     <Transition :name="routeTransitionName" mode="out-in"><AppDetailPane :key="routeKey" /></Transition>
     <nav v-if="!hideTabbar" class="nc-tabbar">
       <button v-for="tab in tabs" :key="tab.path" type="button" class="nc-tab"
-        :class="{ 'nc-tab--active': tabActive(tab.key) }" :aria-label="tab.label" @click="goTab(tab.path)">
+        :class="{ 'nc-tab--active': tabActive(tab.key) }" :aria-label="t(tab.labelKey)" @click="goTab(tab.path)">
         <NcIcon v-if="tab.key === 'messages'" name="message-square" :size="22" class="nc-tab__icon" />
         <NcIcon v-else-if="tab.key === 'contacts'" name="users" :size="22" class="nc-tab__icon" />
-        <NcIcon v-else-if="tab.key === 'circles'" name="circle" :size="22" class="nc-tab__icon" />
+        <NcIcon v-else-if="tab.key === 'circles'" name="compass" :size="22" class="nc-tab__icon" />
         <NcIcon v-else name="user" :size="22" class="nc-tab__icon" />
         <span v-if="tab.key === 'messages' && totalUnread" class="nc-badge nc-tab__badge">{{ badgeText(totalUnread) }}</span>
-        <span>{{ tab.label }}</span>
+        <span>{{ t(tab.labelKey) }}</span>
       </button>
     </nav>
   </div>

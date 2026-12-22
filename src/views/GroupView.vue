@@ -13,6 +13,7 @@ import { compressImage } from '../core/image'
 import { getGroupRoles, requestGroupJoin, type GroupRoles, type GroupInviteInfo } from '../core/group'
 import type { Message, Contact, LocationPayload } from '../core/types'
 import { useI18n } from '../i18n/composables/useI18n'
+import { getConversationPref, setConversationPref } from '../core/conversation-prefs'
 
 const store = useAppStore()
 const route = useRoute()
@@ -40,6 +41,7 @@ const showTools = ref(false)
 const toolPage = ref(0)
 const voiceMode = ref(false)
 const showManage = ref(false)
+const groupPrefs = ref<{ pinned?: boolean; muted?: boolean }>({})
 const showEntries = ref(false) // W3：群聊页四入口菜单（资料/公告/成员/管理）
 const showInvite = ref(false)
 const toast = ref('')
@@ -77,6 +79,19 @@ const editingAnn = ref(false)
 const annDraft = ref('')
 
 function flash(msg: string) { toast.value = msg; setTimeout(() => (toast.value = ''), 3000) }
+async function loadGroupPrefs() { groupPrefs.value = await getConversationPref(gid.value) }
+async function toggleMute() {
+  const muted = !groupPrefs.value.muted
+  await setConversationPref(gid.value, { muted })
+  groupPrefs.value = { ...groupPrefs.value, muted }
+  flash(t(muted ? 'chatDetail.muteOn' : 'chatDetail.muteOff'))
+}
+async function togglePin() {
+  const pinned = !groupPrefs.value.pinned
+  await setConversationPref(gid.value, { pinned })
+  groupPrefs.value = { ...groupPrefs.value, pinned }
+  flash(t(pinned ? 'chatDetail.pinOn' : 'chatDetail.pinOff'))
+}
 // W2 群昵称真源：IndexedDB group.members[].groupNick（core/group.ts setGroupNick 写入）。
 // Member 类型未声明该字段，用局部类型转换读取；群昵称优先于通讯录名。
 function groupNickOf(pub: string): string {
@@ -488,6 +503,7 @@ onMounted(async () => {
   const applying = await handleJoinFromScan()
   if (applying) return
   await loadRoles()
+  await loadGroupPrefs()
   await store.loadMessages(gid.value)
   await scrollBottom(true)
   await nextTick()
@@ -521,18 +537,18 @@ onUnmounted(() => {
     </div>
   </section>
   <section v-else class="nc-page nc-page--chat">
-    <header class="nc-header">
+    <header class="nc-header nc-header--group">
       <button class="nc-icon-btn" aria-label="返回" @click="router.back()">
         <NcIcon name="arrow-left" :size="20" />
       </button>
       <div class="nc-u-clickable-title" @click="showManage = true">
-        <div class="nc-header__title">{{ groupName }} <span class="nc-header__sub">{{ t('group.memberCount', { count: memberCount }) }}</span></div>
+        <div class="g-head__name">{{ groupName }}</div>
+        <div class="g-head__sub">{{ t('group.memberCount', { count: memberCount }) }} · {{ t('about.e2ee') }}</div>
       </div>
       <div class="nc-header__actions">
-        <button type="button" class="nc-icon-btn" :aria-label="t('group.manage.title')" @click="showManage = true"><NcIcon name="more-horizontal" :size="22" /></button>
+        <button type="button" class="nc-icon-btn" :aria-label="t('group.settings.title')" @click="showManage = true"><NcIcon name="more-horizontal" :size="22" /></button>
       </div>
     </header>
-
     <div ref="listEl" class="nc-chat__messages" @scroll.passive="onListScroll">
       <div v-if="chatTimeLabel" class="nc-chat__time">{{ chatTimeLabel }}</div>
       <NcEmptyState
@@ -543,7 +559,6 @@ onUnmounted(() => {
         @action="showInvite = true"
       />
       <div v-for="m in store.messages" :key="m.id" class="nc-msg" :class="{ 'nc-msg--self': m.from === store.myPub }">
-        <span class="nc-avatar nc-avatar--sm">{{ memberName(m.from).slice(0,1) }}</span>
         <div class="nc-msg__body">
           <div v-if="m.from !== store.myPub" class="nc-msg__sender">{{ memberName(m.from) }}</div>
           <button v-if="m.location" type="button" class="nc-bubble nc-location" @click="openLocation(m.location)">
@@ -598,8 +613,7 @@ onUnmounted(() => {
           <NcIcon name="plus" :size="22" />
         </button>
         <button v-if="draft.trim()" class="nc-compose__send" :disabled="sending" @click="sendText">{{ t('chat.send') }}</button>
-      </div>
-      <div v-if="showTools" class="nc-compose__tools">
+      </div>      <div v-if="showTools" class="nc-compose__tools">
         <div class="nc-compose__pages">
           <div v-show="toolPage === 0" class="nc-compose__grid">
             <label class="nc-compose__tool nc-u-cursor">
@@ -644,46 +658,23 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <!-- 群管理抽屉 -->
+    <!-- 群聊设置：NC-227/228 微信式八宫格 -->
     <div v-if="showManage" class="nc-overlay" @click.self="showManage = false">
-      <div class="nc-sheet">
-        <div class="nc-sheet__title">{{ t('group.manage.title') }}</div>
-        <p class="nc-hint nc-u-hint-flush nc-u-mb-3">{{ manageHint }}</p>
-        <div class="nc-group-settings">
-          <div v-if="!editingName" class="nc-list-item nc-list-item--compact" @click="startEditName">
-            <div class="nc-list-item__body"><div class="nc-list-item__title">{{ t('group.chat.nameLabel') }}</div><div class="nc-list-item__desc">{{ groupName }}</div></div>
-            <span class="nc-u-clickable-text">{{ t('common.modify') }}</span>
-          </div>
-          <div v-else class="nc-group-edit">
-            <input v-model="nameDraft" class="nc-input" maxlength="40" :placeholder="t('group.chat.nameLabel')" />
-            <button class="nc-btn nc-btn--primary nc-btn--sm" @click="saveName">{{ t('common.save') }}</button>
-          </div>
-          <div v-if="!editingAnn" class="nc-list-item nc-list-item--compact" @click="startEditAnn">
-            <div class="nc-list-item__body"><div class="nc-list-item__title">{{ t('group.notice') }}</div><div class="nc-list-item__desc">{{ announcement || t('group.chat.noticeUnset') }}</div></div>
-            <span class="nc-u-clickable-text">{{ t('common.modify') }}</span>
-          </div>
-          <div v-else class="nc-group-edit">
-            <textarea v-model="annDraft" class="nc-input" rows="2" maxlength="300" :placeholder="t('group.chat.noticePlaceholder')" />
-            <button class="nc-btn nc-btn--primary nc-btn--sm" @click="saveAnn">{{ t('common.save') }}</button>
-          </div>
-        </div>
-        <div class="nc-sheet__title nc-u-mt-3">{{ t('group.chat.memberSection', { count: memberCount }) }}</div>
-        <ul class="nc-list nc-list--bordered">
-          <li v-for="m in group?.members || []" :key="m.pubkey" class="nc-list-item nc-list-item--compact">
-            <span class="nc-avatar nc-avatar--sm">{{ memberName(m.pubkey).slice(0,1) }}</span>
-            <div class="nc-list-item__body"><div class="nc-list-item__title">{{ memberName(m.pubkey) }}</div></div>
-            <button v-if="canKick(m.pubkey)" class="nc-btn nc-btn--danger nc-btn--sm" @click="kick(m.pubkey)">{{ t('group.chat.kickButton') }}</button>
-          </li>
-        </ul>
-        <div class="nc-btn-stack">
-          <button class="nc-btn nc-btn--primary nc-btn--block" @click="showManage=false;showInvite=true">{{ t('group.chat.inviteShort') }}</button>
-          <button class="nc-btn nc-btn--ghost nc-btn--block" @click="rotateKey">{{ t('group.chat.rotateKey') }}</button>
-          <button class="nc-btn nc-btn--danger nc-btn--block" @click="leave">{{ t('group.chat.leave') }}</button>
-          <button class="nc-btn nc-btn--ghost nc-btn--block" @click="showManage=false">{{ t('common.close') }}</button>
+      <div class="g-sheet">
+        <div class="g-sheet__grab" aria-hidden="true"></div>
+        <div class="g-sheet__title">{{ t('group.settings.title') }}</div>
+        <div class="g-sheet__grid">
+          <button type="button" class="g-sheet__item" @click="showManage=false; go('notice')"><span class="g-sheet__ico"><NcIcon name="clipboard" :size="20" /></span><span>{{ t('group.notice') }}</span></button>
+          <button type="button" class="g-sheet__item" @click="showManage=false; go('nickname')"><span class="g-sheet__ico"><NcIcon name="user" :size="20" /></span><span>{{ t('group.myNickname') }}</span></button>
+          <button type="button" class="g-sheet__item" @click="toggleMute"><span class="g-sheet__ico"><NcIcon name="bell" :size="20" /></span><span>{{ t('group.mute') }}</span></button>
+          <button type="button" class="g-sheet__item" @click="togglePin"><span class="g-sheet__ico"><NcIcon name="star" :size="20" /></span><span>{{ t('group.pinned') }}</span></button>
+          <button type="button" class="g-sheet__item" @click="showManage=false; go('members')"><span class="g-sheet__ico"><NcIcon name="users" :size="20" /></span><span>{{ t('group.members') }}</span></button>
+          <button type="button" class="g-sheet__item" @click="showManage=false; showInvite=true"><span class="g-sheet__ico"><NcIcon name="user-plus" :size="20" /></span><span>{{ t('group.chat.inviteShort') }}</span></button>
+          <button type="button" class="g-sheet__item" @click="showManage=false; go('qr')"><span class="g-sheet__ico"><NcIcon name="qr-code" :size="20" /></span><span>{{ t('group.qrCode') }}</span></button>
+          <button type="button" class="g-sheet__item g-sheet__item--danger" @click="showManage=false; leave()"><span class="g-sheet__ico"><NcIcon name="trash" :size="20" /></span><span>{{ t('group.leave.confirm') }}</span></button>
         </div>
       </div>
     </div>
-
     <!-- W3：群聊页四入口（群资料/群公告/群成员/群管理），统一跳 /group/:gid/* -->
     <div v-if="showEntries" class="nc-overlay" @click.self="showEntries = false">
       <div class="nc-sheet">
@@ -820,7 +811,37 @@ onUnmounted(() => {
 .nc-location__name { font-size: calc(14px * var(--font-scale)); font-weight: 600; line-height: 1.35; }
 .nc-location__coord { font-size: calc(11px * var(--font-scale)); opacity: .72; }
 .nc-page--chat .nc-bubble.nc-location::after { display: none; }
+/* NC-227/228 群聊主态：按 FigCraft 节点 1:1 对齐 */
+.nc-page--chat .nc-header--group { min-height: 56px; padding: 0 11px; background: #EDEDED; border-bottom-color: #E5E5E5; }
+.nc-page--chat .nc-header--group .nc-icon-btn { width: 34px; min-width: 34px; padding: 0; color: #111318; }
+.nc-page--chat .nc-header--group .nc-u-clickable-title { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; flex: 1; }
+.g-head__name { font-size: 16px; line-height: 21px; font-weight: 600; color: #111318; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.g-head__sub { font-size: 11px; line-height: 15px; color: #5F6772; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nc-page--chat .nc-chat__messages { background: #EDEDED; padding: 12px 16px; gap: 14px; }
+.nc-page--chat .nc-msg { gap: 0; align-items: flex-start; }
+.nc-page--chat .nc-msg__body { max-width: 219px; width: 100%; }
+.nc-page--chat .nc-msg--self .nc-msg__body { align-items: flex-end; }
+.nc-page--chat .nc-msg__sender { font-size: 11px; line-height: 15px; color: #5F6772; margin: 0 0 6px; }
+.nc-page--chat .nc-bubble { width: fit-content; max-width: 100%; padding: 10px 12px; border: 0; border-radius: 8px; background: #FFFFFF; color: #111318; box-shadow: none; font-size: 14px; line-height: 18px; }
+.nc-page--chat .nc-msg--self .nc-bubble { background: #2F6FED; color: #FFFFFF; border-radius: 8px; }
+.nc-page--chat .nc-bubble::after { display: block !important; content: ''; position: absolute; top: 12px; left: -8px; width: 0; height: 0; border-top: 6px solid transparent; border-bottom: 6px solid transparent; border-right: 9px solid #FFFFFF; }
+.nc-page--chat .nc-msg--self .nc-bubble::after { left: auto; right: -8px; border-right: 0; border-left: 9px solid #2F6FED; }
+.nc-page--chat .nc-bubble.nc-bubble--image, .nc-page--chat .nc-bubble.nc-bubble--emoji { background: transparent; }
+.nc-page--chat .nc-bubble.nc-bubble--image::after, .nc-page--chat .nc-bubble.nc-bubble--emoji::after { display: none !important; }
+.nc-page--chat .nc-compose { background: #FFFFFF; padding: 8px 15px calc(var(--safe-bottom) + 8px); }
+.nc-page--chat .nc-compose__row { gap: 8px; }
+.nc-page--chat .nc-compose__input { background: #F5F6F8; border-radius: 8px; padding-right: 38px; }
+.nc-page--chat .nc-compose__send { width: 44px; height: 36px; min-height: 36px; padding: 0; border-radius: 18px; background: #2F6FED; display: grid; place-items: center; }
+.nc-page--chat .nc-compose__send:disabled { opacity: .45; }
+.g-sheet { position: absolute; left: 0; right: 0; bottom: 0; width: min(390px, 100vw); min-height: 392px; margin: 0 auto; padding: 10px 20px 24px; border-radius: 14px 14px 0 0; background: #FFFFFF; box-shadow: 0 -8px 30px rgba(0,0,0,.12); }
+.g-sheet__grab { width: 36px; height: 4px; margin: 0 auto 14px; border-radius: 2px; background: #E5E5E5; }
+.g-sheet__title { height: 21px; margin: 0 0 11px; font-size: 16px; line-height: 21px; font-weight: 600; color: #111318; }
+.g-sheet__grid { display: grid; grid-template-columns: repeat(4, 1fr); column-gap: 10px; row-gap: 10px; }
+.g-sheet__item { min-width: 0; height: 70px; padding: 0; border: 0; border-radius: 8px; background: #EDEDED; color: #111318; font-family: inherit; font-size: 11px; line-height: 15px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; cursor: pointer; }
+.g-sheet__item--danger { color: #E5484D; }
+.g-sheet__ico { width: 20px; height: 20px; display: grid; place-items: center; }
 </style>
+
 
 
 

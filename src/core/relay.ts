@@ -489,7 +489,7 @@ export class RelayClient {
     const recipients = [this.myPub, ...this.extraRecipients].filter(Boolean)
     const filters: any[] = []
     if (recipients.length) filters.push({ [tagFilter(TAGS.recipient)]: recipients, since: this.since })
-    filters.push({ kinds: [EVENT_KIND.GROUP], since: this.since })
+    filters.push({ kinds: [EVENT_KIND.GROUP, EVENT_KIND.GROUP_META, EVENT_KIND.GROUP_NICK, EVENT_KIND.GROUP_DISMISS, EVENT_KIND.GROUP_JOIN_REQUEST, EVENT_KIND.GROUP_JOIN_DECIDE], since: this.since })
     if (this.authors.length) filters.push({ authors: this.authors, kinds: [EVENT_KIND.PROFILE], since: this.since })
     if (this.areas.length) filters.push({
       kinds: [EVENT_KIND.AREA_CARD, EVENT_KIND.AREA_REVOKE],
@@ -762,7 +762,7 @@ export class RelayClient {
     const recipients = [this.myPub].filter(Boolean)
     const filters: any[] = []
     if (recipients.length) filters.push({ [tagFilter(TAGS.recipient)]: recipients, since })
-    filters.push({ kinds: [EVENT_KIND.GROUP], since })
+    filters.push({ kinds: [EVENT_KIND.GROUP, EVENT_KIND.GROUP_META, EVENT_KIND.GROUP_NICK, EVENT_KIND.GROUP_DISMISS, EVENT_KIND.GROUP_JOIN_REQUEST, EVENT_KIND.GROUP_JOIN_DECIDE], since })
     if (this.authors.length) filters.push({ authors: this.authors, kinds: [EVENT_KIND.PROFILE], since })
     const req = JSON.stringify(['REQ', 'nochat-backfill', ...filters])
     for (const ws of this.sockets.values()) {
@@ -923,6 +923,7 @@ export class RelayClient {
 }
 
 export const relay = new RelayClient()
+
 
 
 
