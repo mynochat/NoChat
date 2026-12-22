@@ -1556,6 +1556,18 @@ export const zhTW = {
   'settings.accountSecurity': '帳號與安全',
   'settings.privacy': '隱私',
   'settings.devices': '我的裝置',
+  'me.sec.friends': '朋友',
+  'aside.title': '聊天資訊',
+  'aside.selfOnly': '僅本機可見',
+  'aside.localOnly': '僅本機儲存',
+  'aside.callSelf': '不能和自己通話',
+  'aside.noProfile': '沒有可查看的資料',
+  'aside.session': '會話',
+  'aside.friendsNone': '暫時沒有共同好友',
+  'aside.people': '{n} 人：',
+  'aside.friend': '好友',
+  'aside.voice': '語音',
+  'aside.video': '視訊',
 } satisfies Record<MessageKey, string>
 
 

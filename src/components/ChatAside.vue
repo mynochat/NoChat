@@ -11,27 +11,34 @@ import type { Contact } from '../core/types'
 const route = useRoute()
 const router = useRouter()
 const store = useAppStore()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 const PREFS_KEY = 'nochat-chat-prefs'
 interface ChatPrefs { mute: boolean; pinned: boolean }
 
-const id = computed(() => String(route.params.convId || ''))
+// 群聊路由参数是 :gid（/group/:gid），单聊是 :convId —— 两边都要认，否则群聊资料栏会显示成「未命名好友」
+const id = computed(() => String(route.params.convId || route.params.gid || ''))
 const isSelf = computed(() => id.value === store.SELF_CONV)
 const isGroup = computed(() => store.groupList.some(g => g.id === id.value))
 const peer = computed(() => store.contactList.find(c => c.pubkey === id.value) || null)
 const group = computed(() => store.groupList.find(g => g.id === id.value) || null)
 
 const name = computed(() => {
-  if (isSelf.value) return '多端传输助手'
-  if (isGroup.value) return group.value?.name || '群聊'
-  return peer.value ? (peer.value.remark || peer.value.profile?.displayName || '未命名好友') : '未命名好友'
+  if (isSelf.value) return t('home.self')
+  if (isGroup.value) return group.value?.name || t('contacts.groups')
+  return peer.value ? (peer.value.remark || peer.value.profile?.displayName || t('common.unnamedFriend')) : t('common.unnamedFriend')
 })
 const avatar = computed(() => peer.value?.profile?.avatar || '')
 const subtitle = computed(() => {
-  if (isSelf.value) return '仅本机可见'
-  if (isGroup.value) return `${group.value?.members.length || 0} 位成员 · 端到端加密`
-  return '端到端加密 · 仅本机保存'
+  if (isSelf.value) return t('aside.selfOnly')
+  if (isGroup.value) return `${t('group.memberCount', { count: group.value?.members.length || 0 })} · ${t('about.e2ee')}`
+  return `${t('about.e2ee')} · ${t('aside.localOnly')}`
+})
+const listSep = computed(() => (locale.value === 'en' ? ', ' : '、'))
+const mutualLine = computed(() => {
+  if (!mutuals.value.length) return t('aside.friendsNone')
+  const names = mutuals.value.slice(0, 3).map(m => m.remark || m.profile?.displayName || t('aside.friend')).join(listSep.value)
+  return t('aside.people', { n: mutuals.value.length }) + names
 })
 
 const mutuals = ref<Contact[]>([])
@@ -64,9 +71,9 @@ function toggleMute() { savePrefs({ ...prefs.value, mute: !prefs.value.mute }) }
 function togglePinned() { savePrefs({ ...prefs.value, pinned: !prefs.value.pinned }) }
 
 function call(video: boolean) {
-  if (isSelf.value) { flash('不能和自己通话'); return }
-  if (isGroup.value) { flash('群聊暂不支持通话'); return }
-  if (!peer.value) { flash('对方不在通讯录'); return }
+  if (isSelf.value) { flash(t('aside.callSelf')); return }
+  if (isGroup.value) { flash(t('chatDetail.groupNoCall')); return }
+  if (!peer.value) { flash(t('chatDetail.notInContacts')); return }
   router.push(`/call/${id.value}${video ? '?video=1' : ''}`)
 }
 
@@ -75,7 +82,7 @@ function openSearch() { router.push('/search') }
 function openPeer() {
   if (isGroup.value) { router.push(`/group/${id.value}/info`); return }
   if (peer.value) { router.push(`/contacts/${peer.value.pubkey}`); return }
-  flash('没有可查看的资料')
+  flash(t('aside.noProfile'))
 }
 
 async function load() {
@@ -91,7 +98,7 @@ watch(id, load)
 
 <template>
   <div class="nc-aside">
-    <header class="nc-aside__head">聊天信息</header>
+    <header class="nc-aside__head">{{ t('aside.title') }}</header>
 
     <button type="button" class="nc-aside__profile" @click="openPeer">
       <span class="nc-aside__avatar">
@@ -104,53 +111,53 @@ watch(id, load)
 
     <div class="nc-aside__acts">
       <button type="button" class="nc-aside__act" :disabled="isSelf || isGroup" @click="call(false)">
-        <NcIcon name="phone" :size="18" /><span>语音</span>
+        <NcIcon name="phone" :size="18" /><span>{{ t('aside.voice') }}</span>
       </button>
       <button type="button" class="nc-aside__act" :disabled="isSelf || isGroup" @click="call(true)">
-        <NcIcon name="video" :size="18" /><span>视频</span>
+        <NcIcon name="video" :size="18" /><span>{{ t('aside.video') }}</span>
       </button>
     </div>
 
     <template v-if="!isSelf && !isGroup && peer">
-      <div class="nc-aside__sec">共同好友</div>
+      <div class="nc-aside__sec">{{ t('mutual.title') }}</div>
       <button type="button" class="nc-aside__row" @click="router.push(`/mutual/${peer.pubkey}`)">
         <NcIcon name="users" :size="17" />
         <span class="nc-aside__label">
-          {{ mutuals.length ? `${mutuals.length} 人：${mutuals.slice(0, 3).map(m => m.remark || m.profile?.displayName || '好友').join('、')}` : '暂时没有共同好友' }}
+          {{ mutualLine }}
         </span>
         <NcIcon name="chevron-right" :size="15" class="nc-aside__chev" />
       </button>
     </template>
 
     <template v-if="isGroup">
-      <div class="nc-aside__sec">群聊</div>
+      <div class="nc-aside__sec">{{ t('contacts.groups') }}</div>
       <button type="button" class="nc-aside__row" @click="router.push(`/group/${id}/info`)">
-        <NcIcon name="users" :size="17" /><span class="nc-aside__label">群资料</span><NcIcon name="chevron-right" :size="15" class="nc-aside__chev" />
+        <NcIcon name="users" :size="17" /><span class="nc-aside__label">{{ t('group.info.title') }}</span><NcIcon name="chevron-right" :size="15" class="nc-aside__chev" />
       </button>
       <button type="button" class="nc-aside__row" @click="router.push(`/group/${id}/notice`)">
-        <NcIcon name="bell" :size="17" /><span class="nc-aside__label">群公告</span><NcIcon name="chevron-right" :size="15" class="nc-aside__chev" />
+        <NcIcon name="bell" :size="17" /><span class="nc-aside__label">{{ t('group.notice') }}</span><NcIcon name="chevron-right" :size="15" class="nc-aside__chev" />
       </button>
       <button type="button" class="nc-aside__row" @click="router.push(`/group/${id}/members`)">
-        <NcIcon name="user" :size="17" /><span class="nc-aside__label">群成员</span><NcIcon name="chevron-right" :size="15" class="nc-aside__chev" />
+        <NcIcon name="user" :size="17" /><span class="nc-aside__label">{{ t('group.members') }}</span><NcIcon name="chevron-right" :size="15" class="nc-aside__chev" />
       </button>
     </template>
 
-    <div class="nc-aside__sec">会话</div>
+    <div class="nc-aside__sec">{{ t('aside.session') }}</div>
     <button type="button" class="nc-aside__row" @click="toggleMute">
       <NcIcon name="bell" :size="17" />
-      <span class="nc-aside__label">消息免打扰</span>
-      <span class="nc-aside__state">{{ prefs.mute ? '已开启' : '已关闭' }}</span>
+      <span class="nc-aside__label">{{ t('chatDetail.mute') }}</span>
+      <span class="nc-aside__state">{{ prefs.mute ? t('me.notify.on') : t('me.notify.off') }}</span>
     </button>
     <button type="button" class="nc-aside__row" @click="togglePinned">
       <NcIcon name="inbox" :size="17" />
-      <span class="nc-aside__label">置顶聊天</span>
-      <span class="nc-aside__state">{{ prefs.pinned ? '已开启' : '已关闭' }}</span>
+      <span class="nc-aside__label">{{ t('chatDetail.pin') }}</span>
+      <span class="nc-aside__state">{{ prefs.pinned ? t('me.notify.on') : t('me.notify.off') }}</span>
     </button>
     <button type="button" class="nc-aside__row" @click="openSearch">
-      <NcIcon name="search" :size="17" /><span class="nc-aside__label">查找聊天记录</span><NcIcon name="chevron-right" :size="15" class="nc-aside__chev" />
+      <NcIcon name="search" :size="17" /><span class="nc-aside__label">{{ t('chatDetail.findHistory') }}</span><NcIcon name="chevron-right" :size="15" class="nc-aside__chev" />
     </button>
     <button type="button" class="nc-aside__row" @click="openDetail">
-      <NcIcon name="settings" :size="17" /><span class="nc-aside__label">聊天详情</span><NcIcon name="chevron-right" :size="15" class="nc-aside__chev" />
+      <NcIcon name="settings" :size="17" /><span class="nc-aside__label">{{ t('chat.detail.title') }}</span><NcIcon name="chevron-right" :size="15" class="nc-aside__chev" />
     </button>
 
     <div v-if="toast" class="nc-toast">{{ toast }}</div>

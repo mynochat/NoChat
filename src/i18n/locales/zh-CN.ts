@@ -1553,6 +1553,18 @@ export const zhCN = {
   'settings.accountSecurity': '账号与安全',
   'settings.privacy': '隐私',
   'settings.devices': '我的设备',
+  'me.sec.friends': '朋友',
+  'aside.title': '聊天信息',
+  'aside.selfOnly': '仅本机可见',
+  'aside.localOnly': '仅本机保存',
+  'aside.callSelf': '不能和自己通话',
+  'aside.noProfile': '没有可查看的资料',
+  'aside.session': '会话',
+  'aside.friendsNone': '暂时没有共同好友',
+  'aside.people': '{n} 人：',
+  'aside.friend': '好友',
+  'aside.voice': '语音',
+  'aside.video': '视频',
 } as const
 
 

@@ -7,12 +7,14 @@ import NcIcon from '../components/NcIcon.vue'
 import { useAppStore } from '../stores/app'
 import { getProfile } from '../core/db'
 import { readMyProfileSnapshot } from '../core/profile-cache'
+import { useI18n } from '../i18n/composables/useI18n'
 
 const store = useAppStore()
+const { t } = useI18n()
 const router = useRouter()
 const route = useRoute()
 const myAvatar = ref('')
-const myName = ref('我')
+const myName = ref('')
 
 const newFriendsBadge = computed(() => (store.unreadRequests || 0) + (store.unreadIntros || 0))
 
@@ -24,13 +26,13 @@ async function loadProfile() {
   const snap = await readMyProfileSnapshot()
   if (snap) {
     myAvatar.value = snap.avatar || myAvatar.value
-    myName.value = snap.displayName.trim() || myName.value || '我'
+    myName.value = snap.displayName.trim() || myName.value || t('me.title')
   }
   if (!store.myPub) return
   try {
     const p = await getProfile(store.myPub)
     myAvatar.value = p?.avatar || myAvatar.value
-    myName.value = p?.displayName || myName.value || '我'
+    myName.value = p?.displayName || myName.value || t('me.title')
   } catch { /* 还没资料 */ }
 }
 
@@ -50,7 +52,7 @@ watch(() => route.path, p => { if (p === '/me' || p.startsWith('/profile')) void
 <template>
   <div class="nc-pane nc-pane-me">
     <header class="nc-pane__head">
-      <span class="nc-pane__title">我</span>
+      <span class="nc-pane__title">{{ t('me.title') }}</span>
     </header>
     <div class="nc-pane__body">
       <button type="button" class="nc-me-card" @click="go('/me')">
@@ -59,65 +61,62 @@ watch(() => route.path, p => { if (p === '/me' || p.startsWith('/profile')) void
           <NcIcon v-else name="user" :size="22" />
         </span>
         <span class="nc-me-card__body">
-          <span class="nc-me-card__name">{{ myName }}</span>
-          <span class="nc-me-card__sub">{{ store.myNC || 'NC 号未设置' }}</span>
+          <span class="nc-me-card__name">{{ myName || t('me.title') }}</span>
+          <span class="nc-me-card__sub">{{ store.myNC || t('common.unset') }}</span>
         </span>
         <NcIcon name="chevron-right" :size="16" class="nc-pane__chev" />
       </button>
 
-      <div class="nc-pane__sec">资料</div>
+      <div class="nc-pane__sec">{{ t('me.sec.identity') }}</div>
       <button type="button" class="nc-pane-row" @click="go('/me/profile')">
-        <NcIcon name="user" :size="18" /><span class="nc-pane-row__label">我的资料</span><NcIcon name="chevron-right" :size="16" class="nc-pane__chev" />
+        <NcIcon name="user" :size="18" /><span class="nc-pane-row__label">{{ t('me.myProfile') }}</span><NcIcon name="chevron-right" :size="16" class="nc-pane__chev" />
       </button>
       <button type="button" class="nc-pane-row" @click="go('/profile/edit')">
-        <NcIcon name="square-pen" :size="18" /><span class="nc-pane-row__label">编辑资料</span><NcIcon name="chevron-right" :size="16" class="nc-pane__chev" />
+        <NcIcon name="square-pen" :size="18" /><span class="nc-pane-row__label">{{ t('me.editProfile') }}</span><NcIcon name="chevron-right" :size="16" class="nc-pane__chev" />
       </button>
       <button type="button" class="nc-pane-row" @click="go('/settings/nc')">
-        <NcIcon name="user" :size="18" /><span class="nc-pane-row__label">我的 NC 号</span><NcIcon name="chevron-right" :size="16" class="nc-pane__chev" />
+        <NcIcon name="user" :size="18" /><span class="nc-pane-row__label">{{ t('me.ncEntry') }}</span><NcIcon name="chevron-right" :size="16" class="nc-pane__chev" />
       </button>
       <button type="button" class="nc-pane-row" @click="go('/me/qr')">
-        <NcIcon name="qr-code" :size="18" /><span class="nc-pane-row__label">我的二维码</span><NcIcon name="chevron-right" :size="16" class="nc-pane__chev" />
-      </button>
-      <button type="button" class="nc-pane-row" @click="go('/me/phrase')">
-        <NcIcon name="id-card" :size="18" /><span class="nc-pane-row__label">我的身份码</span><NcIcon name="chevron-right" :size="16" class="nc-pane__chev" />
+        <NcIcon name="qr-code" :size="18" /><span class="nc-pane-row__label">{{ t('me.myQr') }}</span><NcIcon name="chevron-right" :size="16" class="nc-pane__chev" />
       </button>
 
-      <div class="nc-pane__sec">朋友</div>
+      <div class="nc-pane__sec">{{ t('me.sec.friends') }}</div>
       <button type="button" class="nc-pane-row" @click="go('/requests')">
-        <NcIcon name="user-plus" :size="18" /><span class="nc-pane-row__label">新的朋友</span>
+        <NcIcon name="user-plus" :size="18" /><span class="nc-pane-row__label">{{ t('contacts.newFriends') }}</span>
         <span v-if="newFriendsBadge" class="nc-badge">{{ newFriendsBadge > 99 ? '99+' : newFriendsBadge }}</span>
         <NcIcon name="chevron-right" :size="16" class="nc-pane__chev" />
       </button>
       <button type="button" class="nc-pane-row" @click="go('/add-friend/no')">
-        <NcIcon name="plus" :size="18" /><span class="nc-pane-row__label">添加朋友</span><NcIcon name="chevron-right" :size="16" class="nc-pane__chev" />
+        <NcIcon name="plus" :size="18" /><span class="nc-pane-row__label">{{ t('requests.add') }}</span><NcIcon name="chevron-right" :size="16" class="nc-pane__chev" />
       </button>
 
-      <div class="nc-pane__sec">设置</div>
+      <div class="nc-pane__sec">{{ t('settings.title') }}</div>
       <button type="button" class="nc-pane-row" @click="go('/settings/language')">
-        <NcIcon name="message-square" :size="18" /><span class="nc-pane-row__label">语言</span><NcIcon name="chevron-right" :size="16" class="nc-pane__chev" />
+        <NcIcon name="message-square" :size="18" /><span class="nc-pane-row__label">{{ t('settings.language') }}</span><NcIcon name="chevron-right" :size="16" class="nc-pane__chev" />
       </button>
       <button type="button" class="nc-pane-row" @click="go('/settings/font')">
-        <NcIcon name="file" :size="18" /><span class="nc-pane-row__label">字体大小</span><NcIcon name="chevron-right" :size="16" class="nc-pane__chev" />
+        <NcIcon name="file" :size="18" /><span class="nc-pane-row__label">{{ t('settings.fontSize') }}</span><NcIcon name="chevron-right" :size="16" class="nc-pane__chev" />
       </button>
       <button type="button" class="nc-pane-row" @click="go('/settings/appearance')">
-        <NcIcon name="settings" :size="18" /><span class="nc-pane-row__label">外观</span><NcIcon name="chevron-right" :size="16" class="nc-pane__chev" />
+        <NcIcon name="settings" :size="18" /><span class="nc-pane-row__label">{{ t('me.theme.title') }}</span><NcIcon name="chevron-right" :size="16" class="nc-pane__chev" />
       </button>
       <button type="button" class="nc-pane-row" @click="go('/settings/network')">
-        <NcIcon name="signal" :size="18" /><span class="nc-pane-row__label">网络与转话站</span><NcIcon name="chevron-right" :size="16" class="nc-pane__chev" />
+        <NcIcon name="signal" :size="18" /><span class="nc-pane-row__label">{{ t('network.title') }}</span><NcIcon name="chevron-right" :size="16" class="nc-pane__chev" />
       </button>
       <button type="button" class="nc-pane-row" @click="go('/privacy')">
-        <NcIcon name="shield" :size="18" /><span class="nc-pane-row__label">隐私</span><NcIcon name="chevron-right" :size="16" class="nc-pane__chev" />
+        <NcIcon name="shield" :size="18" /><span class="nc-pane-row__label">{{ t('settings.privacy') }}</span><NcIcon name="chevron-right" :size="16" class="nc-pane__chev" />
       </button>
       <button type="button" class="nc-pane-row" @click="go('/account/security')">
-        <NcIcon name="lock" :size="18" /><span class="nc-pane-row__label">账号与安全</span><NcIcon name="chevron-right" :size="16" class="nc-pane__chev" />
+        <NcIcon name="lock" :size="18" /><span class="nc-pane-row__label">{{ t('settings.accountSecurity') }}</span><NcIcon name="chevron-right" :size="16" class="nc-pane__chev" />
       </button>
 
-      <div class="nc-pane__sec">账号与设备</div>
+      <div class="nc-pane__sec">{{ t('settings.sec.account') }}</div>
       <button type="button" class="nc-pane-row" @click="go('/devices')">
-        <NcIcon name="phone-device" :size="18" /><span class="nc-pane-row__label">设备与安全</span><NcIcon name="chevron-right" :size="16" class="nc-pane__chev" />
+        <NcIcon name="phone-device" :size="18" /><span class="nc-pane-row__label">{{ t('me.devices.title') }}</span><NcIcon name="chevron-right" :size="16" class="nc-pane__chev" />
       </button>
       <button type="button" class="nc-pane-row" @click="go('/settings/clear-data')">
-        <NcIcon name="trash" :size="18" /><span class="nc-pane-row__label">清除数据</span><NcIcon name="chevron-right" :size="16" class="nc-pane__chev" />
+        <NcIcon name="trash" :size="18" /><span class="nc-pane-row__label">{{ t('clear.title') }}</span><NcIcon name="chevron-right" :size="16" class="nc-pane__chev" />
       </button>
     </div>
   </div>

@@ -1631,6 +1631,18 @@ export const en = {
   'settings.accountSecurity': 'Account & security',
   'settings.privacy': 'Privacy',
   'settings.devices': 'My devices',
+  'me.sec.friends': 'Friends',
+  'aside.title': 'Chat info',
+  'aside.selfOnly': 'Only visible on this device',
+  'aside.localOnly': 'Saved on this device only',
+  'aside.callSelf': 'You cannot call yourself',
+  'aside.noProfile': 'No profile to view',
+  'aside.session': 'Conversation',
+  'aside.friendsNone': 'No mutual friends yet',
+  'aside.people': '{n}: ',
+  'aside.friend': 'Friend',
+  'aside.voice': 'Voice',
+  'aside.video': 'Video',
 } satisfies Record<MessageKey, string>
 
 

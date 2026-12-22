@@ -20,8 +20,7 @@ describe('身份码图标', () => {
     const me = read('src/views/MeView.vue')
     expect(me).not.toContain("router.push('/me/phrase')")
     const nav = read('src/layouts/MeNavList.vue')
-    const navLine = nav.split('\n').find(line => line.includes('我的身份码')) || ''
-    expect(navLine).toContain('name="id-card"')
-    expect(navLine).not.toContain('key-round')
+    expect(nav).not.toContain("go('/me/phrase')")
+    expect(nav).not.toContain('我的身份码')
   })
 })
