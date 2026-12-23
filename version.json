@@ -1,7 +1,7 @@
 {
-  "version": "0.8.35",
+  "version": "0.8.36",
   "protocol": 1,
-  "notes": "0.8.35：修复旧 Service Worker 预缓存 version.json 导致手机端卡在旧版、扫码登录回消息页的问题；版本检查绕过旧缓存并强制对齐。",
+  "notes": "0.8.36：登录后主动重复广播并拉取快照，修复新设备登录后头像、昵称、通讯录、圈子资料不回来的问题；保留旧 SW 缓存绕过修复。",
   "downloads": [
     "https://mynochat.github.io/NoChat/"
   ],
