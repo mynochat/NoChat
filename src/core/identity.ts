@@ -1,7 +1,7 @@
 // 身份服务：首次生成、身份码恢复、名片签名与发布。
 import { randomSeed, bytesToPhrase, phraseToBytes } from './mnemonic'
 import { deriveIdentity, pubFromEdSeed, sign, verify, type IdentityKeys } from './crypto'
-import { getIdentity, saveIdentity, putProfile, type StoredIdentity } from './db'
+import { getIdentity, saveIdentity, putProfile, getProfile, getKV, setKV, type StoredIdentity } from './db'
 import { buildSignedEvent, profileCanonical } from './events'
 import type { Profile } from './types'
 import { relay } from './relay'
@@ -69,8 +69,25 @@ export async function saveAndPublishProfile(p: {
   // 发布到中继（content = 资料 JSON，签名在事件层再做一次）
   const ev = await buildSignedEvent(id.edSeedHex, id.edPubHex, EVENT_KIND.PROFILE,
     [['v', '1']], JSON.stringify(profile))
-  relay.publish(ev)
+  if (await relay.publishReliably(ev, 3, 1000)) {
+    try { await setKV('profile-published-at', Date.now()) } catch { /* ignore */ }
+  }
   return profile
+}
+
+/** 资料事件可靠补发：启动/定时发现最近 6 小时没有确认发布过，就重新签名发布头像昵称。 */
+export async function republishProfileIfNeeded(): Promise<void> {
+  const id = await getIdentity()
+  if (!id) return
+  const last = await getKV<number>('profile-published-at').catch(() => 0)
+  if (last && Date.now() - last < 6 * 60 * 60 * 1000) return
+  const profile = await getProfile(id.edPubHex)
+  if (!profile) return
+  const ev = await buildSignedEvent(id.edSeedHex, id.edPubHex, EVENT_KIND.PROFILE,
+    [['v', '1']], JSON.stringify(profile))
+  if (await relay.publishReliably(ev, 2, 900)) {
+    try { await setKV('profile-published-at', Date.now()) } catch { /* ignore */ }
+  }
 }
 
 export async function verifyProfile(p: Profile): Promise<boolean> {

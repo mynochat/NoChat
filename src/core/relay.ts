@@ -917,6 +917,21 @@ export class RelayClient {
     })
   }
 
+  /** 对外通用：关键事件（资料/推送节点公告/授权）等 OK，失败重试同一事件 ID。 */
+  publishReliably(ev: WireEvent, attempts = 3, timeoutMs = 900): Promise<boolean> {
+    return (async () => {
+      for (let i = 0; i < attempts; i++) {
+        try {
+          const ack = await this.publishWithAck(ev, timeoutMs)
+          if (ack && (ack.status === 'delivered' || ack.status === 'unconfirmed')) return true
+        } catch { /* 下一轮 */ }
+        if (this.sockets.size === 0 && this.publish(ev)) return true
+        if (i < attempts - 1) await new Promise(r => setTimeout(r, 180 * (i + 1)))
+      }
+      return false
+    })()
+  }
+
   /** 正在等待回执的发布数（测试/诊断用） */
   pendingAckCount(): number {
     return this.pendingAcks.size

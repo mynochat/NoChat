@@ -663,6 +663,7 @@ export const useAppStore = defineStore('app', () => {
           relay.requestBackfill(Math.floor(Date.now() / 1000) - 7 * 24 * 60 * 60)
         }
         void pushSvc.ensureDesktopPushNode().catch(() => {})
+        void identity.republishProfileIfNeeded().catch(() => {})
         await sync.syncOnOnline()
         await refresh()
         syncReady.value = true

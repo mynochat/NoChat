@@ -143,7 +143,8 @@ export async function announcePushNode(name?: string): Promise<WireEvent> {
     pushNodeAnnounceTags(identity.edPubHex, deviceId, announcedName),
     JSON.stringify(content)
   )
-  if (!relay.publish(event)) throw new Error('publish-failed')
+  const ok = await relay.publishReliably(event, 3, 1200)
+  if (!ok) throw new Error('publish-failed')
   return event
 }
 
@@ -402,7 +403,7 @@ export async function subscribePush(options: SubscribePushOptions = {}): Promise
     wakeGrantTags(node.pubkey, identity.edPubHex, deviceId, Math.floor(expiresAt / 1000)),
     content
   )
-  if (!relay.publish(grant)) {
+  if (!(await relay.publishReliably(grant, 3, 1200))) {
     try { await subscription.unsubscribe() } catch { /* noop */ }
     return { ok: false, reason: 'grant-publish-failed' }
   }
@@ -532,7 +533,7 @@ export async function pushDiagnostics(): Promise<PushDiagnostics> {
 
 /** 桌面端内置推送节点：本机在线时可为好友/同号设备代发零内容 Web Push。 */
 const PUSH_GRANTS_KEY = 'push-node-grants'
-const PUSH_ANNOUNCED_KEY = 'push-node-announced-at'
+const PUSH_ANNOUNCED_KEY = 'push-node-announced-v2'
 
 export interface PushNodeGrant {
   ownerPub: string
