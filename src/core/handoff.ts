@@ -364,6 +364,7 @@ export async function mergeDeviceList(meta: HandoffMeta): Promise<void> {
  *  - onAccepted(offer)：已接受，设备清单已合并，可以 restoreFromPhrase 了。
  * 返回 cancel()。
  */
+import { diag } from './diag'
 export function waitForHandoffOffer(
   sessionId: string,
   xSeedHex: string,
@@ -379,9 +380,10 @@ export function waitForHandoffOffer(
 
   const off = relay.onEvent(async (ev: WireEvent) => {
     if (done || ev.kind !== EVENT_KIND.IDENTITY_HANDOFF) return
+    diag('HANDOFF_EVENT', ev.id?.slice(0, 8))
     if (!ev.tags.some(t => t[0] === TAGS.claim && t[1] === sessionId)) return
     let offer: HandoffOffer | null = null
-    try { offer = await openOffer(ev, xSeed) } catch { return }   // 不是发给我的密文 / 校验不过 → 忽略
+    try { offer = await openOffer(ev, xSeed); diag('OFFER_DECRYPT', offer ? 'ok' : 'null') } catch (e) { diag('OFFER_DECRYPT_ERR', String(e)); return }
     if (!offer || done) return
     let accepted = false
     try { accepted = check(offer) === true } catch { accepted = false }
@@ -400,6 +402,7 @@ export function waitForHandoffOffer(
   const xPubHex = toHex(x25519PublicKey(xSeed))
   const subId = `nochat-claim-${sessionId.slice(0, 8)}`
   const since = Math.floor(Date.now() / 1000) - 300
+  diag('WAIT_START', subId, xPubHex.slice(0, 8))
   const sendReq = () => relay.openTaggedSubscription(TAGS.recipient, xPubHex, subId, since)
   sendReq()
   const reqRetry = setInterval(sendReq, 1500)

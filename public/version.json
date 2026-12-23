@@ -1,7 +1,7 @@
 {
-  "version": "0.8.28",
+  "version": "0.8.30",
   "protocol": 1,
-  "notes": "0.8.28：修复迁移导出可能创建空 v3 库导致 IndexedDB 永久失败；db() 打开时自愈空表坏库；导出逐表容错并尝试多个老 origin。",
+  "notes": "0.8.30：桌面端版本升级自动清旧 Service Worker/CacheStorage，保证新版代码生效；登录链路诊断日志。",
   "downloads": [
     "https://mynochat.github.io/NoChat/"
   ],

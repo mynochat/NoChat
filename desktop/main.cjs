@@ -196,6 +196,13 @@ if (!gotLock) {
   })
 
   // 自动更新静默安装前避开正在通话的时段：由渲染层上报是否在通话/来电中。
+  // 登录链路诊断日志（只写短标记，不写身份/消息内容）
+  ipcMain.on('nochat:diag', (_event, msg) => {
+    try {
+      fs.appendFileSync(path.join(app.getPath('userData'), 'handoff.log'),
+        '[' + new Date().toISOString() + '] ' + String(msg || '').slice(0, 300) + '\n')
+    } catch { /* ignore */ }
+  })
   ipcMain.on('nochat:check-update', () => {
     try { triggerUpdateCheck() } catch { /* 检查失败静默 */ }
   })
@@ -389,6 +396,20 @@ if (!gotLock) {
 
   app.whenReady().then(async () => {
     if (UPDATE_CHECK_ONLY) { await runUpdateCheckOnly(); return }
+    // 版本变化时清理旧 Service Worker / CacheStorage（0.8.30）：
+    // 防止桌面端升级安装后仍被旧 SW 缓存的旧版页面/脚本接管（扫码登录等新修复不生效）。
+    try {
+      const { session } = require('electron')
+      const verFile = path.join(app.getPath('userData'), 'nochat-client-version')
+      const ver = app.getVersion()
+      let prev = ''
+      try { prev = fs.readFileSync(verFile, 'utf8').trim() } catch { /* noop */ }
+      if (prev !== ver) {
+        try { fs.writeFileSync(verFile, ver) } catch { /* noop */ }
+        await session.defaultSession.clearStorageData({ storages: ['serviceworkers', 'cachestorage'] })
+        appendUpdateLog('SW_CACHE_RESET ' + (prev || 'none') + ' -> ' + ver)
+      }
+    } catch (e) { appendUpdateLog('SW_CACHE_RESET_FAIL ' + (e && e.message || e)) }
     try {
       const origin = process.env.NOCHAT_URL || await startLocalServer()
       if (!process.env.NOCHAT_URL) {

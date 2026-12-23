@@ -25,6 +25,7 @@ import { prepareHandoff, waitForHandoffOffer, mergeDeviceList } from '../core/ha
 import type { HandoffApproval, HandoffOffer } from '../core/handoff'
 import { useI18n } from '../i18n/composables/useI18n'
 import { scanLandingRedirect } from '../core/scan-landing'
+import { diag } from '../core/diag'
 import { isStandaloneShell } from '../router'
 
 const route = useRoute()
@@ -232,7 +233,9 @@ async function beginClaim() {
   try {
     resetVerify()
     approval.value = null
+    diag('CLAIM_BEGIN')
     const claim = await store.addDeviceClaim()
+    diag('CLAIM_OK', claim.sessionId.slice(0, 8))
     // SP-04：二维码生成器按需加载，减少 /add-device 首屏依赖
     const { makeQr } = await import('../core/qr')
     qr.value = await makeQr(claim.url, { width: 300, margin: 4 })
@@ -262,6 +265,7 @@ async function beginClaim() {
 
 /** core 已验签/解密过的载荷；这里再守一遍 SAS、指纹、exp 三道门（04 §6.5）。 */
 function onOffer(offer: HandoffOffer): boolean {
+  diag('OFFER_RECV', offer.sas, offer.fingerprint, offer.exp)
   if (role.value === 'done') return false
   // 旧版载荷（v1/v2）没有 SAS 可对，攻击者最容易伪造 → 一律拒绝，绝不静默恢复。
   if (offer.legacy || offer.verified !== true) {
@@ -319,11 +323,13 @@ async function confirmMatch() {
   if (Date.now() > offer.exp) { expired.value = true; stopTick(); return }
   cancelWait?.(); cancelWait = null
   stopTick()
+  diag('CONFIRM_START')
   busy.value = true
   role.value = 'done'
   msg.value = t('device.claim.syncing')
   try {
     await restoreFromPhrase(offer.phrase)
+    diag('RESTORE_OK')
     // 老设备在交接载荷里带来的设备清单必须在这里合并：
     // onOffer 永远返回 false（真正的接受推迟到本函数），core 的自动合并分支走不到，
     // 漏掉这一步会让新设备看不到自己已登录的其它设备。
@@ -347,9 +353,11 @@ async function confirmMatch() {
     const n = backup?.contacts ?? (Array.isArray(offer.meta?.deviceList) ? offer.meta.deviceList.length : 0)
     detail.value = n ? t('device.claim.contactsSynced', { n }) : t('device.claim.autoFill')
     sessionStorage.setItem('nochat_pair_notice', detail.value)
+    diag('LOGIN_DONE')
     await new Promise(r => setTimeout(r, 800))
     router.replace('/messages')
   } catch (e) {
+    diag('CONFIRM_ERR', e instanceof Error ? e.message : String(e))
     role.value = 'error'
     msg.value = e instanceof Error ? e.message : t('device.claim.restoreFail')
     detail.value = t('device.claim.manualHint')

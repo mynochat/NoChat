@@ -19,6 +19,7 @@ contextBridge.exposeInMainWorld('nochatDesktop', {
   setCallActive: (active) => ipcRenderer.send('nochat:call-state', !!active),
   /** 扫码页/登录页立即触发主进程检查新版本（自动下载并静默升级） */
   checkUpdate: () => ipcRenderer.send('nochat:check-update'),
+  diag: (msg) => { try { ipcRenderer.send('nochat:diag', msg) } catch { /* ignore */ } },
   notify: (payload) => {
     ipcRenderer.send('nochat:notify', {
       body: payload && typeof payload.body === 'string' ? payload.body : '',
