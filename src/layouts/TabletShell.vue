@@ -3,7 +3,7 @@
  * 平板壳（画布 #tablet-landscape / #tablet-resize）
  * 顶栏 70 + 列表 248 + 主区 flex。竖屏窄于 768 时由 useLayout 落回手机单栏。
  */
-withDefaults(defineProps<{ title?: string }>(), { title: '' })
+withDefaults(defineProps<{ title?: string; showList?: boolean }>(), { title: '', showList: true })
 
 const logoSrc = (window as unknown as { __NC_LOGO__?: string }).__NC_LOGO__
   || (import.meta.env.BASE_URL + 'nc-logo-vector.svg')
@@ -20,7 +20,7 @@ const logoSrc = (window as unknown as { __NC_LOGO__?: string }).__NC_LOGO__
       <div class="nc-tab-shell__actions"><slot name="top" /></div>
     </header>
     <div class="nc-tab-shell__body">
-      <section class="nc-tab-shell__list" aria-label="列表">
+      <section v-if="showList" class="nc-tab-shell__list" aria-label="列表">
         <slot name="list" />
       </section>
       <main class="nc-tab-shell__main">
@@ -63,7 +63,7 @@ const logoSrc = (window as unknown as { __NC_LOGO__?: string }).__NC_LOGO__
 .nc-tab-shell__list :deep(.nc-search) { padding-left: 10px; padding-right: 10px; }
 
 .nc-tab-shell__main {
-  flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column;
+  flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column;
   background: var(--bg-subtle); overflow: hidden;
 }
 </style>

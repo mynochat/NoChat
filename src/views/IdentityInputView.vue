@@ -71,6 +71,9 @@ async function access() {
     await restoreFromPhrase(identityCode(list))
     await store.init()
     store.startListening()
+    // 新设备登录成功立即上线广播：同号其他端（手机）收到 DEVICE_ANNOUNCE 会马上回一份
+    // 全量快照（通讯录 / 群 / 头像昵称 / 设备清单），不必等对方下次上线才同步。
+    try { void store.announceDevice().catch(() => { /* 中继未连上不影响登录 */ }) } catch { /* noop */ }
     // 本会话已用身份码验证过本人，绕过刷脸门禁
     sessionStorage.setItem('nochat_face_bypass', '1')
     const backup = await store.restoreBackup()

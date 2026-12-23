@@ -25,6 +25,8 @@ const pane = computed(() => resolvePane(route.path, !!route.query.c))
 const title = computed(() => String((route.meta as Record<string, unknown>).title || ''))
 const ua = typeof navigator !== 'undefined' ? navigator.userAgent : ''
 const isIOS = /iPhone|iPad|iPod/i.test(ua) || (typeof navigator !== 'undefined' && /Macintosh/.test(ua) && (navigator as any).maxTouchPoints > 1)
+// /me 在 PC/平板单页平铺全部设置，不再同时渲染左侧 MeNavList（否则左右两个「我」重复）
+const hideMeList = computed(() => route.path === '/me')
 const routeKey = computed(() => route.fullPath)
 const routeTransitionName = computed(() => {
   const meta = route.meta as Record<string, unknown>
@@ -60,14 +62,14 @@ function goTab(path: string) {
 </script>
 
 <template>
-  <PcShell v-if="isPc" :title="title" :aside="pane.aside">
+  <PcShell v-if="isPc" :title="title" :aside="pane.aside" :show-list="!hideMeList">
     <template #rail><AppSideNav /></template>
     <template #list><AppListPane :list="pane.list" /></template>
     <template #main><Transition :name="routeTransitionName" mode="out-in"><AppDetailPane :key="routeKey" /></Transition></template>
     <template #aside><ChatAside v-if="pane.aside" /></template>
   </PcShell>
 
-  <TabletShell v-else-if="isTablet" :title="title">
+  <TabletShell v-else-if="isTablet" :title="title" :show-list="!hideMeList">
     <template #top>
       <nav class="nc-tab-quick" aria-label="平板主导航">
         <button v-for="item in quickTabs" :key="item.path" type="button" class="nc-tab-quick__btn"

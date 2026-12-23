@@ -300,6 +300,19 @@ function onOffer(offer: HandoffOffer): boolean {
 }
 
 /** 新设备：用户确认两边的核验码/指纹一致后，才真正落库。 */
+/**
+ * 给关键步骤加超时（毫秒）：任何一步卡住都返回 undefined，让登录页给出可重试的
+ * 失败提示，而不是永远停在“正在同步…”。
+ */
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T | undefined> {
+  return new Promise<T | undefined>(resolve => {
+    let done = false
+    const timer = setTimeout(() => { if (!done) { done = true; resolve(undefined) } }, ms)
+    p.then(v => { if (!done) { done = true; clearTimeout(timer); resolve(v) } },
+           () => { if (!done) { done = true; clearTimeout(timer); resolve(undefined) } })
+  })
+}
+
 async function confirmMatch() {
   const offer = pendingOffer.value
   if (!offer || !canMatch.value) return
@@ -314,11 +327,23 @@ async function confirmMatch() {
     // 老设备在交接载荷里带来的设备清单必须在这里合并：
     // onOffer 永远返回 false（真正的接受推迟到本函数），core 的自动合并分支走不到，
     // 漏掉这一步会让新设备看不到自己已登录的其它设备。
-    try { await mergeDeviceList(offer.meta) } catch { /* 设备清单合并失败不影响身份恢复 */ }
-    await store.init()
+    // 设备清单合并、store.init() 都加超时：init 里任何一步（含推送状态查询）卡住，
+    // 也不能把新设备永远钉在“已完成，正在同步…”（0.8.23 实测：SW ready 无超时会卡死）。
+    await withTimeout(mergeDeviceList(offer.meta), 2500)
+    const inited = await withTimeout(store.init(), 12000)
+    if (inited === undefined) {
+      // init 超时：本机身份已恢复，重启/重开页面可继续；这里如实提示可重试，不假装成功
+      role.value = 'error'
+      msg.value = t('device.claim.restoreFail')
+      detail.value = t('device.claim.manualHint')
+      return
+    }
     sessionStorage.setItem('nochat_face_bypass', '1')
     store.startListening()
-    const backup = await store.restoreBackup()
+    // 新设备登录成功立即上线广播：同号其他端（手机）收到 DEVICE_ANNOUNCE 会马上回一份
+    // 全量快照（通讯录 / 群 / 头像昵称 / 设备清单），不必等对方下次上线才同步。
+    try { void store.announceDevice().catch(() => { /* 中继未连上不影响登录 */ }) } catch { /* noop */ }
+    const backup = await withTimeout(store.restoreBackup(), 6000)
     const n = backup?.contacts ?? (Array.isArray(offer.meta?.deviceList) ? offer.meta.deviceList.length : 0)
     detail.value = n ? t('device.claim.contactsSynced', { n }) : t('device.claim.autoFill')
     sessionStorage.setItem('nochat_pair_notice', detail.value)

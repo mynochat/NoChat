@@ -182,7 +182,7 @@ watch(id, load)
   border-radius: 13px; background: var(--primary-soft); color: var(--primary);
   font-size: calc(20px * var(--font-scale)); font-weight: 600;
 }
-.nc-aside__avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.nc-aside__avatar img { width: 100%; height: 100%; aspect-ratio: 1; object-fit: cover; object-position: center 25%; display: block; }
 .nc-aside__name { font-size: calc(16px * var(--font-scale)); font-weight: 600; color: var(--text); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nc-aside__sub { font-size: calc(11px * var(--font-scale)); color: var(--text-tertiary); }
 .nc-aside__acts { display: flex; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--row-line); }

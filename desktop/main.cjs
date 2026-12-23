@@ -275,11 +275,12 @@ if (!gotLock) {
       appendUpdateLog(`UPDATE_DOWNLOADED ${pendingUpdateVersion}`)
       if (pendingUpdateVersion) {
         if (rebuildTrayMenu) rebuildTrayMenu()
-        showNativeNotice(
-          'NoChat 新版本已就绪',
-          `v${pendingUpdateVersion} 已下载，将在后台自动升级，无需重新安装。`,
-          installUpdateNow
-        )
+        // 老板口径（0.8.23）：有新版就自动静默升级，不让用户手动点。
+        // 不打断通话；没在通话时 2 秒后自动 quitAndInstall（自动重启进新版）。
+        if (!callActive) {
+          const t = setTimeout(() => { if (!quitting && !callActive) installUpdateNow() }, 2000)
+          updateTimers.push(t)
+        }
       }
     })
     const check = () => {
@@ -290,13 +291,14 @@ if (!gotLock) {
         })
         .catch(e => appendUpdateLog(`UPDATE_CHECK_FAIL ${e && e.message || e}`))
     }
-    const firstCheck = setTimeout(check, 8000)
+    // 打开后第一时间查更新（0.8.23：原来等 8 秒太久）。
+    const firstCheck = setTimeout(check, 300)
     const pollCheck = setInterval(check, 30 * 60 * 1000)
+    // 下载完等空闲自动升级：每 5 秒看一次，不在通话就立刻静默安装（不再要求窗口隐藏）。
     const autoInstallWhenIdle = setInterval(() => {
       if (!pendingUpdateVersion || quitting || callActive) return
-      if (!win || win.isDestroyed()) return
-      if (!win.isVisible()) installUpdateNow()
-    }, 60 * 1000)
+      installUpdateNow()
+    }, 5 * 1000)
     updateTimers.push(firstCheck, pollCheck, autoInstallWhenIdle)
   }
 

@@ -373,7 +373,15 @@ export const useAppStore = defineStore('app', () => {
   /** 同步包应用后的收尾：刷新列表、记录时间、通知 UI（window 事件，UI 可选用）。 */
   async function afterSyncApplied(op: string) {
     lastSyncAt.value = Date.now()
+    // 消息副本已经单独 push 到 messages.value，不再为每条消息全量 refresh 二十来张表（同步延迟主因）
+    if (op === 'msg' || op === 'note') {
+      try { window.dispatchEvent(new CustomEvent('nochat:sync-applied', { detail: { op, at: lastSyncAt.value } })) } catch { /* noop */ }
+      return
+    }
     await refresh()
+    // 通讯录/群/设备变更后重配中继订阅：authors 里才会包含新联系人，
+    // 对方之后的 PROFILE（头像/昵称）更新才收得到。
+    try { configureRelay() } catch { /* 配置失败下次刷新再接 */ }
     try {
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('nochat:sync-applied', { detail: { op, at: lastSyncAt.value } }))
@@ -382,7 +390,12 @@ export const useAppStore = defineStore('app', () => {
   }
 
   // 中继事件统一入口，由 App.vue 注册一次
+  let listeningStarted = false
   function startListening() {
+    // 幂等：多处登录/恢复入口都会调用（扫码登录、身份码输入、恢复、新建身份、启动），
+    // 重复注册会把同一条事件处理多遍（重复通知/重复入库）。
+    if (listeningStarted) return
+    listeningStarted = true
     relay.onEvent(async ev => {
       // SEC-22/23：分片事件统一入口。带 audience 的走 D5 读即中转（SHARD_REQ 应答 /
       // SHARD·SHARD_RES 缓存）；不带 audience 的走 guardian 互备（请求应答 / 分片入库）。
@@ -498,8 +511,14 @@ export const useAppStore = defineStore('app', () => {
     })
     relay.connect()
     // 连上中继后：补发离线队列 + 发一次全量快照（新设备/离线端借此一次补齐）
+    let pumpRetry: ReturnType<typeof setTimeout> | null = null
     const pump = async () => {
-      if (!relay.hasConnection()) return
+      if (!relay.hasConnection()) {
+        // 0.8.23：登录瞬间中继可能还没连上，原来直接 return 要等 60 秒轮询才补拉——
+        // 这正是“新装 PC 扫码登录后同步要等很久”的元凶。没连上就 800ms 后再试。
+        if (!pumpRetry) pumpRetry = setTimeout(() => { pumpRetry = null; void pump() }, 800)
+        return
+      }
       try {
         // 上线补拉最近 7 天发给本号的事件：好友请求、群钥匙、离线消息、群消息。
         relay.requestBackfill(Math.floor(Date.now() / 1000) - 7 * 24 * 60 * 60)
@@ -508,8 +527,10 @@ export const useAppStore = defineStore('app', () => {
         syncReady.value = true
       } catch { /* 同步失败不影响聊天 */ }
     }
+    // 任一中继连上就立刻补拉，不等 800ms 重试 / 60s 轮询
+    try { relay.onOpen(() => { void pump() }) } catch { /* noop */ }
     void pump()
-    setInterval(pump, 60000)
+    setInterval(pump, 15000)
   }
 
   async function send(convId: string, body: { type: 'text'|'voice'|'image'|'emoji'|'file'; text?: string; media?: any; location?: { lat: number; lng: number; name: string } }) {
@@ -885,7 +906,7 @@ export const useAppStore = defineStore('app', () => {
     try {
       if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return
       if ('serviceWorker' in navigator) {
-        const reg = await navigator.serviceWorker.ready.catch(() => null)
+        const reg = await pushSvc.swRegistrationReady(1200)
         if (reg) {
           await reg.showNotification('NoChat', {
             body, tag: 'nochat-msg', icon: './nc-round-192.png', badge: './nc-round-192.png',

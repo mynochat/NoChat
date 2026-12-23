@@ -147,6 +147,8 @@ export async function installPwaAutoUpdate(options: PwaUpdateOptions = {}): Prom
     if (pendingReload) setTimeout(scheduleSilentReload, 0)
   }) as EventListener)
   addListener(window, 'online', (() => { void checkNow() }) as EventListener)
+  // 切回窗口（focus）也查一次：多端在不同时间打开，都能尽快拿到新版
+  addListener(window, 'focus', (() => { void checkNow(); if (pendingReload) scheduleSilentReload() }) as EventListener)
   addListener(window, 'pageshow', (() => {
     void checkNow()
     if (pendingReload) scheduleSilentReload()
@@ -175,7 +177,7 @@ export async function installPwaAutoUpdate(options: PwaUpdateOptions = {}): Prom
     addListener(reg as unknown as EventTarget, 'updatefound', (() => { activateWaitingWorker(reg) }) as EventListener)
     if (reg.waiting || reg.installing) activateWaitingWorker(reg)
     pollTimer = setInterval(() => { void checkNow() }, intervalMs)
-    const bootCheck = setTimeout(() => { void checkNow() }, 1200)
+    const bootCheck = setTimeout(() => { void checkNow() }, 300)
     disposers.push(() => clearTimeout(bootCheck))
     return {
       registration,

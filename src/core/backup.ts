@@ -90,13 +90,19 @@ async function replaceWithBackupPayload(payload: BackupPayload): Promise<{ conta
 export async function restoreBackupFromRelay(): Promise<{ contacts: number; groups: number; messages: number } | null> {
   const id = await getIdentity()
   if (!id) return null
+  // 0.8.23：先等中继真连上（最多 4s）。原来只等 2.4s，没连上也会 requestBackfill（发空）再死等 2s，
+  // 新装 PC 首次登录常在这窗口里连不上，直接同步不到通讯录。
+  for (let i = 0; i < 20 && !relay.hasConnection(); i++) await new Promise(r => setTimeout(r, 200))
+  if (!relay.hasConnection()) return null
   const seen: WireEvent[] = []
   const off = relay.onEvent((ev) => {
     if (ev.kind === EVENT_KIND.BACKUP && ev.pub === id.edPubHex) seen.push(ev)
   })
-  for (let i = 0; i < 12 && !relay.hasConnection(); i++) await new Promise(r => setTimeout(r, 200))
   relay.requestBackfill(0)
-  await new Promise(r => setTimeout(r, 2000))
+  // 事件驱动等待：一旦收到备份，再给 200ms 收齐同批，立刻解密合并（快路径 ~几十毫秒）；最长等 4s。
+  const deadline = Date.now() + 4000
+  while (!seen.length && Date.now() < deadline) await new Promise(r => setTimeout(r, 50))
+  if (seen.length) await new Promise(r => setTimeout(r, 200))
   off()
   return applyLatest(seen, id.xSeedHex)
 }

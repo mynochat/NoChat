@@ -292,7 +292,7 @@ svg { display: block; flex: none; }
 .nc-avatar--sm { width: 36px; height: 36px; font-size: var(--font-sm); border-radius: var(--radius-xs); }
 .nc-avatar--tint { background: var(--primary-soft); color: var(--primary); }
 .nc-avatar--cell { width: 40px; height: 40px; flex: 0 0 40px; border-radius: 8px; font-size: var(--font-md); }
-.nc-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.nc-avatar img { width: 100%; height: 100%; aspect-ratio: 1; object-fit: cover; object-position: center 25%; }
 
 /* 角标：画布 .badge（底 --red、白字、11、最小宽 18、高 18、radius 9） */
 .nc-badge {
@@ -1280,7 +1280,7 @@ svg { display: block; flex: none; }
 
 /* ---------- 响应式：≥1024 三栏 / 手机单栏 ---------- */
 .nc-shell { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-.nc-shell__detail { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
+.nc-shell__detail { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; position: relative; }
 .nc-shell__list { display: none; }
 .nc-tabbar--desktop { display: flex; }
 .nc-nav-rail { display: none; }

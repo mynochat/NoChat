@@ -8,15 +8,19 @@ withDefaults(defineProps<{
   title?: string
   /** 是否显示右侧资料栏（聊天/群聊才开） */
   aside?: boolean
-}>(), { title: '', aside: false })
+  /** 列表列是否渲染（/me 单页平铺时隐藏，避免「我」在左右重复） */
+  showList?: boolean
+}>(), { title: '', aside: false, showList: true })
 
+// Electron 桌面版用原生标题栏，隐藏应用内标题栏，避免左上角图标+名称重复
+const isDesktop = typeof window !== 'undefined' && !!(window as unknown as { nochatDesktop?: { isDesktop?: boolean } }).nochatDesktop?.isDesktop
 const logoSrc = (window as unknown as { __NC_LOGO__?: string }).__NC_LOGO__
   || (import.meta.env.BASE_URL + 'nc-logo-vector.svg')
 </script>
 
 <template>
   <div class="nc-pc">
-    <header class="nc-pc__titlebar">
+    <header v-if="!isDesktop" class="nc-pc__titlebar">
       <img class="nc-pc__logo" :src="logoSrc" alt="NoChat" />
       <span class="nc-pc__name">NoChat</span>
       <span v-if="title" class="nc-pc__title">{{ title }}</span>
@@ -26,7 +30,7 @@ const logoSrc = (window as unknown as { __NC_LOGO__?: string }).__NC_LOGO__
       <nav class="nc-pc__rail" aria-label="主导航">
         <slot name="rail" />
       </nav>
-      <section class="nc-pc__list" aria-label="列表">
+      <section v-if="showList" class="nc-pc__list" aria-label="列表">
         <slot name="list" />
       </section>
       <main class="nc-pc__main">
@@ -80,7 +84,7 @@ const logoSrc = (window as unknown as { __NC_LOGO__?: string }).__NC_LOGO__
 
 /* 主区 */
 .nc-pc__main {
-  flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column;
+  flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column;
   background: var(--bg-subtle); overflow: hidden;
 }
 

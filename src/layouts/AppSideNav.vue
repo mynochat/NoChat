@@ -71,7 +71,7 @@ watch(() => route.path, p => { if (p === '/me' || p.startsWith('/profile')) void
   border: 1px solid var(--border); border-radius: 9px;
   background: var(--primary-soft); color: var(--primary); cursor: pointer; overflow: hidden;
 }
-.nc-rail-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.nc-rail-avatar img { width: 100%; height: 100%; aspect-ratio: 1; object-fit: cover; object-position: center 25%; display: block; }
 .nc-rail-group { display: flex; flex-direction: column; gap: 4px; width: 100%; align-items: center; }
 .nc-rail-btn {
   position: relative; width: 44px; height: 42px; flex: none;

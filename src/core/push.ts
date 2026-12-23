@@ -265,9 +265,36 @@ async function selectPushNode(explicitNodePubkeys?: string[]): Promise<PushNode 
   return candidates[0] || null
 }
 
+/**
+ * 取已激活的 Service Worker 注册，**带超时**。
+ * 坑（0.8.23 实测）：在 Electron 安装版 / SW 未注册成功 / 隐私模式的窗口里，
+ * navigator.serviceWorker.ready 会永远 pending（不是 reject）。
+ * store.init() → refresh() → isPushEnabled() → 这里，没有超时就会把“扫码登录恢复”
+ * 卡死在“已完成，正在同步…”。超时后回退 getRegistration()，拿不到就当没有 SW。
+ */
+export async function swRegistrationReady(timeoutMs = 1500): Promise<ServiceWorkerRegistration | null> {
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return null
+  const sw = navigator.serviceWorker
+  let timer: ReturnType<typeof setTimeout> | null = null
+  try {
+    const timeout = new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), Math.max(50, timeoutMs)) })
+    const reg = await Promise.race([
+      Promise.resolve(sw.ready).then(r => r || null).catch(() => null),
+      timeout,
+    ])
+    if (reg) return reg
+    try { return (await sw.getRegistration?.()) || null } catch { return null }
+  } catch {
+    return null
+  } finally {
+    if (timer) clearTimeout(timer)
+  }
+}
+
 async function currentBrowserSubscription(): Promise<PushSubscription | null> {
   try {
-    const registration = await navigator.serviceWorker.ready
+    const registration = await swRegistrationReady()
+    if (!registration?.pushManager) return null
     return await registration.pushManager.getSubscription()
   } catch { return null }
 }
@@ -332,8 +359,8 @@ export async function subscribePush(options: SubscribePushOptions = {}): Promise
   const node = await selectPushNode(options.nodePubkeys)
   if (!node) return { ok: false, reason: 'no-push-node' }
 
-  let registration: ServiceWorkerRegistration
-  try { registration = await navigator.serviceWorker.ready } catch { return { ok: false, reason: 'sw-unavailable' } }
+  const registration = await swRegistrationReady(3000)
+  if (!registration) return { ok: false, reason: 'sw-unavailable' }
   try {
     const current = await registration.pushManager.getSubscription()
     if (current) await current.unsubscribe()
