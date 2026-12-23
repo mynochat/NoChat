@@ -34,7 +34,7 @@ describe('P2 签名中继种子', () => {
     const raw = readFileSync('public/relay-seed.json', 'utf8')
     const seed = JSON.parse(raw) as RelaySeedFile
     expect(seed.v).toBe(1)
-    expect(seed.urls.length).toBeGreaterThanOrEqual(10)
+    expect(seed.urls.length).toBeGreaterThanOrEqual(3)
     expect(seed.urls.every(u => u.startsWith('wss://'))).toBe(true)
     expect(await verifyRelaySeed(seed)).toBe(true)
   })

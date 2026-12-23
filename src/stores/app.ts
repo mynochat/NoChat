@@ -330,11 +330,13 @@ export const useAppStore = defineStore('app', () => {
       ...groupList.value.flatMap(g => (g.members || []).map(m => m.pubkey)),
     ].filter(Boolean)))
     const extraRecipients = [...new Set([meetTempPub.value, ...pushOwners.value].filter(Boolean))]
+    const groupIds = groupList.value.map(g => g.id).filter(Boolean)
     db.listRelays().then(rs => {
       relay.configure(
         myPub.value, rs, authors,
         meetArea.value ? [meetArea.value] : [],
-        extraRecipients
+        extraRecipients,
+        groupIds
       )
       // 主动补拉联系人/群成员最新资料（头像/昵称/xpub），不只等下一次订阅回放
       relay.requestProfiles(authors)
@@ -1069,6 +1071,11 @@ export const useAppStore = defineStore('app', () => {
     ready.value = false
   }
 
+  /** 退出账号：清空本机当前账号数据并回到扫码登录，供换号使用。 */
+  async function logoutAccount(): Promise<void> {
+    await clearData()
+  }
+
   async function createGroup() { const id = await chat.createGroup(); await refresh(); publishBackup(); return id }
   async function invite(groupId: string, pubkey: string) { await chat.inviteToGroup(groupId, pubkey); await refresh(); publishBackup() }
   async function kick(groupId: string, pubkey: string) { const ok = await chat.kickFromGroup(groupId, pubkey); await refresh(); publishBackup(); return ok }
@@ -1186,7 +1193,7 @@ export const useAppStore = defineStore('app', () => {
     pushSubscribe, pushUnsubscribe, setPushAuto,
     mutualOf,
     directSendFile, onDirectFile, onDirectState, resetDirect, directAvailable,
-    updateProfile, logout, createGroup, invite, kick, setRemark, removeFriend,
+    updateProfile, logout, logoutAccount, createGroup, invite, kick, setRemark, removeFriend,
     revealPhrase, clearData,
     renameGroup, setGroupAnnouncement, leaveGroup, rotateGroupKey,
     requestNotifyPermission, restoreBackup, catchUpNow,

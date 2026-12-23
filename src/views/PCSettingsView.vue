@@ -143,6 +143,22 @@ function syncDarkState() {
   themePref.value = getThemePref()
 }
 
+const logoutOpen = ref(false)
+const logoutBusy = ref(false)
+
+async function doLogout() {
+  if (logoutBusy.value) return
+  logoutBusy.value = true
+  try {
+    await store.logoutAccount()
+    logoutOpen.value = false
+    router.replace({ path: '/add-device', query: { role: 'new' } })
+  } catch {
+    logoutBusy.value = false
+    flash('退出账号失败，请稍后再试')
+  }
+}
+
 function toggleAutostart(e: Event) {
   autostart.value = (e.target as HTMLInputElement).checked
   try { localStorage.setItem(AUTOSTART_KEY, autostart.value ? '1' : '0') } catch { /* 存不下也不影响本次 */ }
@@ -247,6 +263,14 @@ onUnmounted(() => {
           </div>
         </div>
 
+        <!-- 退出账号：放在默认「通用/外观」页底部，一进设置就能看到 -->
+        <div v-if="section === 'general'" class="nc-cellgrp" style="margin-top: 16px">
+          <div class="nc-cell" role="button" tabindex="0" @click="logoutOpen = true">
+            <span class="nc-cell__label nc-cell__label--danger">退出账号</span>
+            <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
+          </div>
+        </div>
+
         <!-- 消息通知 -->
         <div v-else-if="section === 'notify'" class="nc-cellgrp">
           <div class="nc-cell nc-cell--switch">
@@ -280,6 +304,16 @@ onUnmounted(() => {
     </div>
 
     <div v-if="toast" class="nc-toast">{{ toast }}</div>
+
+    <div v-if="logoutOpen" class="nc-modal-scrim" @click.self="!logoutBusy && (logoutOpen = false)">
+      <div class="nc-modal" role="dialog" aria-modal="true" aria-label="退出账号">
+        <p class="nc-modal__text">退出后将清除本机当前账号数据（聊天记录、通讯录、本机身份），之后可用另一个号扫码登录。原账号请确认已在手机端保留。</p>
+        <div class="nc-modal__actions">
+          <button class="nc-btn nc-btn--ghost" :disabled="logoutBusy" @click="logoutOpen = false">取消</button>
+          <button class="nc-btn nc-btn--danger" :disabled="logoutBusy" @click="doLogout">{{ logoutBusy ? '正在退出…' : '退出账号' }}</button>
+        </div>
+      </div>
+    </div>
   </section>
 </template>
 
@@ -357,4 +391,15 @@ onUnmounted(() => {
   .pc-list { display: none; }
 }
 
+.nc-cell__label--danger { color: var(--danger); }
+.nc-modal-scrim {
+  position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center;
+  padding: 24px; background: rgba(15, 23, 42, .42);
+}
+.nc-modal {
+  width: min(360px, 100%); padding: 20px; border-radius: 16px; background: var(--surface);
+  box-shadow: 0 18px 48px rgba(15, 23, 42, .22);
+}
+.nc-modal__text { margin: 0 0 18px; font-size: var(--font-md); color: var(--text); line-height: 1.7; }
+.nc-modal__actions { display: flex; justify-content: flex-end; gap: 10px; }
 </style>

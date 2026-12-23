@@ -2,26 +2,10 @@
   "v": 1,
   "urls": [
     "wss://relay.siamstr.com",
-    "wss://relay.coinos.io",
-    "wss://relay.nostr.info",
-    "wss://relay.ditto.pub",
-    "wss://relay.nostr.net",
-    "wss://relay.highlighter.com",
-    "wss://relay.minibolt.info",
     "wss://relay.nostr.wirednet.jp",
-    "wss://nostr.mom",
-    "wss://relay.nostr.com",
-    "wss://relay.nostr.bg",
-    "wss://nostr-pub.wellorder.net",
-    "wss://nos.lol",
-    "wss://relay.damus.io",
-    "wss://relay.nostr.band",
-    "wss://offchain.pub",
-    "wss://nostr.wine",
-    "wss://nostr.bitcoiner.social",
-    "wss://relay.snort.social",
-    "wss://relay.primal.net"
+    "wss://relay.ditto.pub",
+    "wss://relay.minibolt.info"
   ],
-  "ts": 1797287991043,
-  "sig": "3a0102afca28e2b8a678a4b7c99bf6adad48904598ada3a58a0d8259dd70d954f771adc772b6cc21891087d32ee3141d8b49cf968591cf40e7dbbef1e85ee330"
+  "ts": 1798018384400,
+  "sig": "a58074b382a17545a2082870cc3e1af2b598bac83e0acff8da119407d1f88e420c485b1c3aac45179c08af33765b109363795957966d21b180e50a5123f2d647"
 }

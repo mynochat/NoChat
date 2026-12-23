@@ -111,6 +111,10 @@ export default defineConfig({
   test: {
     environment: 'node',
     setupFiles: ['./src/tests/setup.ts'],
+    // 只跑 src/tests 单元/集成测试；scripts/ 下的 A/B 真实公网联调脚本需要另一端配合，
+    // 留在默认 npm test 里会等 8 分钟，导致发布门永远卡死。
+    include: ['src/tests/**/*.test.ts'],
+    exclude: ['node_modules/**', 'dist/**', 'dist-seed/**', 'scripts/**', 'desktop/**', 'android/**'],
     // 测试文件串行执行（等价 fileParallelism:false）。
     // 原因：仓库在 F: 网络盘上，IndexedDB/WebCrypto 异步链路在并行跑时会被其它文件
     // 抢 CPU，导致 multi-device（以及个别 handoff-sas / routes）出现随机时序失败：

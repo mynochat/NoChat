@@ -8,7 +8,7 @@ describe('P1 转话站加密库', () => {
 
   it('首次读取自动迁移默认池，kv 存密文且不含 wss:// 明文', async () => {
     const list = await loadRelayVault()
-    expect(list.length).toBeGreaterThanOrEqual(18)
+    expect(list.length).toBeGreaterThanOrEqual(3)
     const cipher = await getKV<string>('relay-vault')
     expect(typeof cipher).toBe('string')
     expect(cipher).not.toContain('wss://')
@@ -19,7 +19,7 @@ describe('P1 转话站加密库', () => {
 
   it('getRelayCount 只返回条数', async () => {
     const n = await getRelayCount()
-    expect(n).toBeGreaterThanOrEqual(18)
+    expect(n).toBeGreaterThanOrEqual(3)
   })
 
   it('手动添加中继：入库但不暴露明文；可删除', async () => {
@@ -42,6 +42,6 @@ describe('P1 转话站加密库', () => {
   it('清空后重新读取会恢复默认池', async () => {
     await clearRelayVault()
     const list = await loadRelayVault()
-    expect(list.length).toBeGreaterThanOrEqual(18)
+    expect(list.length).toBeGreaterThanOrEqual(3)
   })
 })

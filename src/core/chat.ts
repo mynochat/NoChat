@@ -8,7 +8,7 @@ import { EVENT_KIND, TAGS, type Message, type MessageStatus, type WireEvent, typ
 import { relay, type AckResult } from './relay'
 import { randomUuid } from './capabilities'
 import { publishSelfSync, receiveSelfSync, syncGroupPut, syncGroupDel } from './sync'
-import { loadOutbox, saveOutbox, MAILBOX_REPUBLISH_MS, MAILBOX_MAX_AGE_MS, type OutboxRecord } from './outbox'
+import { loadOutbox, saveOutbox, MAILBOX_REPUBLISH_MS, MAILBOX_MAX_REPUBLISH, MAILBOX_MAX_AGE_MS, type OutboxRecord } from './outbox'
 import { applyReadReceipt } from './read-receipts'
 import { getGroupRoles, isGroupDismissed, receiveGroupDismiss, receiveGroupJoinDecide, receiveGroupJoinRequest, receiveGroupMeta, receiveGroupNick, updateGroupMeta } from './group'
 import { applyGroupKeyProof, signGroupKeyProof, verifyGroupKeyProof, type GroupKeyProof } from './group-key'
@@ -36,6 +36,7 @@ interface SendTaskBase {
   nextAttemptAt: number
   token: string
   deliveredAt?: number
+  republishCount?: number
 }
 interface EventTask extends SendTaskBase {
   kind: 'event'
@@ -89,7 +90,7 @@ function relayOnline(): boolean {
 }
 
 function toOutboxRecord(task: SendTask): OutboxRecord {
-  const base = { key: task.key, attempts: task.attempts, nextAttemptAt: task.nextAttemptAt, token: task.token, deliveredAt: task.deliveredAt, updatedAt: Date.now() }
+  const base = { key: task.key, attempts: task.attempts, nextAttemptAt: task.nextAttemptAt, token: task.token, deliveredAt: task.deliveredAt, republishCount: task.republishCount, updatedAt: Date.now() }
   if (task.kind === 'self-sync') return { ...base, kind: 'self-sync', packet: task.packet }
   if (task.kind === 'control') return { ...base, kind: 'control', ev: task.ev }
   return { ...base, kind: 'event', ev: task.ev, msg: task.msg }
@@ -107,7 +108,7 @@ export async function restoreSendQueue(): Promise<void> {
     for (const r of records) {
       if (sendQueue.some(t => t.key === r.key)) continue
       let task: SendTask | null = null
-      if (r.kind === 'event' && r.ev) task = { kind: 'event', key: r.key, ev: r.ev, msg: r.msg, attempts: r.attempts || 0, nextAttemptAt: r.nextAttemptAt || 0, token: r.token || randomUuid(), deliveredAt: r.deliveredAt }
+      if (r.kind === 'event' && r.ev) task = { kind: 'event', key: r.key, ev: r.ev, msg: r.msg, attempts: r.attempts || 0, nextAttemptAt: r.nextAttemptAt || 0, token: r.token || randomUuid(), deliveredAt: r.deliveredAt, republishCount: r.republishCount || 0 }
       else if (r.kind === 'control' && r.ev) task = { kind: 'control', key: r.key, ev: r.ev, attempts: r.attempts || 0, nextAttemptAt: r.nextAttemptAt || 0, token: r.token || randomUuid(), deliveredAt: r.deliveredAt }
       else if (r.kind === 'self-sync' && r.packet) task = { kind: 'self-sync', key: r.key, packet: r.packet as Parameters<typeof publishSelfSync>[0], attempts: r.attempts || 0, nextAttemptAt: r.nextAttemptAt || 0, token: r.token || randomUuid(), deliveredAt: r.deliveredAt }
       if (!task) continue
@@ -231,10 +232,13 @@ function applyOutcome(task: SendTask, outcome: SendOutcome, ack?: AckResult): vo
     // 单聊/群聊：中继 OK 只说明中转站收下，继续留在邮箱队列等目标设备回执。
     // 同一签名事件定时重投，好友离线时不会丢；收到回执后立即出队。
     if (task.kind === 'event' && task.msg && isMailboxEvent(task.ev)) {
-      if (Date.now() - task.msg.ts > MAILBOX_MAX_AGE_MS) { removeTask(task); return }
+      // 有界补投：中继已确认收下（离线端上线会补拉），只再做少量错峰重发，绝不长期刷屏触发限流。
+      const count = task.republishCount || 0
+      if (count >= MAILBOX_MAX_REPUBLISH || Date.now() - task.msg.ts > MAILBOX_MAX_AGE_MS) { removeTask(task); return }
       task.attempts = 0
       task.deliveredAt = task.deliveredAt || Date.now()
-      task.nextAttemptAt = Date.now() + MAILBOX_REPUBLISH_MS
+      task.republishCount = count + 1
+      task.nextAttemptAt = Date.now() + MAILBOX_REPUBLISH_MS * (count + 1)
       persistOutbox()
       return
     }
@@ -256,11 +260,15 @@ function applyOutcome(task: SendTask, outcome: SendOutcome, ack?: AckResult): vo
 
   if (exhausted) {
     if (task.kind === 'event' && task.msg && isMailboxEvent(task.ev)) {
-      // 离线投递不因短时重试耗尽而丢：降频到 60 秒，继续等对方上线。
-      task.attempts = 0
-      task.nextAttemptAt = Date.now() + MAILBOX_REPUBLISH_MS
-      persistOutbox()
-      return
+      // 短时重试耗尽：再给有界补投机会；之后交给转话站离线存储 + 对方上线补拉。
+      const count = task.republishCount || 0
+      if (count < MAILBOX_MAX_REPUBLISH && Date.now() - task.msg.ts < MAILBOX_MAX_AGE_MS) {
+        task.attempts = 0
+        task.republishCount = count + 1
+        task.nextAttemptAt = Date.now() + MAILBOX_REPUBLISH_MS * (count + 1)
+        persistOutbox()
+        return
+      }
     }
     // 收敛：到达上限就退出队列；未确认留 sending（等用户手动重试），明确失败才 failed。
     removeTask(task)
@@ -603,11 +611,12 @@ async function receiveDeliveryAck(ev: WireEvent, myPub: string): Promise<void> {
     const g = await getGroup(task.msg.convId)
     if (!g || !g.members.some(m => m.pubkey === ev.pub)) return
   }
-  // 只代表「至少一台设备收到」：不能结束中转，否则同号另一台离线设备会长期漏收。
-  // 继续保留同一签名事件，按低频重投，直到 TTL 到期；重复投递在接收端按事件 id 去重。
+  // 只代表「至少一台设备收到」：不能据此判断同号其他设备也收到，但不能无限重投。
+  // 保留同一签名事件做最后一次错峰补投（同号离线端上线会从转话站补拉），之后出队。
   task.deliveredAt = Date.now()
   task.attempts = 0
-  task.nextAttemptAt = Date.now() + MAILBOX_REPUBLISH_MS
+  task.republishCount = Math.max(task.republishCount || 0, MAILBOX_MAX_REPUBLISH - 1)
+  task.nextAttemptAt = Date.now() + 15_000
   persistOutbox()
 }
 

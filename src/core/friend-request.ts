@@ -8,6 +8,7 @@ import { EVENT_KIND } from './types'
 import type { Profile, WireEvent, FriendRequest } from './types'
 import { relay } from './relay'
 import { buildDigest, matchDigest, newNonce, saveMutualPubkeys, clearMutualPubkeys, consumeNonce } from './mutual'
+import { syncContactPut } from './sync'
 
 // 请求/通过事件里携带的内容：我的签名名片（+ 请求时的一句话 + 可选共同好友指纹）。
 interface HandshakePayload {
@@ -134,7 +135,9 @@ export async function acceptRequest(pub: string): Promise<boolean> {
   if (!req) return false
   // 先把「通过」回执发出去：发不出去就不动本地通讯录，避免单边加好友。
   await publishAccept(req.pub, req.card.xpub)
-  await putContact({ pubkey: req.card.pubkey, remark: '', profile: req.card, addedAt: Date.now() })
+  const contact = { pubkey: req.card.pubkey, remark: '', profile: req.card, addedAt: Date.now() }
+  await putContact(contact)
+  syncContactPut(contact)
   await delRequest(pub)
   return true
 }
@@ -150,10 +153,16 @@ export async function receiveFriendAccept(ev: WireEvent): Promise<boolean> {
     try { await recordMutual(payload, profile.xpub, profile.pubkey) } catch { /* 指纹失败静默 */ }
     const old = await getContact(profile.pubkey)
     if (old) {
-      if (!old.profile || (profile.updatedAt || 0) > (old.profile.updatedAt || 0)) await putContact({ ...old, profile })
+      if (!old.profile || (profile.updatedAt || 0) > (old.profile.updatedAt || 0)) {
+        const next = { ...old, profile }
+        await putContact(next)
+        syncContactPut(next)
+      }
       return true
     }
-    await putContact({ pubkey: profile.pubkey, remark: '', profile, addedAt: Date.now() })
+    const contact = { pubkey: profile.pubkey, remark: '', profile, addedAt: Date.now() }
+    await putContact(contact)
+    syncContactPut(contact)
     return true
   } catch { return false }
 }

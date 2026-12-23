@@ -71,14 +71,14 @@ beforeEach(() => {
 })
 
 describe('登录码落地（系统相机扫 PC 登录码）', () => {
-  it('无身份 + 未安装 → 自动跳 /install，s/x 原样保留', async () => {
+  it('无身份 + 未安装 + 登录码 → 留在 /add-device 显示引导（不跳安装页）', async () => {
     const s = 'a'.repeat(32)
     const x = 'x'.repeat(24)
     const { w, router } = await mountAt('/add-device', { s, x })
-    expect(router.currentRoute.value.path).toBe('/install')
-    expect(router.currentRoute.value.query.from).toBe('pair')
+    expect(router.currentRoute.value.path).toBe('/add-device')
     expect(router.currentRoute.value.query.s).toBe(s)
     expect(router.currentRoute.value.query.x).toBe(x)
+    expect(w.text()).toContain('请在 NoChat 里打开')
     w.unmount()
   })
 

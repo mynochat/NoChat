@@ -3,17 +3,30 @@ import {
   RELAY_PRESETS, defaultRelays, nextRelay, hasDomesticRelay,
   relayPoolGap, MIN_RELAY_POOL, DOMESTIC_RELAY
 } from '../core/config'
-import { DEFAULT_RELAYS, listRelays, putRelay, clearAll } from '../core/db'
+import { DEFAULT_RELAYS, listRelays, putRelay, clearAll, setRelayVault } from '../core/db'
+import { ensureDefaultRelaysEnabled } from '../core/relay-defaults'
 
-// 修复「中继站连接不上」：默认池从 3 条全球节点扩充为 10+ 条真实公开中继。
-// 只验证 config 数据层的契约；连接层（并发建连 / 指数退避 / switchRelay）由 relay-resilience.test.ts 覆盖。
-describe('默认中继池 · 真实公开中继扩充', () => {
+// 2026-12-19 实测：默认池只保留真实通过「握手 + EVENT OK + 离线可取回」三测的转话站。
+// 旧池 8 条里有 3 条直接拒收 NoChat 事件（coinos/nostr.info/highlighter），
+// 1 条从不回执也不落库（nostr.net）；已全部移出，避免客户端把一半时间浪费在死站上。
+describe('默认中继池 · 实测可用节点', () => {
   const pool = defaultRelays()
+  const REQUIRED = [
+    'wss://relay.siamstr.com',
+    'wss://relay.nostr.wirednet.jp',
+    'wss://relay.ditto.pub',
+    'wss://relay.minibolt.info'
+  ]
+  const REJECTED = [
+    'wss://relay.coinos.io',
+    'wss://relay.nostr.info',
+    'wss://relay.nostr.net',
+    'wss://relay.highlighter.com'
+  ]
 
-  it('总数 10~30 条，且全部 enabled（默认池即全量预置）', () => {
-    expect(RELAY_PRESETS.length).toBeGreaterThanOrEqual(10)
-    expect(RELAY_PRESETS.length).toBeLessThanOrEqual(30)
+  it('总数不少于 MIN_RELAY_POOL，且全部 enabled', () => {
     expect(RELAY_PRESETS.length).toBeGreaterThanOrEqual(MIN_RELAY_POOL)
+    expect(RELAY_PRESETS.length).toBeLessThanOrEqual(30)
     expect(pool.length).toBe(RELAY_PRESETS.length)
     for (const r of pool) expect(r.enabled).toBe(true)
   })
@@ -38,44 +51,12 @@ describe('默认中继池 · 真实公开中继扩充', () => {
     }
   })
 
-  it('含任务点名的全部真实公共中继（非全部占位）', () => {
+  it('只保留实测通过三测的节点，已知拒收/不回执节点全部出池', () => {
     const urls = RELAY_PRESETS.map(r => r.url)
-    const required = [
-      'wss://relay.damus.io', 'wss://nos.lol', 'wss://relay.nostr.band',
-      'wss://nostr.wine', 'wss://relay.nostr.info', 'wss://offchain.pub',
-      'wss://nostr.bitcoiner.social', 'wss://relay.snort.social'
-    ]
-    for (const url of required) expect(urls).toContain(url)
-    // 14 条真实域名 + 1 条自建 .example 占位
-    expect(RELAY_PRESETS.filter(r => !r.url.includes('.example')).length).toBeGreaterThanOrEqual(10)
-    expect(RELAY_PRESETS.filter(r => r.url === DOMESTIC_RELAY.url).length).toBe(1)
-  })
-
-  it('2026-12-13 扩充：实测全通的近场节点入池，NIP-42 AUTH 死节点出池', () => {
-    const urls = RELAY_PRESETS.map(r => r.url)
-    // 新节点：WSS 握手 + REQ 回帧 + EVENT OK:true 三测全通过
-    expect(urls).toContain('wss://relay.nostr.wirednet.jp')
-    // 被替换的 diggoo：握手可通但 REQ/EVENT 均要求 AUTH，匿名加好友走不通 → 不得回流
-    expect(urls).not.toContain('wss://relays.diggoo.com')
-    const added = RELAY_PRESETS.find(r => r.url === 'wss://relay.nostr.wirednet.jp')!
-    expect(added.region).toBe('cn')
-    expect(added.icp).toBe('')
-    expect(added.enabled).toBe(true)
-    expect(added.verified).toBe(true)
-  })
-
-  it('verified=true 只标三测全通节点；被墙 / AUTH / 白名单节点一律不标', () => {
-    const verifiedUrls = RELAY_PRESETS.filter(r => r.verified).map(r => r.url)
-    for (const url of [
-      'wss://relay.siamstr.com', 'wss://relay.nostr.wirednet.jp',
-      'wss://relay.minibolt.info', 'wss://relay.highlighter.com',
-      'wss://relay.nostr.net', 'wss://relay.nostr.info'
-    ]) expect(verifiedUrls).toContain(url)
-    // 2026-12-14 转话站扩池：verified 节点数随扩池增长（15 条），断言下限而非固定数
-    expect(verifiedUrls.length).toBeGreaterThanOrEqual(6)
-    expect(verifiedUrls).not.toContain('wss://relays.diggoo.com')
-    // 2026-12-14 扩池复检：relay.primal.net 三测已通过，不再列入"未验证"名单
-    expect(verifiedUrls.every(u => !u.includes('.example'))).toBe(true)
+    for (const url of REQUIRED) expect(urls).toContain(url)
+    for (const url of REJECTED) expect(urls).not.toContain(url)
+    expect(RELAY_PRESETS.every(r => r.verified)).toBe(true)
+    expect(RELAY_PRESETS.every(r => !r.url.includes('.example'))).toBe(true)
   })
 
   it('国内优先 + 全球兜底：两种 region 都有，cn 排在最前', () => {
@@ -83,7 +64,7 @@ describe('默认中继池 · 真实公开中继扩充', () => {
     const cnCount = RELAY_PRESETS.filter(r => r.region === 'cn').length
     const globalCount = RELAY_PRESETS.filter(r => r.region === 'global').length
     expect(cnCount).toBeGreaterThanOrEqual(1)
-    expect(globalCount).toBeGreaterThanOrEqual(10)
+    expect(globalCount).toBeGreaterThanOrEqual(1)
     expect(RELAY_PRESETS[0].region).toBe('cn')
   })
 
@@ -94,7 +75,6 @@ describe('默认中继池 · 真实公开中继扩充', () => {
   })
 
   it('nextRelay 依次遍历所有节点后返回 null（连接失败自动切下一个）', () => {
-    // 2026-12-14 按可达性重排池后：占位符不再在队首，断言必须与顺序无关（nextRelay 跳过 .example）
     const all = pool.map(r => r.url).filter(u => !u.includes('.example'))
     const tried: string[] = []
     const seen = new Set<string>()
@@ -116,40 +96,49 @@ describe('默认中继池 · 真实公开中继扩充', () => {
   })
 })
 
-// 真正修「连接不上」的关键：store.configureRelay() 用的是 db.listRelays()，
-// 不是 config.defaultRelays()。必须验证运行时连接池确实拿到了扩充后的池。
 describe('运行时连接池 · 真实连接 = UI 展示池同源', () => {
   beforeEach(async () => { await clearAll() })
 
-  it('DEFAULT_RELAYS 从 config 派生：13 条真实 wss://，无 .example 占位', () => {
+  it('DEFAULT_RELAYS 从 config 派生，全部 wss:// 且无 .example 占位', () => {
     const real = defaultRelays().filter(r => !r.url.includes('.example'))
     expect(DEFAULT_RELAYS).toEqual(real.map(r => ({ url: r.url, enabled: r.enabled })))
-    expect(DEFAULT_RELAYS.length).toBeGreaterThanOrEqual(10)
+    expect(DEFAULT_RELAYS.length).toBeGreaterThanOrEqual(MIN_RELAY_POOL)
     for (const r of DEFAULT_RELAYS) {
       expect(r.url.startsWith('wss://')).toBe(true)
       expect(r.url).not.toContain('.example')
     }
   })
 
-  it('新用户（空库）listRelays() 返回扩充后的池', async () => {
+  it('新用户（空库）listRelays() 返回最新默认池', async () => {
     const list = await listRelays()
     expect(list.map(r => r.url).sort()).toEqual(DEFAULT_RELAYS.map(r => r.url).sort())
   })
 
-  it('老用户旧默认库自动补入新线路（迁移触发）', async () => {
+  it('老用户旧默认库自动补入新线路，并清掉已失效旧默认站', async () => {
     for (const url of [
       'wss://relay.nostr.info', 'wss://relay.damus.io', 'wss://nos.lol', 'wss://relay.nostr.band'
     ]) await putRelay({ url, enabled: true })
 
     const list = await listRelays()
-    expect(list.length).toBe(DEFAULT_RELAYS.length)
-    expect(list.some(r => r.url === 'wss://relay.snort.social')).toBe(true)
-    expect(list.some(r => r.url === 'wss://relay.primal.net')).toBe(true)
+    for (const d of DEFAULT_RELAYS) expect(list.some(r => r.url === d.url)).toBe(true)
+    // 老用户库里可能混着已失效的旧默认站；启动清理后必须移除
+    await ensureDefaultRelaysEnabled()
+    const cleaned = await listRelays()
+    expect(cleaned.some(r => r.url === 'wss://relay.nostr.info')).toBe(false)
+    for (const d of DEFAULT_RELAYS) expect(cleaned.some(r => r.url === d.url && r.enabled)).toBe(true)
+    // 用户自己保留的其它站不能误删
+    expect(cleaned.some(r => r.url === 'wss://relay.damus.io')).toBe(true)
   })
 
   it('用户自定义中继优先保留，不会被默认池覆盖', async () => {
     await putRelay({ url: 'wss://my.nas.example/relay', enabled: true })
     const list = await listRelays()
     expect(list.some(r => r.url === 'wss://my.nas.example/relay')).toBe(true)
+  })
+
+  it('setRelayVault 可一次性写入并在 listRelays 读回', async () => {
+    await setRelayVault([{ url: 'wss://relay.siamstr.com', enabled: true }])
+    const list = await listRelays()
+    expect(list).toEqual([{ url: 'wss://relay.siamstr.com', enabled: true }])
   })
 })

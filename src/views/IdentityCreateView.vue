@@ -74,6 +74,7 @@ async function enter() {
     // 冷启时无身份 → App onMounted 不会调用 startListening/announceDevice；这里补上，
     // 否则新用户进入主壳后收不到任何实时消息 / 好友请求 / 来电（页面审查 P0）。
     store.startListening()
+    void store.announceDevice()
     void store.afterLoginSync()
     router.replace('/messages')
   } catch (e) {

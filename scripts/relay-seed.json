@@ -9,144 +9,25 @@
       1
     ],
     [
-      "wss://relay.coinos.io",
-      "global",
+      "wss://relay.nostr.wirednet.jp",
+      "cn",
       "",
       true,
       2
-    ],
-    [
-      "wss://relay.nostr.info",
-      "global",
-      "",
-      true,
-      3
     ],
     [
       "wss://relay.ditto.pub",
       "global",
       "",
       true,
-      4
-    ],
-    [
-      "wss://relay.nostr.net",
-      "global",
-      "",
-      true,
-      5
-    ],
-    [
-      "wss://relay.highlighter.com",
-      "global",
-      "",
-      true,
-      6
+      3
     ],
     [
       "wss://relay.minibolt.info",
       "global",
       "",
       true,
-      7
-    ],
-    [
-      "wss://relay.nostr.wirednet.jp",
-      "cn",
-      "",
-      true,
-      8
-    ],
-    [
-      "wss://nostr.mom",
-      "global",
-      "",
-      false,
-      9
-    ],
-    [
-      "wss://relay.nostr.com",
-      "global",
-      "",
-      false,
-      10
-    ],
-    [
-      "wss://relay.nostr.bg",
-      "global",
-      "",
-      false,
-      11
-    ],
-    [
-      "wss://nostr-pub.wellorder.net",
-      "global",
-      "",
-      false,
-      12
-    ],
-    [
-      "wss://nos.lol",
-      "global",
-      "",
-      false,
-      13
-    ],
-    [
-      "wss://relay.damus.io",
-      "global",
-      "",
-      false,
-      14
-    ],
-    [
-      "wss://relay.nostr.band",
-      "global",
-      "",
-      false,
-      15
-    ],
-    [
-      "wss://offchain.pub",
-      "global",
-      "",
-      false,
-      16
-    ],
-    [
-      "wss://nostr.wine",
-      "global",
-      "",
-      false,
-      17
-    ],
-    [
-      "wss://nostr.bitcoiner.social",
-      "global",
-      "",
-      false,
-      18
-    ],
-    [
-      "wss://relay.snort.social",
-      "global",
-      "",
-      false,
-      19
-    ],
-    [
-      "wss://relay.primal.net",
-      "global",
-      "",
-      false,
-      20
-    ],
-    [
-      "wss://relay-cn1.nochat.example",
-      "cn",
-      "",
-      false,
-      21
+      4
     ]
   ],
   "legacy": [

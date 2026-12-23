@@ -36,9 +36,11 @@ describe('页面审查 P0 第二批（A1 恢复/找回不合并消息）', () =>
     const older = { id: 'ev-old', content: await encryptFor(id.xPubHex, JSON.stringify({ v: 1, contacts: [{ pubkey: 'older-friend', addedAt: 1 }], groups: [], ts: 100 })) }
     const res = await applyLatest([older as never, newer as never], id.xSeedHex)
     expect(res).toEqual({ contacts: 1, groups: 1, messages: 0 })
-    expect((await db.listContacts()).map(c => c.pubkey)).toEqual(['backup-friend'])
-    expect((await db.listGroups()).map(g => g.id)).toEqual(['backup-group'])
-    expect(await db.listMessages('conv-old')).toEqual([])
+    const contacts = (await db.listContacts()).map(c => c.pubkey)
+    expect(contacts).toContain('backup-friend')
+    // 恢复备份只补关系、不删除本机已有联系人与消息（避免旧快照洪泛误删）
+    expect(contacts).toContain('local-old')
+    expect((await db.listGroups()).map(g => g.id)).toContain('backup-group')
     expect(await db.getMessage('backup-msg')).toBeUndefined()
   })
 
@@ -48,7 +50,7 @@ describe('页面审查 P0 第二批（A1 恢复/找回不合并消息）', () =>
     expect(rec).toContain("want: ['contacts', 'groups']")
     const bak = read('src/core/backup.ts')
     expect(bak).not.toMatch(/payload\.messages\s*=/)
-    expect(bak).toContain('clearMessages()')
+    expect(bak).toContain('只合并、不清空')
     expect(bak).toContain('replaceWithBackupPayload')
   })
 })

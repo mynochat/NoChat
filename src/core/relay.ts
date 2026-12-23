@@ -181,6 +181,8 @@ export class RelayClient {
   /** 遇见：本人的临时身份 pubkey（临时对话事件 #p 指向它） */
   private tempPub = ''
   private extraRecipients: string[] = []
+  /** 我加入的群 id：只按 #g 精确订阅自己所在的群，不再拉全网群消息洪流。 */
+  private groupIds: string[] = []
   private relays: RelayConfig[] = []
   private since = 0
   private health = new Map<string, RelayHealth>()
@@ -387,11 +389,12 @@ export class RelayClient {
     return pool.map(({ url, ws }) => ({ url, ws }))
   }
 
-  configure(myPub: string, relays: RelayConfig[], authors: string[] = [], areas: string[] = [], extraRecipients: string[] = []) {
+  configure(myPub: string, relays: RelayConfig[], authors: string[] = [], areas: string[] = [], extraRecipients: string[] = [], groupIds: string[] = []) {
     this.myPub = myPub
     this.authors = authors
     this.areas = areas.filter(Boolean)
     this.extraRecipients = extraRecipients.filter(x => x && x !== myPub)
+    this.groupIds = groupIds.filter(Boolean)
     const next = relays.filter(r => r.enabled)
     const nextUrls = new Set(next.map(r => r.url))
     // 配置变更后清理被移除/禁用的地址，防止「换一个/重试」后还挂着旧 socket 和旧定时器
@@ -489,7 +492,9 @@ export class RelayClient {
     const recipients = [this.myPub, ...this.extraRecipients].filter(Boolean)
     const filters: any[] = []
     if (recipients.length) filters.push({ [tagFilter(TAGS.recipient)]: recipients, since: this.since })
-    filters.push({ kinds: [EVENT_KIND.GROUP, EVENT_KIND.GROUP_META, EVENT_KIND.GROUP_NICK, EVENT_KIND.GROUP_DISMISS, EVENT_KIND.GROUP_JOIN_REQUEST, EVENT_KIND.GROUP_JOIN_DECIDE], since: this.since })
+    // 群消息按 #g 精确订阅自己所在的群；群控制事件都带接收者 p 标签，已由上面的 #p 订阅覆盖。
+    // 旧实现按 kinds 拉全网所有群消息，洪流会拖慢首屏并触发中继限流。
+    if (this.groupIds.length) filters.push({ [tagFilter(TAGS.group)]: this.groupIds, kinds: [EVENT_KIND.GROUP], since: this.since })
     if (this.authors.length) filters.push({ authors: this.authors, kinds: [EVENT_KIND.PROFILE], since: 0 })
     if (this.areas.length) filters.push({
       kinds: [EVENT_KIND.AREA_CARD, EVENT_KIND.AREA_REVOKE],
@@ -774,7 +779,7 @@ export class RelayClient {
       filters.push(f)
     } else {
       if (recipients.length) filters.push({ [tagFilter(TAGS.recipient)]: recipients, since, limit: 250 })
-      filters.push({ kinds: [EVENT_KIND.GROUP, EVENT_KIND.GROUP_META, EVENT_KIND.GROUP_NICK, EVENT_KIND.GROUP_DISMISS, EVENT_KIND.GROUP_JOIN_REQUEST, EVENT_KIND.GROUP_JOIN_DECIDE], since, limit: 150 })
+      if (this.groupIds.length) filters.push({ [tagFilter(TAGS.group)]: this.groupIds, kinds: [EVENT_KIND.GROUP], since, limit: 150 })
       if (this.authors.length) filters.push({ authors: this.authors, kinds: [EVENT_KIND.PROFILE], since: 0, limit: 300 })
     }
     const req = JSON.stringify(['REQ', 'nochat-backfill', ...filters])
@@ -788,7 +793,7 @@ export class RelayClient {
     const recipients = [this.myPub, ...this.extraRecipients].filter(Boolean)
     const filters: any[] = []
     if (recipients.length) filters.push({ [tagFilter(TAGS.recipient)]: recipients, since, limit: 200 })
-    filters.push({ kinds: [EVENT_KIND.GROUP, EVENT_KIND.GROUP_META, EVENT_KIND.GROUP_NICK, EVENT_KIND.GROUP_DISMISS, EVENT_KIND.GROUP_JOIN_REQUEST, EVENT_KIND.GROUP_JOIN_DECIDE], since, limit: 100 })
+    if (this.groupIds.length) filters.push({ [tagFilter(TAGS.group)]: this.groupIds, kinds: [EVENT_KIND.GROUP], since, limit: 100 })
     const req = JSON.stringify(['REQ', 'nochat-recent', ...filters])
     for (const ws of this.sockets.values()) {
       if (ws.readyState === WebSocket.OPEN) { try { ws.send(req) } catch { /* ignore */ } }

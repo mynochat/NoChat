@@ -593,6 +593,23 @@ export async function handleWakeGrantEvent(ev: WireEvent): Promise<boolean> {
 }
 
 const seenPushHintIds = new Set<string>()
+const PUSH_HINT_SEEN_KEY = 'push-hint-seen-v1'
+/** 离线端重启/重连时中继会回放 7 天内的提示：超时的提示绝不能补发系统通知。 */
+export const PUSH_HINT_MAX_AGE_MS = 180_000
+export const PUSH_HINT_CALL_MAX_AGE_MS = 60_000
+
+async function markPushHintSeen(id: string): Promise<boolean> {
+  if (!id) return true
+  if (seenPushHintIds.has(id)) return false
+  try {
+    const stored = (await getKV<string[]>(PUSH_HINT_SEEN_KEY)) || []
+    if (Array.isArray(stored) && stored.includes(id)) return false
+    await setKV(PUSH_HINT_SEEN_KEY, [id, ...(Array.isArray(stored) ? stored : [])].slice(0, 300))
+  } catch { /* KV 写失败时退回内存去重 */ }
+  seenPushHintIds.add(id)
+  if (seenPushHintIds.size > 512) { const first = seenPushHintIds.values().next().value; if (first) seenPushHintIds.delete(first) }
+  return true
+}
 
 export async function handlePushHintEvent(ev: WireEvent): Promise<boolean> {
   if (ev.kind !== EVENT_KIND.PUSH_HINT) return false
@@ -603,6 +620,11 @@ export async function handlePushHintEvent(ev: WireEvent): Promise<boolean> {
   const type = firstTag(ev.tags, TAGS.topic) || 'dm'
   const ttl = Math.max(1, Math.min(3600, Number(firstTag(ev.tags, TAGS.expire)) || 30))
   const eventIds = ev.tags.filter(t => t[0] === TAGS.event && typeof t[1] === 'string').map(t => t[1])
+  // 回放保护：旧提示只用于历史补拉（消息正文走正常事件），不触发系统通知。
+  const ageMs = Date.now() - Number(ev.created_at || 0) * 1000
+  const maxAge = type === 'call' ? PUSH_HINT_CALL_MAX_AGE_MS : PUSH_HINT_MAX_AGE_MS
+  if (!Number.isFinite(ageMs) || ageMs > maxAge || ageMs < -120_000) return false
+  if (ev.id && !(await markPushHintSeen(ev.id))) return false
   const grants = await readPushGrants()
   const active = Object.values(grants).filter(g => g.ownerPub === to && g.expiresAt > Date.now())
   if (!active.length) return false
@@ -611,7 +633,6 @@ export async function handlePushHintEvent(ev: WireEvent): Promise<boolean> {
     : undefined)
   const send = bridge?.nochatDesktop?.sendWebPush
   if (typeof send !== 'function') return false
-  if (ev.id) { seenPushHintIds.add(ev.id); if (seenPushHintIds.size > 512) { const first = seenPushHintIds.values().next().value; if (first) seenPushHintIds.delete(first) } }
   const payload = { v: 1, type, eventIds, ttl }
   let delivered = false
   let changed = false
