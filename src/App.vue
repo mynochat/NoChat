@@ -3,6 +3,7 @@ import { ref, computed, watch, onMounted, onUnmounted, defineAsyncComponent } fr
 import { useRoute, useRouter } from 'vue-router'
 import { useAppStore } from './stores/app'
 import { setRecoveryConfirmed } from './core/db'
+import { installAudioUnlock, startRingtone, stopRingtone } from './core/sound'
 import { applyTheme, watchSystemTheme } from './core/theme'
 import { applyFontScale } from './core/font-size'
 import { deviceType } from './core/device'
@@ -174,6 +175,7 @@ const incomingName = computed(() => {
   return c ? (c.remark || c.profile?.displayName || '未知联系人') : '未知联系人'
 })
 const incomingRingingTimer: { id?: number } = {}
+let stopIncomingRing: (() => void) | null = null
 // 通知桌面壳当前是否在通话/来电中：自动更新只会在托盘隐藏且非通话时静默重启。
 watch(
   [() => route.path, incoming],
@@ -185,7 +187,11 @@ watch(
   },
   { immediate: true }
 )
-function clearRinging() { if (incomingRingingTimer.id) { clearTimeout(incomingRingingTimer.id); incomingRingingTimer.id = undefined } }
+function clearRinging() {
+  if (incomingRingingTimer.id) { clearTimeout(incomingRingingTimer.id); incomingRingingTimer.id = undefined }
+  stopIncomingRing?.(); stopIncomingRing = null
+  stopRingtone()
+}
 async function doAcceptCall() {
   if (incomingBusy.value || !incoming.value) return
   incomingBusy.value = true
@@ -236,6 +242,7 @@ async function ensureCallRuntime(): Promise<void> {
       if (call.getState() === 'connecting' || call.getState() === 'connected') return
       incoming.value = c
       clearRinging()
+      stopIncomingRing = startRingtone(c.video ? 'video' : 'voice')
       if (typeof document !== 'undefined' && document.visibilityState !== 'visible') {
         try {
           desktopBridge()?.notify?.({
@@ -245,7 +252,7 @@ async function ensureCallRuntime(): Promise<void> {
         } catch { /* 通知失败不阻断来电浮层 */ }
       }
       incomingRingingTimer.id = window.setTimeout(() => {
-        if (incoming.value?.sid === c.sid) { call.rejectIncoming(); incoming.value = null }
+        if (incoming.value?.sid === c.sid) { clearRinging(); call.rejectIncoming(); incoming.value = null }
       }, 30000)
     })
     offCallEnded = call.onEnded(onCallEnded)
@@ -339,6 +346,7 @@ function replaceEntry(target: string, extraQuery: Record<string, string | null |
 }
 
 onMounted(async () => {
+  installAudioUnlock()
   // 2026-12-19：系统相机扫「我的二维码」进来的是 ?add=<名片>（位于 # 之前）。
   // 先存进 sessionStorage：装 PWA / 创建身份 / 重启都不丢，进主壳后直达加好友。
   try {

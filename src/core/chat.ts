@@ -386,7 +386,9 @@ export async function sendDM(toPub: string, body: Omit<MessageBody, 'v' | 'clien
   if (!id || !contact) throw new Error('no identity or contact')
   const seq = await nextSeq(toPub)
   const full: MessageBody = { ...body, v: '1', clientId: randomUuid(), seq }
-  const content = await encryptFor(contact.profile?.xpub || '', bodyToJson(full))
+  const xpub = contact.profile?.xpub || ''
+  if (!xpub) throw new Error('peer profile missing')
+  const content = await encryptFor(xpub, bodyToJson(full))
   const ev = await buildSignedEvent(id.edSeedHex, id.edPubHex, EVENT_KIND.DM,
     [['p', toPub], ['v', '1']], content)
   const msg: Message = {
@@ -783,6 +785,7 @@ async function applyGroupKey(body: MessageBody, fromPub: string, myPubLocal: str
       owner: p.issuer,
       admins: [],
       metaRev: p.metaRev,
+      name: typeof (body as unknown as { name?: unknown }).name === 'string' && String((body as unknown as { name?: unknown }).name).trim() ? String((body as unknown as { name?: unknown }).name).trim() : '群聊',
       members: normalizeGroupMembers((body as MessageBody & { members?: unknown }).members, [
         { pubkey: fromPub, invitedBy: fromPub },
         { pubkey: myPubLocal, invitedBy: fromPub }
@@ -807,8 +810,10 @@ async function applyGroupKey(body: MessageBody, fromPub: string, myPubLocal: str
   })
   const incomingMembers = normalizeGroupMembers((body as MessageBody & { members?: unknown }).members, [])
   // 同一把钥匙也可能只是成员表更新：凭据有效时允许补齐成员，否则后入群的人永远看不到先入群的人。
-  if (result.status === 'current' && incomingMembers.length) {
-    g.members = incomingMembers
+  if (result.status === 'current') {
+    const incomingName = typeof (body as unknown as { name?: unknown }).name === 'string' ? String((body as unknown as { name?: unknown }).name).trim() : ''
+    if (incomingName && (!g.name || g.name === '群聊')) g.name = incomingName
+    if (incomingMembers.length) g.members = incomingMembers
     await putGroup(g)
     return
   }
@@ -819,6 +824,8 @@ async function applyGroupKey(body: MessageBody, fromPub: string, myPubLocal: str
   withRoles.metaRev = authority.metaRev
   g.key = result.key
   g.keyVersion = result.keyVersion
+  const incomingName = typeof (body as unknown as { name?: unknown }).name === 'string' ? String((body as unknown as { name?: unknown }).name).trim() : ''
+  if (incomingName && (!g.name || g.name === '群聊')) g.name = incomingName
   if (incomingMembers.length) g.members = incomingMembers
   await putGroup(g)
 }
@@ -873,7 +880,7 @@ export async function createGroup(): Promise<string> {
   const id = await getIdentity()
   if (!id) throw new Error('no identity')
   const gid = randomUuid()
-  const g: Group = { id: gid, key: makeGroupKey(), keyVersion: 1, members: [{ pubkey: id.edPubHex, invitedBy: id.edPubHex }], createdAt: Date.now() }
+  const g: Group = { id: gid, name: '群聊', key: makeGroupKey(), keyVersion: 1, members: [{ pubkey: id.edPubHex, invitedBy: id.edPubHex }], createdAt: Date.now(), owner: id.edPubHex, admins: [], metaRev: 0, joinPolicy: 'confirm' }
   await putGroup(g)
   syncGroupPut(g) // 多端同步：其他端也要有这个群（方案 §3.2.3）
   return gid
@@ -889,9 +896,11 @@ async function sendGroupKeyTo(groupId: string, toPub: string, key: string, keyVe
     groupId, key, keyVersion, issuer: me.edPubHex,
     metaRev: roles?.rev || 0, ts: Date.now()
   }, { edSeedHex: me.edSeedHex, edPubHex: me.edPubHex })
+  const groupNow = await getGroup(groupId)
   const keyBody = {
     v: '1', type: 'group-key', groupId, key, keyVersion, text: notice,
     clientId: randomUuid(), proof,
+    ...(groupNow?.name ? { name: groupNow.name } : {}),
     ...(members && members.length ? { members } : {})
   }
   const content = await encryptFor(c.profile.xpub, bodyToJson(keyBody as MessageBody))
@@ -904,6 +913,18 @@ export async function inviteToGroup(groupId: string, pubkey: string) {
   if (!me || !g || !c) throw new Error('invalid invite')
   if (g.members.some(m => m.pubkey === pubkey)) return
   g.members.push({ pubkey, invitedBy: me.edPubHex })
+  if (!g.name || g.name === '群聊') {
+    const names: string[] = []
+    for (const m of g.members.slice(0, 3)) {
+      if (m.pubkey === me.edPubHex) names.push('我')
+      else {
+        const mc = await getContact(m.pubkey)
+        const mp = mc?.profile || await getProfile(m.pubkey)
+        if (mp?.displayName) names.push(mp.displayName)
+      }
+    }
+    if (names.length) g.name = names.join('、').slice(0, 30)
+  }
   await putGroup(g)
   syncGroupPut(g)
   // 每次成员变化后，给所有成员重发同一钥匙 + 最新成员表：

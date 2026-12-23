@@ -490,7 +490,7 @@ export class RelayClient {
     const filters: any[] = []
     if (recipients.length) filters.push({ [tagFilter(TAGS.recipient)]: recipients, since: this.since })
     filters.push({ kinds: [EVENT_KIND.GROUP, EVENT_KIND.GROUP_META, EVENT_KIND.GROUP_NICK, EVENT_KIND.GROUP_DISMISS, EVENT_KIND.GROUP_JOIN_REQUEST, EVENT_KIND.GROUP_JOIN_DECIDE], since: this.since })
-    if (this.authors.length) filters.push({ authors: this.authors, kinds: [EVENT_KIND.PROFILE], since: this.since })
+    if (this.authors.length) filters.push({ authors: this.authors, kinds: [EVENT_KIND.PROFILE], since: 0 })
     if (this.areas.length) filters.push({
       kinds: [EVENT_KIND.AREA_CARD, EVENT_KIND.AREA_REVOKE],
       [tagFilter(TAGS.audience)]: this.areas, since: this.since
@@ -775,11 +775,21 @@ export class RelayClient {
     } else {
       if (recipients.length) filters.push({ [tagFilter(TAGS.recipient)]: recipients, since, limit: 250 })
       filters.push({ kinds: [EVENT_KIND.GROUP, EVENT_KIND.GROUP_META, EVENT_KIND.GROUP_NICK, EVENT_KIND.GROUP_DISMISS, EVENT_KIND.GROUP_JOIN_REQUEST, EVENT_KIND.GROUP_JOIN_DECIDE], since, limit: 150 })
-      if (this.authors.length) filters.push({ authors: this.authors, kinds: [EVENT_KIND.PROFILE], since, limit: 150 })
+      if (this.authors.length) filters.push({ authors: this.authors, kinds: [EVENT_KIND.PROFILE], since: 0, limit: 300 })
     }
     const req = JSON.stringify(['REQ', 'nochat-backfill', ...filters])
     for (const ws of this.sockets.values()) {
       if (ws.readyState === WebSocket.OPEN) ws.send(req)
+    }
+  }
+
+  /** 定向拉取一组 pubkey 的最新资料（头像/昵称/xpub），用于联系人/群成员/通话前补齐。 */
+  requestProfiles(authors: string[]) {
+    const list = Array.from(new Set(authors.filter(Boolean)))
+    if (!list.length) return
+    const req = JSON.stringify(['REQ', 'nochat-profiles', { authors: list, kinds: [EVENT_KIND.PROFILE], since: 0, limit: 300 }])
+    for (const ws of this.sockets.values()) {
+      if (ws.readyState === WebSocket.OPEN) { try { ws.send(req) } catch { /* ignore */ } }
     }
   }
 

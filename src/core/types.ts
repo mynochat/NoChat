@@ -43,6 +43,11 @@ export interface Group {
   keyVersion: number    // 群钥匙版本号，递增防重放
   members: Member[]
   createdAt: number
+  owner?: string
+  admins?: string[]
+  metaRev?: number
+  joinPolicy?: 'confirm' | 'open'
+  metaCreatedAtSec?: number
 }
 
 export type MessageStatus = 'sending' | 'sent' | 'failed' | 'retrying'

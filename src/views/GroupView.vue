@@ -16,6 +16,11 @@ import { useI18n } from '../i18n/composables/useI18n'
 import { getConversationPref, setConversationPref } from '../core/conversation-prefs'
 
 const store = useAppStore()
+function storeProfile(pub: string): { displayName?: string; avatar?: string; xpub?: string; updatedAt?: number } | undefined {
+  const fn = (store as unknown as { profileOf?: (p: string) => { displayName?: string; avatar?: string; xpub?: string; updatedAt?: number } | undefined }).profileOf
+  return (typeof fn === 'function' ? fn.call(store, pub) : undefined) || store.contactList?.find(c => c.pubkey === pub)?.profile
+}
+
 const route = useRoute()
 const router = useRouter()
 const { t, locale } = useI18n()
@@ -99,13 +104,20 @@ function groupNickOf(pub: string): string {
   const m = ms.find(x => x.pubkey === pub)
   return (m?.groupNick || '').trim()
 }
-function nameOf(c: Contact) { return c.remark || c.profile?.displayName || t('common.unnamedFriend') }
+function nameOf(c: Contact) { return c.remark || storeProfile(c.pubkey)?.displayName || c.profile?.displayName || t('common.unnamedFriend') }
 function memberName(pub: string) {
   if (pub === store.myPub) return '我'
   const gn = groupNickOf(pub)
   if (gn) return gn
   const c = store.contactList.find(c => c.pubkey === pub)
-  return c ? nameOf(c) : t('common.unnamedFriend')
+  return c ? nameOf(c) : (storeProfile(pub)?.displayName || t('common.unnamedFriend'))
+}
+function memberAvatar(pub: string): string {
+  return storeProfile(pub)?.avatar || store.contactList.find(c => c.pubkey === pub)?.profile?.avatar || ''
+}
+function timeLabel(ts: number): string {
+  const d = new Date(ts)
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 }
 const roles = ref<GroupRoles | null>(null)
 
@@ -559,6 +571,10 @@ onUnmounted(() => {
         @action="showInvite = true"
       />
       <div v-for="m in store.messages" :key="m.id" class="nc-msg" :class="{ 'nc-msg--self': m.from === store.myPub }">
+        <span class="nc-avatar nc-avatar--sm">
+          <img v-if="memberAvatar(m.from)" :src="memberAvatar(m.from)" alt="" />
+          <template v-else>{{ memberName(m.from).slice(0, 1) }}</template>
+        </span>
         <div class="nc-msg__body">
           <div v-if="m.from !== store.myPub" class="nc-msg__sender">{{ memberName(m.from) }}</div>
           <button v-if="m.location" type="button" class="nc-bubble nc-location" @click="openLocation(m.location)">
@@ -581,6 +597,7 @@ onUnmounted(() => {
             <span>{{ voiceLabel(m) }}</span>
           </button>
           <div v-else class="nc-bubble">{{ m.plaintext || t('group.chat.messagePlaceholder') }}</div>
+          <div class="nc-msg__time">{{ timeLabel(m.ts) }}</div>
         </div>
       </div>
     </div>
@@ -822,6 +839,7 @@ onUnmounted(() => {
 .nc-page--chat .nc-msg__body { max-width: 219px; width: 100%; }
 .nc-page--chat .nc-msg--self .nc-msg__body { align-items: flex-end; }
 .nc-page--chat .nc-msg__sender { font-size: 11px; line-height: 15px; color: #5F6772; margin: 0 0 6px; }
+.nc-page--chat .nc-msg__time { font-size: calc(11px * var(--font-scale)); line-height: 14px; color: var(--text-tertiary); margin-top: 4px; }
 .nc-page--chat .nc-bubble { width: fit-content; max-width: 100%; padding: 10px 12px; border: 0; border-radius: 8px; background: #FFFFFF; color: #111318; box-shadow: none; font-size: 14px; line-height: 18px; }
 .nc-page--chat .nc-msg--self .nc-bubble { background: #2F6FED; color: #FFFFFF; border-radius: 8px; }
 .nc-page--chat .nc-bubble::after { display: block !important; content: ''; position: absolute; top: 12px; left: -8px; width: 0; height: 0; border-top: 6px solid transparent; border-bottom: 6px solid transparent; border-right: 9px solid #FFFFFF; }

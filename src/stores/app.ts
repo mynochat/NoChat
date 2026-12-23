@@ -31,6 +31,7 @@ import * as handoff from '../core/handoff'
 import type { HandoffClaim, HandoffMeta } from '../core/handoff'
 import { saveAndPublishProfile } from '../core/identity'
 import { readMyProfileSnapshot } from '../core/profile-cache'
+import { playMessageSound } from '../core/sound'
 import { diag } from '../core/diag'
 import { publishBackup, restoreBackupFromRelay } from '../core/backup'
 import { RELAY_PRESETS, defaultRelays, hasDomesticRelay, nextRelay, relayPoolGap, mirrorPoolGap } from '../core/config'
@@ -163,6 +164,7 @@ export const useAppStore = defineStore('app', () => {
   const messages = ref<Message[]>([])
   const contactList = ref<Contact[]>([])
   const groupList = ref<Group[]>([])
+  const profileCache = ref<Record<string, Profile>>({})
   const activeConv = ref('')
   const unread = ref<Record<string, number>>({})
   const requests = ref<FriendRequest[]>([])
@@ -317,12 +319,20 @@ export const useAppStore = defineStore('app', () => {
   }
 
   function configureRelay() {
-    db.listRelays().then(rs => relay.configure(
-      myPub.value, rs,
-      Array.from(new Set([myPub.value, ...contactList.value.map(c => c.pubkey)].filter(Boolean))),
-      meetArea.value ? [meetArea.value] : [],
-      meetTempPub.value ? [meetTempPub.value] : []
-    ))
+    const authors = Array.from(new Set([
+      myPub.value,
+      ...contactList.value.map(c => c.pubkey),
+      ...groupList.value.flatMap(g => (g.members || []).map(m => m.pubkey)),
+    ].filter(Boolean)))
+    db.listRelays().then(rs => {
+      relay.configure(
+        myPub.value, rs, authors,
+        meetArea.value ? [meetArea.value] : [],
+        meetTempPub.value ? [meetTempPub.value] : []
+      )
+      // 主动补拉联系人/群成员最新资料（头像/昵称/xpub），不只等下一次订阅回放
+      relay.requestProfiles(authors)
+    })
   }
 
   /** 遇见区域/临时身份变化后，重订阅让 #a 与临时 p 生效。 */
@@ -372,8 +382,31 @@ export const useAppStore = defineStore('app', () => {
       safeGet('seenIntrosAt', db.getKV<number>('seen-intros-at'), 0),
       safeGet('introsRead', db.getKV<string[]>('intros-read'), []),
     ])
-    contactList.value = contactsLoaded
-    groupList.value = groupsLoaded
+    const profilePubs = Array.from(new Set([
+      myPub.value,
+      ...contactsLoaded.map(c => c.pubkey),
+      ...groupsLoaded.flatMap(g => (g.members || []).map(m => m.pubkey)),
+    ].filter(Boolean)))
+    const profilePairs = await safeGet<Array<readonly [string, Profile | undefined]>>('profiles',
+      Promise.all(profilePubs.map(async pub => [pub, await db.getProfile(pub).catch(() => undefined)] as const)), [])
+    const pm: Record<string, Profile> = {}
+    for (const [pub, prof] of profilePairs) if (pub && prof) pm[pub] = prof
+    profileCache.value = pm
+    contactList.value = contactsLoaded.map(c => {
+      const prof = pm[c.pubkey]
+      if (!prof) return c
+      if (!c.profile || (prof.updatedAt || 0) > (c.profile.updatedAt || 0)) return { ...c, profile: prof }
+      return c
+    })
+    groupList.value = groupsLoaded.map(g => {
+      if (g.name && g.name !== '群聊') return g
+      const names = (g.members || []).slice(0, 3).map(m => {
+        if (m.pubkey === myPub.value) return '我'
+        const p = pm[m.pubkey]
+        return p?.displayName || contactsLoaded.find(c => c.pubkey === m.pubkey)?.remark || ''
+      }).filter(Boolean)
+      return names.length ? { ...g, name: names.join('、').slice(0, 30) } : g
+    })
     requests.value = requestsLoaded
     intros.value = introsLoaded
     deviceList.value = devicesLoaded
@@ -387,7 +420,7 @@ export const useAppStore = defineStore('app', () => {
     seenRequestsAt.value = seenReqAt || 0
     seenIntrosAt.value = seenIntAt || 0
     introsRead.value = readIds || []
-    diag('REFRESH_OK', `contacts=${contactsLoaded.length} groups=${groupsLoaded.length} devices=${devicesLoaded.length}`)
+    diag('REFRESH_OK', `contacts=${contactsLoaded.length} groups=${groupsLoaded.length} profiles=${Object.keys(pm).length} devices=${devicesLoaded.length}`)
   }
 
   let refreshInFlight: Promise<void> | null = null
@@ -404,6 +437,26 @@ export const useAppStore = defineStore('app', () => {
       } finally { refreshInFlight = null }
     })()
     return refreshInFlight
+  }
+
+  function profileOf(pub: string): Profile | undefined {
+    if (!pub) return undefined
+    return profileCache.value[pub] || contactList.value.find(c => c.pubkey === pub)?.profile
+  }
+
+  /** 通话/发消息前确保拿到对方最新资料（含 xpub）；没有就从转话站定向补拉。 */
+  async function ensureProfile(pub: string): Promise<Profile | undefined> {
+    if (!pub) return undefined
+    let prof = await db.getProfile(pub).catch(() => undefined) || contactList.value.find(c => c.pubkey === pub)?.profile
+    if (prof?.xpub) return prof
+    relay.requestProfiles([pub])
+    for (let i = 0; i < 20; i++) {
+      await new Promise(r => setTimeout(r, 150))
+      prof = await db.getProfile(pub).catch(() => undefined)
+      if (prof?.xpub) break
+    }
+    await refresh()
+    return prof || profileOf(pub)
   }
 
   async function loadMessages(convId: string) {
@@ -556,11 +609,18 @@ export const useAppStore = defineStore('app', () => {
       if (msg) {
         if (msg.convId === activeConv.value) messages.value.push(msg)
         else unread.value[msg.convId] = (unread.value[msg.convId] || 0) + 1
+        playMessageSound()
         await notifyNewMessage('你有新消息', `/chat/${encodeURIComponent(msg.convId)}`)
       }
       else if (ev.kind === EVENT_KIND.DM) {
         // 群钥匙 DM 不产生聊天消息，但会新建/更新群；必须刷新群列表，否则 PC 端看不到新群。
         await refresh()
+        configureRelay()
+      }
+      else if (ev.kind === EVENT_KIND.PROFILE) {
+        // 好友/群成员头像昵称更新：刷新 profileCache 与 contactList，并确保新成员进入资料订阅名单。
+        await refresh()
+        configureRelay()
       }
     })
     relay.connect()
@@ -608,6 +668,18 @@ export const useAppStore = defineStore('app', () => {
     // 中继刚启动可能还没连上，短暂等待，避免首条消息丢失
     for (let i = 0; i < 10 && !relay.hasConnection(); i++) await new Promise(r => setTimeout(r, 200))
     const g = groupList.value.find(x => x.id === convId)
+    if (!g) {
+      let contactNow = await db.getContact(convId)
+      if (!contactNow?.profile?.xpub) {
+        relay.requestProfiles([convId])
+        for (let i = 0; i < 20; i++) {
+          await new Promise(r => setTimeout(r, 150))
+          contactNow = await db.getContact(convId)
+          if (contactNow?.profile?.xpub) break
+        }
+        await refresh()
+      }
+    }
     const msg = g ? await chat.sendGroup(convId, body) : await chat.sendDM(convId, body)
     if (convId === activeConv.value) messages.value.push(msg)
     return msg
@@ -1059,7 +1131,7 @@ export const useAppStore = defineStore('app', () => {
   }
 
   return {
-    ready, myPub, recoveryConfirmed, messages, contactList, groupList, activeConv, unread, requests,
+    ready, myPub, recoveryConfirmed, messages, contactList, groupList, profileCache, profileOf, ensureProfile, activeConv, unread, requests,
     deviceList, deviceMe, deviceRemoved, syncReady, lastSyncAt, logoutReason,
     cleared,
     // 兼容期别名：devices 与 deviceList 指向同一个 ref，旧 .vue 不会崩

@@ -11,6 +11,11 @@ import { useI18n } from '../i18n/composables/useI18n'
 
 const router = useRouter()
 const store = useAppStore()
+function storeProfile(pub: string): { displayName?: string; avatar?: string; xpub?: string; updatedAt?: number } | undefined {
+  const fn = (store as unknown as { profileOf?: (p: string) => { displayName?: string; avatar?: string; xpub?: string; updatedAt?: number } | undefined }).profileOf
+  return (typeof fn === 'function' ? fn.call(store, pub) : undefined) || store.contactList?.find(c => c.pubkey === pub)?.profile
+}
+
 const { t, locale } = useI18n()
 
 const picked = ref<string[]>([])
@@ -20,10 +25,10 @@ const error = ref('')
 
 function nameOf(pub: string): string {
   const c = store.contactList.find(x => x.pubkey === pub)
-  return c?.remark || c?.profile?.displayName || t('common.unnamedFriend')
+  return c?.remark || storeProfile(pub)?.displayName || c?.profile?.displayName || t('common.unnamedFriend')
 }
 function avatarOf(pub: string): string {
-  return store.contactList.find(x => x.pubkey === pub)?.profile?.avatar || ''
+  return storeProfile(pub)?.avatar || store.contactList.find(x => x.pubkey === pub)?.profile?.avatar || ''
 }
 
 const list = computed(() => {
@@ -51,6 +56,8 @@ async function done() {
   try {
     const gid = await store.createGroup()
     for (const pub of picked.value) await store.invite(gid, pub)
+    const names = picked.value.map(pub => storeProfile(pub)?.displayName || nameOf(pub)).filter(Boolean).slice(0, 3)
+    if (names.length) await store.renameGroup(gid, names.join('、').slice(0, 30))
     router.replace(`/group/${gid}`)
   } catch {
     error.value = t('group.create.fail')

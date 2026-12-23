@@ -14,6 +14,11 @@ import { getGroupRoles, type GroupRoles } from '../core/group'
 const route = useRoute()
 const router = useRouter()
 const store = useAppStore()
+function storeProfile(pub: string): { displayName?: string; avatar?: string; xpub?: string; updatedAt?: number } | undefined {
+  const fn = (store as unknown as { profileOf?: (p: string) => { displayName?: string; avatar?: string; xpub?: string; updatedAt?: number } | undefined }).profileOf
+  return (typeof fn === 'function' ? fn.call(store, pub) : undefined) || store.contactList?.find(c => c.pubkey === pub)?.profile
+}
+
 const { t, locale } = useI18n()
 
 const gid = computed(() => String(route.params.gid || ''))
@@ -39,10 +44,10 @@ function nameOf(pub: string): string {
   if (gn) return gn
   if (pub === store.myPub) return '我'
   const c = store.contactList.find(x => x.pubkey === pub)
-  return c?.remark || c?.profile?.displayName || t('common.unnamedFriend')
+  return c?.remark || storeProfile(pub)?.displayName || c?.profile?.displayName || t('common.unnamedFriend')
 }
 function avatarOf(pub: string): string {
-  return store.contactList.find(x => x.pubkey === pub)?.profile?.avatar || ''
+  return storeProfile(pub)?.avatar || store.contactList.find(x => x.pubkey === pub)?.profile?.avatar || ''
 }
 function roleOf(pub: string): string {
   if (!roles.value) return ''

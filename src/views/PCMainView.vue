@@ -36,6 +36,11 @@ const logoSrc = (window as unknown as { __NC_LOGO__?: string }).__NC_LOGO__
   || import.meta.env.BASE_URL + 'nc-logo-vector.svg'
 
 const store = useAppStore()
+function storeProfile(pub: string): { displayName?: string; avatar?: string; xpub?: string; updatedAt?: number } | undefined {
+  const fn = (store as unknown as { profileOf?: (p: string) => { displayName?: string; avatar?: string; xpub?: string; updatedAt?: number } | undefined }).profileOf
+  return (typeof fn === 'function' ? fn.call(store, pub) : undefined) || store.contactList?.find(c => c.pubkey === pub)?.profile
+}
+
 const router = useRouter()
 function mapSrc(loc: LocationPayload): string { return mapTilePrimary(loc) }
 function onMapError(e: Event, loc: LocationPayload) {
@@ -141,9 +146,9 @@ function flash(msg: string) {
 }
 
 function nameOf(c: Contact): string {
-  return c.remark || c.profile?.displayName || '未命名好友'
+  return c.remark || storeProfile(c.pubkey)?.displayName || c.profile?.displayName || '未命名好友'
 }
-function avatarOf(c: Contact): string { return c.profile?.avatar || '' }
+function avatarOf(c: Contact): string { return storeProfile(c.pubkey)?.avatar || c.profile?.avatar || '' }
 function unreadOf(id: string): number { return store.unread[id] || 0 }
 
 const isSelf = computed(() => convId.value === store.SELF_CONV)
@@ -154,8 +159,22 @@ const group = computed(() => store.groupList.find(g => g.id === convId.value) ||
 const title = computed(() => {
   if (isSelf.value) return '多端传输助手'
   if (isGroup.value) return group.value?.name || '群聊'
-  return peer.value ? nameOf(peer.value) : '未命名好友'
+  const prof = storeProfile(convId.value)
+  return peer.value ? (peer.value.remark || prof?.displayName || nameOf(peer.value)) : (prof?.displayName || '未命名好友')
 })
+function memberName(pub: string): string {
+  if (pub === store.myPub) return myName.value || '我'
+  const gm = group.value?.members.find(m => m.pubkey === pub) as { groupNick?: string } | undefined
+  return (gm?.groupNick || '').trim() || storeProfile(pub)?.displayName || store.contactList.find(c => c.pubkey === pub)?.remark || pub.slice(0, 8)
+}
+function msgAvatar(m: Message): string {
+  if (m.from === store.myPub) return myAvatar.value || storeProfile(store.myPub)?.avatar || ''
+  return storeProfile(m.from)?.avatar || peer.value?.profile?.avatar || ''
+}
+function timeLabel(ts: number): string {
+  const d = new Date(ts)
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+}
 
 /** 副标题：加密口径永远说真话；NC号只有自己的会话才拿得到（对端没有反查接口）。 */
 const subtitle = computed(() => {
@@ -819,13 +838,12 @@ onUnmounted(() => {
 
           <div v-for="m in store.messages" :key="m.id" class="nc-msg" :class="{ 'nc-msg--self': m.from === store.myPub }">
             <span class="nc-avatar nc-avatar--sm">
-              <img v-if="m.from === store.myPub && myAvatar" :src="myAvatar" alt="" />
-              <img v-else-if="m.from !== store.myPub && peer?.profile?.avatar" :src="peer.profile.avatar" alt="" />
-              <template v-else>{{ (m.from === store.myPub ? (myName || '我') : title).slice(0, 1) }}</template>
+              <img v-if="msgAvatar(m)" :src="msgAvatar(m)" alt="" />
+              <template v-else>{{ (m.from === store.myPub ? (myName || '我') : (isGroup ? memberName(m.from) : title)).slice(0, 1) }}</template>
             </span>
             <div class="nc-msg__body">
               <div v-if="m.from === store.myPub" class="nc-msg__sender nc-msg__sender--self">{{ myName || '我' }}</div>
-              <div v-else class="nc-msg__sender">{{ title }}</div>
+              <div v-else class="nc-msg__sender">{{ isGroup ? memberName(m.from) : title }}</div>
               <button v-if="m.location" type="button" class="nc-bubble pc-location" @click="openLocation(m.location)">
                 <span class="nc-location__map">
                   <img :src="mapSrc(m.location)" alt="" loading="lazy" @error="onMapError($event, m.location!)" />
@@ -858,6 +876,7 @@ onUnmounted(() => {
                 <span>{{ voiceLabel(m) }}</span>
               </button>
               <div v-else class="nc-bubble">{{ m.plaintext || '[消息]' }}</div>
+              <div class="nc-msg__time">{{ timeLabel(m.ts) }}</div>
             </div>
           </div>
         </div>
@@ -1063,6 +1082,7 @@ onUnmounted(() => {
 .pc-row__desc { font-size: calc(12px * var(--font-scale)); color: var(--text-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pc-row__aside { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 .pc-row__time { font-size: calc(11px * var(--font-scale)); color: var(--text-tertiary); white-space: nowrap; }
+.nc-msg__time { display: block; margin-top: 4px; font-size: calc(11px * var(--font-scale)); line-height: 14px; color: var(--text-tertiary); }
 
 /* 聊天区 */
 .pc-chat { flex: 1 1 360px; min-width: 0; min-height: 0; height: 100%; overflow: hidden; display: flex; flex-direction: column; background: var(--chat-bg); }

@@ -29,6 +29,11 @@ import { useTranslatePrefs } from '../composables/useTranslatePrefs'
 
 const MAX_CHAT_FILE_BYTES = 25 * 1024 * 1024
 const store = useAppStore()
+function storeProfile(pub: string): { displayName?: string; avatar?: string; xpub?: string; updatedAt?: number } | undefined {
+  const fn = (store as unknown as { profileOf?: (p: string) => { displayName?: string; avatar?: string; xpub?: string; updatedAt?: number } | undefined }).profileOf
+  return (typeof fn === 'function' ? fn.call(store, pub) : undefined) || store.contactList?.find(c => c.pubkey === pub)?.profile
+}
+
 // 翻译偏好来自共享单例（设置在「我 → 设置」里改，这里只读取生效）
 const { autoTranslate, targetLang, setAutoTranslate } = useTranslatePrefs()
 
@@ -61,7 +66,7 @@ const forwardConversations = computed(() => [
 function senderLabel(m: Message): string {
   if (m.from === store.myPub) return t('chat.fromMe')
   const c = (store.contactList || []).find(x => x.pubkey === m.from)
-  return c?.profile?.displayName || c?.remark || m.from.slice(0, 8)
+  return storeProfile(m.from)?.displayName || c?.profile?.displayName || c?.remark || m.from.slice(0, 8)
 }
 
 function messageSummary(m: Message): string {
@@ -418,9 +423,15 @@ const EMOJIS = ['😀','😂','🥹','😍','🤔','😎','😭','😡','👍','
 
 const myProfileData = ref<{ displayName: string; avatar: string } | null>(null)
 const peer = computed(() => store.contactList.find(c => c.pubkey === id.value))
-const title = computed(() => isSelf.value
-  ? t('home.self')
-  : (peer.value ? (peer.value.remark || peer.value.profile?.displayName || t('common.unnamedFriend')) : t('common.unnamedFriend')))
+const title = computed(() => {
+  if (isSelf.value) return t('home.self')
+  const groupNow = (store.groupList || []).find(g => g.id === id.value)
+  if (groupNow) return groupNow.name || t('group.defaultName')
+  const prof = storeProfile(id.value)
+  return peer.value
+    ? (peer.value.remark || prof?.displayName || peer.value.profile?.displayName || t('common.unnamedFriend'))
+    : (prof?.displayName || t('common.unnamedFriend'))
+})
 
 const mutuals = ref<Contact[]>([])
 const isGroup = computed(() => (store.groupList || []).some(g => g.id === id.value))
@@ -941,9 +952,9 @@ onUnmounted(() => {
         @contextmenu="onContextMenu(m, $event)" @touchstart.passive="onTouchStart(m, $event)"
         @touchmove.passive="onTouchMove" @touchend.passive="onTouchEnd" @touchcancel.passive="onTouchEnd">
         <span class="nc-avatar nc-avatar--sm">
-          <img v-if="m.from === store.myPub && myProfileData?.avatar" :src="myProfileData.avatar" alt="" />
-          <img v-else-if="m.from !== store.myPub && peer?.profile?.avatar" :src="peer.profile.avatar" alt="" />
-          <template v-else>{{ m.from === store.myPub ? (myProfileData?.displayName || t('me.title')).slice(0, 1) : title.slice(0, 1) }}</template>
+          <img v-if="m.from === store.myPub && (storeProfile(store.myPub)?.avatar || myProfileData?.avatar)" :src="storeProfile(store.myPub)?.avatar || myProfileData?.avatar" alt="" />
+          <img v-else-if="m.from !== store.myPub && (storeProfile(m.from)?.avatar || peer?.profile?.avatar)" :src="storeProfile(m.from)?.avatar || peer?.profile?.avatar" alt="" />
+          <template v-else>{{ m.from === store.myPub ? (storeProfile(store.myPub)?.displayName || myProfileData?.displayName || t('me.title')).slice(0, 1) : title.slice(0, 1) }}</template>
         </span>
         <span v-if="selectMode" class="nc-select-check" :class="{ 'is-on': selectedIds.has(m.id) }" @click.stop="toggleSelect(m.id)" aria-hidden="true">
           <NcIcon v-if="selectedIds.has(m.id)" name="check" :size="14" />
@@ -1023,6 +1034,7 @@ onUnmounted(() => {
             </button>
             <div v-else class="nc-bubble">{{ m.plaintext || t('chat.msg.placeholder') }}</div>
           </template>
+          <div v-if="!m.recalled" class="nc-msg__time">{{ timeLabel(m.ts) }}</div>
           <span v-if="isGroup && m.from === store.myPub && lastOwn && m.id === lastOwn.id" class="nc-read-state">{{ readLabel }}</span>
         </div>
       </div>
@@ -1247,6 +1259,7 @@ onUnmounted(() => {
 
 /* ===== 消息能力包（批次 1）===== */
 .nc-msg__body { position: relative; }
+.nc-msg__time { display: block; margin-top: 4px; font-size: calc(11px * var(--font-scale)); line-height: 14px; color: var(--text-tertiary); }
 .nc-read-state { display: block; margin-top: 4px; text-align: right; font-size: calc(11px * var(--font-scale)); color: var(--text-tertiary); }
 .nc-msg__select-hit { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 3; cursor: pointer; }
 .nc-select-check {

@@ -148,7 +148,11 @@ export async function receiveFriendAccept(ev: WireEvent): Promise<boolean> {
     const profile = await parseCard(JSON.stringify({ p: payload.card, ts: ev.created_at * 1000 }))
     if (profile.pubkey !== ev.pub) return false
     try { await recordMutual(payload, profile.xpub, profile.pubkey) } catch { /* 指纹失败静默 */ }
-    if (await getContact(profile.pubkey)) return true // 幂等
+    const old = await getContact(profile.pubkey)
+    if (old) {
+      if (!old.profile || (profile.updatedAt || 0) > (old.profile.updatedAt || 0)) await putContact({ ...old, profile })
+      return true
+    }
     await putContact({ pubkey: profile.pubkey, remark: '', profile, addedAt: Date.now() })
     return true
   } catch { return false }

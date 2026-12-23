@@ -31,6 +31,11 @@ import * as groupCore from '../core/call-group'
 const route = useRoute()
 const router = useRouter()
 const store = useAppStore()
+function storeProfile(pub: string): { displayName?: string; avatar?: string; xpub?: string; updatedAt?: number } | undefined {
+  const fn = (store as unknown as { profileOf?: (p: string) => { displayName?: string; avatar?: string; xpub?: string; updatedAt?: number } | undefined }).profileOf
+  return (typeof fn === 'function' ? fn.call(store, pub) : undefined) || store.contactList?.find(c => c.pubkey === pub)?.profile
+}
+
 const { t } = useI18n()
 
 const convId = computed(() => String(route.params.convId || ''))
@@ -56,9 +61,9 @@ const groupName = computed(() => group.value?.name || '群聊')
 const peer = computed(() => store.contactList.find(c => c.pubkey === convId.value))
 const peerName = computed(() => {
   if (isGroup.value) return groupName.value
-  return peer.value ? (peer.value.remark || peer.value.profile?.displayName || t('common.unnamedFriend')) : t('common.unnamedFriend')
+  return peer.value ? (peer.value.remark || storeProfile(convId.value)?.displayName || peer.value.profile?.displayName || t('common.unnamedFriend')) : (storeProfile(convId.value)?.displayName || t('common.unnamedFriend'))
 })
-const peerAvatar = computed(() => peer.value?.profile?.avatar || '')
+const peerAvatar = computed(() => storeProfile(convId.value)?.avatar || peer.value?.profile?.avatar || '')
 
 const muted = ref(false)
 const speakerOn = ref(true)
@@ -264,14 +269,14 @@ function groupNickOf(pub: string): string {
 }
 function contactNameOf(pub: string): string {
   const c = contactOf(pub)
-  return c?.remark || c?.profile?.displayName || ''
+  return c?.remark || storeProfile(pub)?.displayName || c?.profile?.displayName || ''
 }
 function nameOf(pub: string) {
   const gn = groupNickOf(pub)
   if (gn) return gn
   return contactNameOf(pub) || pub.slice(0, 8)
 }
-function avatarOf(pub: string) { return contactOf(pub)?.profile?.avatar || '' }
+function avatarOf(pub: string) { return storeProfile(pub)?.avatar || contactOf(pub)?.profile?.avatar || '' }
 
 function seedGroupTiles() {
   const members = group.value?.members.filter(m => m.pubkey !== store.myPub) || []
@@ -330,7 +335,7 @@ async function startGroupFlow() {
   const others = g.members.filter(m => m.pubkey !== store.myPub)
   const callable = others.map(m => ({
     edPub: m.pubkey,
-    xPub: contactOf(m.pubkey)?.profile?.xpub || (m.pubkey === groupInviteFrom.value ? invite?.fromXPub || '' : ''),
+    xPub: storeProfile(m.pubkey)?.xpub || contactOf(m.pubkey)?.profile?.xpub || (m.pubkey === groupInviteFrom.value ? invite?.fromXPub || '' : ''),
     name: nameOf(m.pubkey)
   })).filter(p => !!p.xPub)
 
@@ -410,7 +415,10 @@ onMounted(async () => {
 })
 
 async function doStartOutgoing() {
-  const xpub = peer.value?.profile?.xpub || ''
+  const ensure = (store as unknown as { ensureProfile?: (p: string) => Promise<{ xpub?: string } | undefined> }).ensureProfile
+  let prof: { xpub?: string } | undefined
+  if (typeof ensure === 'function') { try { prof = await ensure.call(store, convId.value) } catch { /* 回退本地缓存 */ } }
+  const xpub = prof?.xpub || storeProfile(convId.value)?.xpub || peer.value?.profile?.xpub || ''
   if (!xpub) { applyState('error'); flash('对方还没公开加密公钥')
     return
   }

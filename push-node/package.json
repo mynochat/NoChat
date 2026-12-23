@@ -1,7 +1,7 @@
 {
   "name": "nochat-push-node",
   "private": true,
-  "version": "0.8.41",
+  "version": "0.8.42",
   "type": "module",
   "description": "Self-hosted zero-content Web Push service point for NoChat users and friends",
   "bin": {
