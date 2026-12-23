@@ -46,6 +46,10 @@ export async function publishBackup(): Promise<void> {
   const id = await getIdentity()
   if (!id || !relay.hasConnection()) return
   const profile = await getProfile(id.edPubHex)
+  const contactsNow = await listContacts()
+  const groupsNow = await listGroups()
+  // 空设备绝不发布空备份：否则最新时间戳的空包会把手机上的真实通讯录挤掉
+  if (!contactsNow.length && !groupsNow.length && !profile) return
   const circleCover = await getKV<string>('circle-cover').catch(() => '')
   const payload: BackupPayload = {
     v: 1,
@@ -112,7 +116,10 @@ export async function applyLatest(events: WireEvent[], xSeedHex: string): Promis
     } catch { /* 单个损坏包不影响其他来源 */ }
   }
   if (!payloads.length) return null
-  const latest = payloads.reduce((a, b) => ((b.ts || 0) > (a.ts || 0) ? b : a))
+  // 有真实资料的备份优先；全是空包就不恢复（空 PC 的空备份不能覆盖手机）
+  const nonEmpty = payloads.filter(p => (p.contacts?.length || 0) + (p.groups?.length || 0) > 0 || !!p.profile?.displayName || !!p.profile?.avatar)
+  if (!nonEmpty.length) { diag('BACKUP_EMPTY_ONLY', String(payloads.length)); return null }
+  const latest = nonEmpty.reduce((a, b) => ((b.ts || 0) > (a.ts || 0) ? b : a))
   return replaceWithBackupPayload(latest)
 }
 

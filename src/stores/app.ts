@@ -346,29 +346,48 @@ export const useAppStore = defineStore('app', () => {
   /** 镜像侧体检：≥3 入口、≥2 境内可达。 */
   function mirrorGaps() { return mirrorPoolGap() }
 
-  /** 非关键子项容错：任意一项（遇见/翻译/推送等）异常不得中断 refresh 与后续 configureRelay。 */
-  async function safeGet<T>(fn: () => Promise<T>, fallback: T): Promise<T> {
-    try { return await fn() } catch { return fallback }
+  /** 每个读取项独立超时：任意子模块卡住都不得拖死登录后同步/刷新。 */
+  async function safeGet<T>(name: string, p: Promise<T>, fallback: T, ms = 2500): Promise<T> {
+    let timer: ReturnType<typeof setTimeout> | null = null
+    try {
+      const timeout = new Promise<T>(resolve => { timer = setTimeout(() => { diag('REFRESH_TIMEOUT', name); resolve(fallback) }, ms) })
+      return await Promise.race([p, timeout])
+    } catch { return fallback } finally { if (timer) clearTimeout(timer) }
   }
   async function refresh() {
-    contactList.value = await safeGet(() => db.listContacts(), contactList.value || [])
-    groupList.value = await safeGet(() => db.listGroups(), groupList.value || [])
-    requests.value = await safeGet(() => db.listRequests(), requests.value || [])
-    intros.value = await safeGet(() => introSvc.listIntros(), intros.value || [])
-    deviceList.value = await safeGet(() => device.pairedDevices(), deviceList.value || [])
-    try { await meetSvc.pruneExpired() } catch { /* 生命周期清理失败不阻断主流程 */ }
-    meetArea.value = await safeGet(() => meetSvc.getMeetArea(), meetArea.value || '')
-    const mid = await safeGet(() => meetSvc.getMeetIdentity(), null as { edPubHex?: string } | null)
+    const mid = await safeGet('meetIdentity', meetSvc.getMeetIdentity(), null as { edPubHex?: string } | null)
+    const [contactsLoaded, groupsLoaded, requestsLoaded, introsLoaded, devicesLoaded, , areaLoaded, st, hellosLoaded, chatsLoaded, pushOn, seenReqAt, seenIntAt, readIds] = await Promise.all([
+      safeGet('contacts', db.listContacts(), contactList.value || []),
+      safeGet('groups', db.listGroups(), groupList.value || []),
+      safeGet('requests', db.listRequests(), requests.value || []),
+      safeGet('intros', introSvc.listIntros(), intros.value || []),
+      safeGet('devices', device.pairedDevices(), deviceList.value || []),
+      safeGet('meetPrune', meetSvc.pruneExpired(), null),
+      safeGet('meetArea', meetSvc.getMeetArea(), meetArea.value || ''),
+      safeGet('meetStatus', meetSvc.getMeetStatus(), null as { badge?: { hellos: number; chats: number; total: number } } | null),
+      safeGet('meetHellos', meetSvc.listMeetHellos(), meetHellos.value || []),
+      safeGet('meetChats', meetSvc.listMeetChats(), meetChats.value || []),
+      safeGet('pushEnabled', pushSvc.isPushEnabled(), false),
+      safeGet('seenRequestsAt', db.getKV<number>('seen-requests-at'), 0),
+      safeGet('seenIntrosAt', db.getKV<number>('seen-intros-at'), 0),
+      safeGet('introsRead', db.getKV<string[]>('intros-read'), []),
+    ])
+    contactList.value = contactsLoaded
+    groupList.value = groupsLoaded
+    requests.value = requestsLoaded
+    intros.value = introsLoaded
+    deviceList.value = devicesLoaded
+    meetArea.value = areaLoaded || ''
     meetTempPub.value = mid?.edPubHex || ''
-    const st = await safeGet(() => meetSvc.getMeetStatus(), null as { badge?: { hellos: number; chats: number; total: number } } | null)
     if (st) { meetStatus.value = st as typeof meetStatus.value; meetBadge.value = st.badge || meetBadge.value }
-    meetHellos.value = await safeGet(() => meetSvc.listMeetHellos(), meetHellos.value || [])
-    meetChats.value = await safeGet(() => meetSvc.listMeetChats(), meetChats.value || [])
-    meetCards.value = meetArea.value ? await safeGet(() => meetSvc.listAreaCards(meetArea.value), meetCards.value || []) : []
-    pushEnabled.value = await safeGet(() => pushSvc.isPushEnabled(), false)
-    seenRequestsAt.value = (await safeGet(() => db.getKV<number>('seen-requests-at'), 0)) || 0
-    seenIntrosAt.value = (await safeGet(() => db.getKV<number>('seen-intros-at'), 0)) || 0
-    introsRead.value = (await safeGet(() => db.getKV<string[]>('intros-read'), [])) || []
+    meetHellos.value = hellosLoaded
+    meetChats.value = chatsLoaded
+    meetCards.value = meetArea.value ? await safeGet('meetCards', meetSvc.listAreaCards(meetArea.value), meetCards.value || []) : []
+    pushEnabled.value = pushOn
+    seenRequestsAt.value = seenReqAt || 0
+    seenIntrosAt.value = seenIntAt || 0
+    introsRead.value = readIds || []
+    diag('REFRESH_OK', `contacts=${contactsLoaded.length} groups=${groupsLoaded.length} devices=${devicesLoaded.length}`)
   }
 
   async function loadMessages(convId: string) {
