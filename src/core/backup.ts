@@ -117,9 +117,11 @@ export async function applyLatest(events: WireEvent[], xSeedHex: string): Promis
   }
   if (!payloads.length) return null
   // 有真实资料的备份优先；全是空包就不恢复（空 PC 的空备份不能覆盖手机）
-  const nonEmpty = payloads.filter(p => (p.contacts?.length || 0) + (p.groups?.length || 0) > 0 || !!p.profile?.displayName || !!p.profile?.avatar)
-  if (!nonEmpty.length) { diag('BACKUP_EMPTY_ONLY', String(payloads.length)); return null }
-  const latest = nonEmpty.reduce((a, b) => ((b.ts || 0) > (a.ts || 0) ? b : a))
+  const withRelations = payloads.filter(p => (p.contacts?.length || 0) + (p.groups?.length || 0) > 0)
+  const withProfile = payloads.filter(p => !!p.profile?.displayName || !!p.profile?.avatar)
+  const candidates = withRelations.length ? withRelations : withProfile
+  if (!candidates.length) { diag('BACKUP_EMPTY_ONLY', String(payloads.length)); return null }
+  const latest = candidates.reduce((a, b) => ((b.ts || 0) > (a.ts || 0) ? b : a))
   return replaceWithBackupPayload(latest)
 }
 

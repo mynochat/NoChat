@@ -213,8 +213,10 @@ export async function handleDeviceEvent(ev: WireEvent): Promise<'device' | 'remo
         next[idx] = { ...list[idx], ts: Date.now(), type: body.type || list[idx].type, name: list[idx].name || body.name || '设备', machineKey: machineKey || list[idx].machineKey, profile: profile || list[idx].profile, relay: relay || list[idx].relay }
         await saveDevices(next)
       }
-      // 别的端上线 → 回一份全量快照，让对方按 rev 合并补齐（方案 §3.2.3）
-      void syncOnPeerOnline()
+      // 别的端上线 → 回一份全量快照；只回应 2 分钟内的新广播，
+      // 历史补拉回来的旧 DEVICE_ANNOUNCE 不能反复触发快照互刷。
+      const ageSec = ev.created_at ? (Date.now() / 1000 - Number(ev.created_at)) : 0
+      if (!ev.created_at || Math.abs(ageSec) < 120) void syncOnPeerOnline()
       return 'device'
     } catch { return null }
   }

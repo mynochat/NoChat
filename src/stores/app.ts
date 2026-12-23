@@ -504,8 +504,9 @@ export const useAppStore = defineStore('app', () => {
       if (ev.kind === EVENT_KIND.DEVICE_ANNOUNCE || ev.kind === EVENT_KIND.DEVICE_REVOKE ||
           ev.kind === EVENT_KIND.DEVICE_GRANT || ev.kind === EVENT_KIND.DEVICE_ROTATE) {
         const r = await device.handleDeviceEvent(ev)
-        if (ev.kind === EVENT_KIND.DEVICE_ANNOUNCE) diag('SYNC_PEER_ANNOUNCE', String(ev.tags.find(t => t[0] === 'd')?.[1] || '').slice(0, 8))
-        if (r === 'device') {
+        const announceFresh = ev.kind !== EVENT_KIND.DEVICE_ANNOUNCE || !ev.created_at || Math.abs(Date.now() / 1000 - Number(ev.created_at)) < 120
+        if (ev.kind === EVENT_KIND.DEVICE_ANNOUNCE && announceFresh) diag('SYNC_PEER_ANNOUNCE', String(ev.tags.find(t => t[0] === 'd')?.[1] || '').slice(0, 8))
+        if (r === 'device' && announceFresh) {
           await refresh()
           // 本机（新设备/迁移后）通讯录还空、且距上次广播 >30s：对方上线了，重新广播一次让它回 snapshot
           if (!contactList.value.length && Date.now() - lastReAnnounceAt > 30000) {
@@ -824,7 +825,7 @@ export const useAppStore = defineStore('app', () => {
             try {
               const b = await Promise.race([
                 restoreBackup(),
-                new Promise<null>(resolve => setTimeout(() => { diag('SYNC_BACKUP_TIMEOUT'); resolve(null) }, 8000)),
+                new Promise<null>(resolve => setTimeout(() => { diag('SYNC_BACKUP_TIMEOUT'); resolve(null) }, 12000)),
               ])
               diag('SYNC_BACKUP', b ? `contacts=${b.contacts} groups=${b.groups}` : 'none')
             } catch (e) { diag('SYNC_BACKUP_ERR', e instanceof Error ? e.message : String(e)) }
