@@ -531,6 +531,7 @@ export const useAppStore = defineStore('app', () => {
     relay.connect()
     // 连上中继后：补发离线队列 + 发一次全量快照（新设备/离线端借此一次补齐）
     let pumpRetry: ReturnType<typeof setTimeout> | null = null
+    let lastBackfillAt = 0
     const pump = async () => {
       if (!relay.hasConnection()) {
         // 0.8.23：登录瞬间中继可能还没连上，原来直接 return 要等 60 秒轮询才补拉——
@@ -547,8 +548,11 @@ export const useAppStore = defineStore('app', () => {
           loginSyncAnnounced = false
           void device.announceDevice().then(() => diag('SYNC_REANNOUNCE_SENT')).catch(() => {})
         }
-        // 上线补拉最近 7 天发给本号的事件：好友请求、群钥匙、离线消息、群消息。
-        relay.requestBackfill(Math.floor(Date.now() / 1000) - 7 * 24 * 60 * 60)
+        // 上线补拉最近 7 天发给本号的事件：首次/重连/每 5 分钟一次，避免每 15 秒重复灌历史快照。
+        if (!lastBackfillAt || Date.now() - lastBackfillAt > 5 * 60 * 1000) {
+          lastBackfillAt = Date.now()
+          relay.requestBackfill(Math.floor(Date.now() / 1000) - 7 * 24 * 60 * 60)
+        }
         await sync.syncOnOnline()
         await refresh()
         syncReady.value = true
@@ -784,7 +788,10 @@ export const useAppStore = defineStore('app', () => {
           if (!backupTried) {
             backupTried = true
             try {
-              const b = await restoreBackup()
+              const b = await Promise.race([
+                restoreBackup(),
+                new Promise<null>(resolve => setTimeout(() => { diag('SYNC_BACKUP_TIMEOUT'); resolve(null) }, 8000)),
+              ])
               diag('SYNC_BACKUP', b ? `contacts=${b.contacts} groups=${b.groups}` : 'none')
             } catch (e) { diag('SYNC_BACKUP_ERR', e instanceof Error ? e.message : String(e)) }
           }
@@ -793,7 +800,10 @@ export const useAppStore = defineStore('app', () => {
           diag('SYNC_STATE', `contacts=${contactList.value.length} groups=${groupList.value.length} profile=${prof?.displayName || prof?.avatar ? 'yes' : 'no'}`)
           try { configureRelay() } catch { /* ignore */ }
           syncReady.value = true
-          if (contactList.value.length || groupList.value.length || prof?.displayName || prof?.avatar) break
+          if (contactList.value.length || groupList.value.length || prof?.displayName || prof?.avatar) {
+            try { void publishBackup() } catch { /* ignore */ }
+            break
+          }
           await new Promise(r => setTimeout(r, 1200))
         } while (Date.now() < deadline)
         try { if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('nochat:sync-applied', { detail: { op: 'login', at: Date.now() } })) } catch { /* ignore */ }

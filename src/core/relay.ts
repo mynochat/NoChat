@@ -773,9 +773,9 @@ export class RelayClient {
       if (opts.limit) f.limit = opts.limit
       filters.push(f)
     } else {
-      if (recipients.length) filters.push({ [tagFilter(TAGS.recipient)]: recipients, since })
-      filters.push({ kinds: [EVENT_KIND.GROUP, EVENT_KIND.GROUP_META, EVENT_KIND.GROUP_NICK, EVENT_KIND.GROUP_DISMISS, EVENT_KIND.GROUP_JOIN_REQUEST, EVENT_KIND.GROUP_JOIN_DECIDE], since })
-      if (this.authors.length) filters.push({ authors: this.authors, kinds: [EVENT_KIND.PROFILE], since })
+      if (recipients.length) filters.push({ [tagFilter(TAGS.recipient)]: recipients, since, limit: 250 })
+      filters.push({ kinds: [EVENT_KIND.GROUP, EVENT_KIND.GROUP_META, EVENT_KIND.GROUP_NICK, EVENT_KIND.GROUP_DISMISS, EVENT_KIND.GROUP_JOIN_REQUEST, EVENT_KIND.GROUP_JOIN_DECIDE], since, limit: 150 })
+      if (this.authors.length) filters.push({ authors: this.authors, kinds: [EVENT_KIND.PROFILE], since, limit: 150 })
     }
     const req = JSON.stringify(['REQ', 'nochat-backfill', ...filters])
     for (const ws of this.sockets.values()) {

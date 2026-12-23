@@ -223,6 +223,8 @@ async function receiveSelfSyncSerial(ev: WireEvent): Promise<Message | null> {
 /** 同步队列（内存）：按 op+key 合并，容量 200，超出丢最旧并置 needsSnapshot。 */
 let queue: SyncOp[] = []
 let needsSnapshot = false
+let lastOnlineSnapshotAt = 0
+let lastPeerSnapshotAt = 0
 let flushTimer: ReturnType<typeof setTimeout> | null = null
 let flushing = false
 let restorePromise: Promise<void> | null = null
@@ -242,7 +244,7 @@ function opKey(op: SyncOp): string {
 }
 
 /** 测试用：清空内存队列与标志位。 */
-export function _resetSyncQueue() { queue = []; needsSnapshot = false; flushing = false; restorePromise = null; if (flushTimer) { clearTimeout(flushTimer); flushTimer = null } }
+export function _resetSyncQueue() { queue = []; needsSnapshot = false; flushing = false; restorePromise = null; lastOnlineSnapshotAt = 0; lastPeerSnapshotAt = 0; if (flushTimer) { clearTimeout(flushTimer); flushTimer = null } }
 
 /** 进程启动后把持久化的待发同步包恢复到内存队列；与当前队列按 key 去重合并。 */
 export async function restoreSyncQueue(): Promise<void> {
@@ -351,16 +353,29 @@ export async function flushSyncQueue(attempt = 0): Promise<boolean> {
 }
 
 /** 本机上线后调用：补发队列 + 发一次全量快照（让新设备一次补齐）。 */
+function snapshotHasData(s: SyncSnapshot): boolean {
+  return !!((s.contacts && s.contacts.length) || (s.groups && s.groups.length) || s.profile)
+}
+
 export async function syncOnOnline(): Promise<void> {
   if (!relay.hasConnection()) return
   await flushSyncQueue()
-  await publishSyncPacket(await buildSnapshot())
+  if (Date.now() - lastOnlineSnapshotAt < 60_000) return
+  const snap = await buildSnapshot()
+  // 空设备绝不发布空快照：新装空 PC 的空快照会污染中继历史。
+  if (!snapshotHasData(snap)) return
+  lastOnlineSnapshotAt = Date.now()
+  await publishSyncPacket(snap)
 }
 
 /** 收到别的端上线（DEVICE_ANNOUNCE）：发快照给对方（对方按 rev 合并，不会重复发）。 */
 export async function syncOnPeerOnline(): Promise<void> {
   if (!relay.hasConnection()) return
-  await publishSyncPacket(await buildSnapshot())
+  if (Date.now() - lastPeerSnapshotAt < 3000) return
+  const snap = await buildSnapshot()
+  if (!snapshotHasData(snap)) return
+  lastPeerSnapshotAt = Date.now()
+  await publishSyncPacket(snap)
 }
 
 /**
@@ -601,6 +616,8 @@ export async function applySnapshot(snap: SyncSnapshot): Promise<boolean> {
   if (!snap || snap.op !== 'snapshot') return false
   const myDevice = await myDeviceId()
   if (snap.device && snap.device === myDevice) return false
+  // 空快照直接忽略：不写 KV、不刷界面，避免历史空快照洪泛拖死同步。
+  if (!((snap.contacts && snap.contacts.length) || (snap.groups && snap.groups.length) || snap.profile)) return false
   const contacts = await listContacts()
   const groups = await listGroups()
   const devices = await listDevices()

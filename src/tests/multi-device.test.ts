@@ -335,6 +335,7 @@ describe('多端同步 T1-T14', () => {
       [['p', id!.edPubHex], ['d', 'dev-pc'], ['v', '1']],
       JSON.stringify({ deviceId: 'dev-pc', type: 'desktop', name: '我的电脑', rev: Date.now() }))
     const devMod = await import('../core/device')
+    await db.putContact({ pubkey: 'peer-peer-peer', addedAt: 1, displayName: 'Peer' } as any)
     const r = await devMod.handleDeviceEvent(real)
     expect(r).toBe('device')
     expect(await devMod.handleDeviceEvent(announce)).toBeNull() // 伪造/异号 → 忽略

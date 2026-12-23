@@ -85,8 +85,9 @@ describe('设备平等与软下线', () => {
     expect(ann).toBeTruthy()
     expect(ann!.tags.find(t => t[0] === 'd')?.[1]).toBe('dev-A')
 
-    // 模拟一台清单为空的新设备收到广播
+    // 模拟一台有通讯录数据的新设备收到广播（空设备不再回空快照，避免污染中继）
     await db.saveDevices([])
+    await db.putContact({ pubkey: 'peer-peer-peer', addedAt: 1, displayName: 'Peer' } as any)
     await switchDevice('dev-B')
     expect(await device.handleDeviceEvent(ann!)).toBe('device')
     expect((await db.listDevices()).find(d => d.id === 'dev-A')).toBeTruthy()
