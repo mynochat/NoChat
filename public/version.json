@@ -1,7 +1,7 @@
 {
-  "version": "0.8.33",
+  "version": "0.8.34",
   "protocol": 1,
-  "notes": "0.8.33：修复登录看门狗把 store.init() 的 void 成功返回误判为超时（导致 RESTORE_OK 后必进错误页）。",
+  "notes": "0.8.34：PWA 启动强制版本对齐，清旧缓存并重载，确保手机端扫码登录进入批准页而非旧版纠偏回消息。",
   "downloads": [
     "https://mynochat.github.io/NoChat/"
   ],

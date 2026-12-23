@@ -1,3 +1,5 @@
+import { VERSION, compareVersion } from './update'
+import { purgeCaches, unregisterServiceWorkerForUpgrade } from './cache-guard'
 // 静默自动更新：后台检查新 Service Worker，安全时自动刷新页面。
 // 不显示升级卡片、不要求用户点“更新”、不把用户送出当前 App。
 export const SW_SKIP_WAITING_MESSAGE = { type: 'nochat:skip-waiting' } as const
@@ -83,6 +85,24 @@ export async function installPwaAutoUpdate(options: PwaUpdateOptions = {}): Prom
   if (typeof window !== 'undefined'
     && (window as unknown as { nochatDesktop?: { isDesktop?: boolean } }).nochatDesktop?.isDesktop) return null
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return null
+  // 版本强制对齐（0.8.34）：手机 PWA 若仍缓存旧版页面（旧版入口纠偏会把登录码弹回消息页），
+  // 发现服务器版本更新 → 清 CacheStorage + 反注册旧 SW + 重载一次（sessionStorage 防循环）。
+  try {
+    const flag = 'nochat:pwa-version-reloaded'
+    if (sessionStorage.getItem(flag) !== '1') {
+      const r = await fetch('./version.json', { cache: 'no-store' })
+      if (r.ok) {
+        const remote = String((await r.json() as { version?: string }).version || '')
+        if (compareVersion(remote, VERSION) > 0) {
+          sessionStorage.setItem(flag, '1')
+          await purgeCaches()
+          await unregisterServiceWorkerForUpgrade()
+          window.location.reload()
+          return null
+        }
+      }
+    }
+  } catch { /* 离线/异常静默继续 */ }
   const sw = navigator.serviceWorker
   if (!sw || typeof sw.register !== 'function') return null
   if (typeof document === 'undefined' || typeof window === 'undefined') return null
