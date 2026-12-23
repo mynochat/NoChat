@@ -657,7 +657,7 @@ export async function applySnapshot(snap: SyncSnapshot): Promise<boolean> {
     if (await mergeProfile({ op: 'profile', entry: snap.profile, rev: snap.rev || snap.profile.updatedAt || Date.now(), device: dev })) changed = true
   }
   await setLastSyncAt(Date.now())
-  diag('SNAPSHOT_APPLIED', `contacts=${(snap.contacts || []).length} groups=${(snap.groups || []).length} profile=${snap.profile ? 'yes' : 'no'} changed=${changed ? '1' : '0'}`)
+  if (changed) diag('SNAPSHOT_APPLIED', `contacts=${(snap.contacts || []).length} groups=${(snap.groups || []).length} profile=${snap.profile ? 'yes' : 'no'}`)
   return changed
 }
 

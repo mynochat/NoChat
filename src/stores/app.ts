@@ -354,7 +354,7 @@ export const useAppStore = defineStore('app', () => {
       return await Promise.race([p, timeout])
     } catch { return fallback } finally { if (timer) clearTimeout(timer) }
   }
-  async function refresh() {
+  async function doRefresh() {
     const mid = await safeGet('meetIdentity', meetSvc.getMeetIdentity(), null as { edPubHex?: string } | null)
     const [contactsLoaded, groupsLoaded, requestsLoaded, introsLoaded, devicesLoaded, , areaLoaded, st, hellosLoaded, chatsLoaded, pushOn, seenReqAt, seenIntAt, readIds] = await Promise.all([
       safeGet('contacts', db.listContacts(), contactList.value || []),
@@ -388,6 +388,22 @@ export const useAppStore = defineStore('app', () => {
     seenIntrosAt.value = seenIntAt || 0
     introsRead.value = readIds || []
     diag('REFRESH_OK', `contacts=${contactsLoaded.length} groups=${groupsLoaded.length} devices=${devicesLoaded.length}`)
+  }
+
+  let refreshInFlight: Promise<void> | null = null
+  let refreshQueued = false
+  /** 合并刷新：任何时刻只允许一个 refresh 访问 IndexedDB，后续请求合并成一次尾刷新。 */
+  async function refresh(): Promise<void> {
+    if (refreshInFlight) { refreshQueued = true; return refreshInFlight }
+    refreshInFlight = (async () => {
+      try {
+        do {
+          refreshQueued = false
+          await doRefresh()
+        } while (refreshQueued)
+      } finally { refreshInFlight = null }
+    })()
+    return refreshInFlight
   }
 
   async function loadMessages(convId: string) {
@@ -515,7 +531,7 @@ export const useAppStore = defineStore('app', () => {
       if (ev.kind === EVENT_KIND.SELF_SYNC) {
         if (ev.pub !== myPub.value) return
         const packet = await sync.openSelfSync(ev)
-        if (packet && packet.op !== 'msg' && packet.op !== 'note') {
+        if (packet && packet.op !== 'msg' && packet.op !== 'note' && packet.op !== 'snapshot') {
           diag('SYNC_RECV', String(packet.op), String(ev.pub || '').slice(0, 8), String(packet.rev || ''), 'dev=' + String((packet as { device?: string }).device || '').slice(0, 8))
         }
         if (packet) {
@@ -532,7 +548,6 @@ export const useAppStore = defineStore('app', () => {
           syncReady.value = true
           lastSyncAt.value = Date.now()
           if (changed) await afterSyncApplied(packet.op)
-          else await refresh()
           return
         }
       }
