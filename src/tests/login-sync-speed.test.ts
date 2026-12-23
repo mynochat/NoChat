@@ -26,6 +26,13 @@ describe('登录后首同步提速（静态契约）', () => {
     expect(s).toContain('pumpRetry')
     expect(s).toContain('setTimeout(() => { pumpRetry = null; void pump() }, 800)')
   })
+  it('登录后首同步会重复广播直到拿到资料，且空通讯录时 pump 会重播', () => {
+    const s = read('src/stores/app.ts')
+    expect(s).toContain('SYNC_REANNOUNCE_SENT')
+    expect(s).toContain('Date.now() - lastReAnnounceAt > 20000')
+    expect(s).toContain('SYNC_BACKUP')
+    expect(s).toContain('SYNC_STATE')
+  })
   it('afterSyncApplied 重配中继（新联系人加入 authors，后续头像昵称更新才收得到）', () => {
     const s = read('src/stores/app.ts')
     const i = s.indexOf('async function afterSyncApplied')

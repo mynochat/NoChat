@@ -13,6 +13,7 @@ import type { WireEvent, Contact, Group } from './types'
 import { DIST_EVENT_KIND, tag } from './distributed-constants'
 import { applyBackupPayload, type BackupPayload } from './recovery'
 import { relay } from './relay'
+import { diag } from './diag'
 
 export type { BackupPayload } from './recovery'
 export { applyBackupPayload } from './recovery'
@@ -104,7 +105,10 @@ export async function restoreBackupFromRelay(): Promise<{ contacts: number; grou
   while (!seen.length && Date.now() < deadline) await new Promise(r => setTimeout(r, 50))
   if (seen.length) await new Promise(r => setTimeout(r, 200))
   off()
-  return applyLatest(seen, id.xSeedHex)
+  diag('BACKUP_RECV', String(seen.length))
+  const applied = await applyLatest(seen, id.xSeedHex)
+  if (applied) diag('BACKUP_APPLIED', `contacts=${applied.contacts} groups=${applied.groups}`)
+  return applied
 }
 
 /** 恢复备份（兼容旧名）：取最新备份覆盖本机关系数据；旧会话消息不并入。 */

@@ -30,6 +30,8 @@ import * as sync from '../core/sync'
 import * as handoff from '../core/handoff'
 import type { HandoffClaim, HandoffMeta } from '../core/handoff'
 import { saveAndPublishProfile } from '../core/identity'
+import { readMyProfileSnapshot } from '../core/profile-cache'
+import { diag } from '../core/diag'
 import { publishBackup, restoreBackupFromRelay } from '../core/backup'
 import { RELAY_PRESETS, defaultRelays, hasDomesticRelay, nextRelay, relayPoolGap, mirrorPoolGap } from '../core/config'
 import { ensureDefaultRelaysEnabled } from '../core/relay-defaults'
@@ -467,6 +469,7 @@ export const useAppStore = defineStore('app', () => {
       if (ev.kind === EVENT_KIND.DEVICE_ANNOUNCE || ev.kind === EVENT_KIND.DEVICE_REVOKE ||
           ev.kind === EVENT_KIND.DEVICE_GRANT || ev.kind === EVENT_KIND.DEVICE_ROTATE) {
         const r = await device.handleDeviceEvent(ev)
+        if (ev.kind === EVENT_KIND.DEVICE_ANNOUNCE) diag('SYNC_PEER_ANNOUNCE', String(ev.tags.find(t => t[0] === 'd')?.[1] || '').slice(0, 8))
         if (r === 'device') {
           await refresh()
           // 本机（新设备/迁移后）通讯录还空、且距上次广播 >30s：对方上线了，重新广播一次让它回 snapshot
@@ -493,6 +496,9 @@ export const useAppStore = defineStore('app', () => {
       if (ev.kind === EVENT_KIND.SELF_SYNC) {
         if (ev.pub !== myPub.value) return
         const packet = await sync.openSelfSync(ev)
+        if (packet && packet.op !== 'msg' && packet.op !== 'note') {
+          diag('SYNC_RECV', String(packet.op), String(ev.pub || '').slice(0, 8), String(packet.rev || ''))
+        }
         if (packet) {
           if (packet.op === 'msg' || packet.op === 'note') {
             const msg = await chat.receiveEvent(ev)
@@ -535,6 +541,12 @@ export const useAppStore = defineStore('app', () => {
       try {
         // 中继刚连上：如果登录首同步还没完成，立即补一轮（广播+备份），避免手机当时不在线就永远缺通讯录
         if (!loginSyncDone && myPub.value) { loginSyncAnnounced = false; void afterLoginSync() }
+        // 本机通讯录仍空且距上次广播 >20s：主动重播一次，手机上线后必回快照（0.8.36）
+        if (myPub.value && !contactList.value.length && Date.now() - lastReAnnounceAt > 20000) {
+          lastReAnnounceAt = Date.now()
+          loginSyncAnnounced = false
+          void device.announceDevice().then(() => diag('SYNC_REANNOUNCE_SENT')).catch(() => {})
+        }
         // 上线补拉最近 7 天发给本号的事件：好友请求、群钥匙、离线消息、群消息。
         relay.requestBackfill(Math.floor(Date.now() / 1000) - 7 * 24 * 60 * 60)
         await sync.syncOnOnline()
@@ -749,18 +761,39 @@ export const useAppStore = defineStore('app', () => {
     if (loginSyncDone) return
     if (loginSyncRunning) return loginSyncRunning
     loginSyncRunning = (async () => {
+      let anyRelayUp = false
       try {
-        if (!(await waitRelayUp(8000))) return
-        if (!loginSyncAnnounced) {
+        // 登录后快照握手：手机当时未连中继/刚升级缓存时，一次广播可能落空。
+        // 20 秒内重复广播 + 拉备份，拿到通讯录/群/头像昵称任一项立刻收尾；
+        // 后续 pump 仍会在本机为空时继续重播，保证手机上线后一定能补齐。
+        const deadline = Date.now() + 20000
+        do {
+          const up = await waitRelayUp(3000)
+          diag('SYNC_RELAY_UP', up ? 'ok' : 'wait', `attempt=${loginSyncAnnounced ? 'repeat' : 'first'}`)
+          if (!up) continue
+          anyRelayUp = true
           loginSyncAnnounced = true
-          try { await device.announceDevice() } catch { loginSyncAnnounced = false }
-        }
-        try { await restoreBackup() } catch { /* 备份失败不阻断 */ }
-        await refresh()
-        try { configureRelay() } catch { /* ignore */ }
-        syncReady.value = true
+          try {
+            await device.announceDevice()
+            diag('SYNC_ANNOUNCE_SENT', String(myPub.value || '').slice(0, 8))
+          } catch (e) {
+            loginSyncAnnounced = false
+            diag('SYNC_ANNOUNCE_ERR', e instanceof Error ? e.message : String(e))
+          }
+          try {
+            const b = await restoreBackup()
+            diag('SYNC_BACKUP', b ? `contacts=${b.contacts} groups=${b.groups}` : 'none')
+          } catch (e) { diag('SYNC_BACKUP_ERR', e instanceof Error ? e.message : String(e)) }
+          await refresh()
+          const prof = await readMyProfileSnapshot().catch(() => null)
+          diag('SYNC_STATE', `contacts=${contactList.value.length} groups=${groupList.value.length} profile=${prof?.displayName || prof?.avatar ? 'yes' : 'no'}`)
+          try { configureRelay() } catch { /* ignore */ }
+          syncReady.value = true
+          if (contactList.value.length || groupList.value.length || prof?.displayName || prof?.avatar) break
+          await new Promise(r => setTimeout(r, 1200))
+        } while (Date.now() < deadline)
         try { if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('nochat:sync-applied', { detail: { op: 'login', at: Date.now() } })) } catch { /* ignore */ }
-        loginSyncDone = true
+        if (anyRelayUp) loginSyncDone = true
       } finally { loginSyncRunning = null }
     })()
     return loginSyncRunning

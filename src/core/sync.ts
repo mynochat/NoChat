@@ -25,6 +25,7 @@ import type {
   SyncOp, SyncSnapshot, SyncSettingKey, SelfSyncPacket, SelfSyncMsg, SelfSyncNote
 } from './types'
 import { saveMyProfileSnapshot } from './profile-cache'
+import { diag } from './diag'
 import { DIST_EVENT_KIND, POST_PLAINTEXT_MAX_BYTES, SHARD_MAX_BYTES, tag } from './distributed-constants'
 import { relay } from './relay'
 import { getThemePref, setThemePref } from './theme'
@@ -639,6 +640,7 @@ export async function applySnapshot(snap: SyncSnapshot): Promise<boolean> {
     if (await mergeProfile({ op: 'profile', entry: snap.profile, rev: snap.rev || snap.profile.updatedAt || Date.now(), device: dev })) changed = true
   }
   await setLastSyncAt(Date.now())
+  diag('SNAPSHOT_APPLIED', `contacts=${(snap.contacts || []).length} groups=${(snap.groups || []).length} profile=${snap.profile ? 'yes' : 'no'} changed=${changed ? '1' : '0'}`)
   return changed
 }
 
