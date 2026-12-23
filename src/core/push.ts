@@ -5,6 +5,7 @@ import { getKV, setKV, delKV, getIdentity, listRelays, getDeviceId, listContacts
 import { buildSignedEvent, verifyEvent, pushNodeAnnounceTags, pushHintTags, wakeGrantTags } from './events'
 import { encryptFor, decryptFrom } from './crypto'
 import { isDesktopShellRuntime } from './desktop-reauth'
+import { diag } from './diag'
 import { relay } from './relay'
 import { EVENT_KIND, TAGS, firstTag, type WireEvent, type PushNode, type PushNodeAnnouncement } from './types'
 
@@ -586,6 +587,7 @@ export async function handleWakeGrantEvent(ev: WireEvent): Promise<boolean> {
   const grants = await readPushGrants()
   grants[grantKey(grant)] = grant
   await setKV(PUSH_GRANTS_KEY, grants)
+  diag('PUSH_GRANT_ACCEPTED', grant.ownerPub.slice(0, 8))
   return true
 }
 
@@ -617,6 +619,7 @@ export async function handlePushHintEvent(ev: WireEvent): Promise<boolean> {
       const res = await send.call(bridge?.nochatDesktop, { grant, payload })
       if (res && (res.statusCode === 404 || res.statusCode === 410)) { delete grants[grantKey(grant)]; changed = true }
       else if (res?.ok) delivered = true
+      diag('PUSH_HINT_SEND', type, String(res?.ok ? 'ok' : (res?.statusCode || 'fail')))
     } catch { /* 单个订阅失败不影响其他设备 */ }
   }
   if (changed) await setKV(PUSH_GRANTS_KEY, grants)
@@ -639,6 +642,7 @@ export async function ensureDesktopPushNode(): Promise<boolean> {
   try {
     await announcePushNode('本机推送节点')
     await setKV(PUSH_ANNOUNCED_KEY, Date.now())
+    diag('PUSH_NODE_ANNOUNCE_OK')
     return true
-  } catch { return false }
+  } catch (e) { diag('PUSH_NODE_ANNOUNCE_FAIL', e instanceof Error ? e.message : String(e)); return false }
 }

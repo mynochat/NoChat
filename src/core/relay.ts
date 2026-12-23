@@ -783,6 +783,18 @@ export class RelayClient {
     }
   }
 
+  /** 前台轻量补拉：只取最近窗口发给本号/授权节点的消息、通话信令与群消息，5 秒级兜底。 */
+  requestRecentBackfill(since: number) {
+    const recipients = [this.myPub, ...this.extraRecipients].filter(Boolean)
+    const filters: any[] = []
+    if (recipients.length) filters.push({ [tagFilter(TAGS.recipient)]: recipients, since, limit: 200 })
+    filters.push({ kinds: [EVENT_KIND.GROUP, EVENT_KIND.GROUP_META, EVENT_KIND.GROUP_NICK, EVENT_KIND.GROUP_DISMISS, EVENT_KIND.GROUP_JOIN_REQUEST, EVENT_KIND.GROUP_JOIN_DECIDE], since, limit: 100 })
+    const req = JSON.stringify(['REQ', 'nochat-recent', ...filters])
+    for (const ws of this.sockets.values()) {
+      if (ws.readyState === WebSocket.OPEN) { try { ws.send(req) } catch { /* ignore */ } }
+    }
+  }
+
   /** 定向拉取一组 pubkey 的最新资料（头像/昵称/xpub），用于联系人/群成员/通话前补齐。 */
   requestProfiles(authors: string[]) {
     const list = Array.from(new Set(authors.filter(Boolean)))

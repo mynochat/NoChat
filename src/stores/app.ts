@@ -672,6 +672,12 @@ export const useAppStore = defineStore('app', () => {
     try { relay.onOpen(() => { void pump() }) } catch { /* noop */ }
     void pump()
     setInterval(pump, 15000)
+    // 前台 5 秒轻量补拉：WebSocket 实时事件之外的兜底，不刷全量 DB。
+    setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return
+      if (!relay.hasConnection()) return
+      try { relay.requestRecentBackfill(Math.floor(Date.now() / 1000) - 300) } catch { /* ignore */ }
+    }, 5000)
   }
 
   async function send(convId: string, body: { type: 'text'|'voice'|'image'|'emoji'|'file'; text?: string; media?: any; location?: { lat: number; lng: number; name: string } }) {
