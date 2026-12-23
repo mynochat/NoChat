@@ -1,1 +1,0 @@
-function r(a){var M;const t=Math.max(0,(M=a.margin)!=null?M:8),m=Math.max(0,a.viewportWidth),o=Math.max(0,a.viewportHeight),h=Math.max(0,a.width),x=Math.max(0,a.height),c=Math.max(t,m-h-t),s=Math.max(t,o-x-t),e=a.x+h+t>m?a.x-h:a.x,n=a.y+x+t>o?a.y-x:a.y;return{x:Math.min(Math.max(t,e),c),y:Math.min(Math.max(t,n),s)}}export{r as p};
