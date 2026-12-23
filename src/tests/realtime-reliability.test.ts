@@ -105,16 +105,15 @@ describe('实时通讯与多端同步修复（0.8.48）', () => {
     const app = readFileSync('src/stores/app.ts', 'utf8')
     expect(app).toContain('async function logoutAccount()')
     expect(app).toContain('logout, logoutAccount,')
-    const view = readFileSync('src/views/PCSettingsView.vue', 'utf8')
+    // PC 端「我」页真正渲染的是 MeView 内嵌的 SettingsView（PCSettingsView 是无入口死路由）
+    expect(readFileSync('src/views/MeView.vue', 'utf8')).toContain('<SettingsView')
+    const view = readFileSync('src/views/SettingsView.vue', 'utf8')
+    expect(view).toContain('v-if="!isPhone"')
     expect(view).toContain('退出账号')
     expect(view).toContain('logoutOpen = true')
     expect(view).toContain('store.logoutAccount()')
     expect(view).toContain("router.replace({ path: '/add-device', query: { role: 'new' } })")
-    // 退出入口放在默认「通用/外观」区，打开设置即可看到
-    const generalIdx = view.indexOf("v-if=\"section === 'general'\"")
-    const logoutIdx = view.indexOf('@click="logoutOpen = true"')
-    expect(generalIdx).toBeGreaterThan(-1)
-    expect(logoutIdx).toBeGreaterThan(generalIdx)
+    expect(readFileSync('src/components/NcIcon.vue', 'utf8')).toContain("'log-out'")
   })
 
   it('消息出站队列只做有界补投，不再 7 天每 60 秒重发', () => {

@@ -50,6 +50,22 @@ const toast = ref('')
 const consentOpen = ref(false)
 const consentPrompt = ref('')
 
+const logoutOpen = ref(false)
+const logoutBusy = ref(false)
+
+async function doLogout() {
+  if (logoutBusy.value) return
+  logoutBusy.value = true
+  try {
+    await store.logoutAccount()
+    logoutOpen.value = false
+    router.replace({ path: '/add-device', query: { role: 'new' } })
+  } catch {
+    logoutBusy.value = false
+    flash('退出账号失败，请稍后再试')
+  }
+}
+
 const relayStatus = ref(relay.getStatus())
 const relayCounts = ref(relay.getStatusCounts())
 let relayTimer: ReturnType<typeof setInterval> | null = null
@@ -244,6 +260,11 @@ onUnmounted(() => { if (relayTimer) clearInterval(relayTimer) })
           <span class="nc-cell__label">{{ t('settings.clearHistory') }}</span>
           <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
         </div>
+        <div v-if="!isPhone" class="nc-cell" role="button" tabindex="0" @click="logoutOpen = true">
+          <NcIcon class="nc-cell__ico" name="log-out" :size="20" />
+          <span class="nc-cell__label nc-cell__label--danger">退出账号</span>
+          <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
+        </div>
       </div>
     </div>
 
@@ -254,6 +275,17 @@ onUnmounted(() => { if (relayTimer) clearInterval(relayTimer) })
         <div class="nc-sheet__actions">
           <button class="nc-btn" @click="cancelConsent">{{ t('common.cancel') }}</button>
           <button class="nc-btn nc-btn--primary" @click="confirmConsent">{{ t('common.confirm') }}</button>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="logoutOpen" class="nc-overlay" @click.self="!logoutBusy && (logoutOpen = false)">
+      <div class="nc-sheet nc-u-center" role="dialog" aria-modal="true" aria-label="退出账号">
+        <div class="nc-sheet__title">退出账号</div>
+        <p class="nc-sheet__text">退出后将清除本机当前账号数据（聊天记录、通讯录、本机身份），之后可用另一个号扫码登录。原账号请确认已在手机端保留。</p>
+        <div class="nc-sheet__actions">
+          <button class="nc-btn" :disabled="logoutBusy" @click="logoutOpen = false">取消</button>
+          <button class="nc-btn nc-btn--danger" :disabled="logoutBusy" @click="doLogout">{{ logoutBusy ? '正在退出…' : '退出账号' }}</button>
         </div>
       </div>
     </div>
@@ -274,6 +306,7 @@ onUnmounted(() => { if (relayTimer) clearInterval(relayTimer) })
 .nc-cell { min-height: 52px; font-size: calc(15px * var(--font-scale)); }
 .nc-cell__ico { color: var(--text-secondary); }
 .nc-cell__chev { color: var(--text-tertiary); }
+.nc-cell__label--danger { color: var(--danger); }
 .nc-cell__value { display: inline-flex; align-items: center; gap: 4px; color: var(--text-secondary); font-size: calc(13px * var(--font-scale)); }
 .nc-lang-picker { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 16px 12px; }
 .nc-lang-picker__item { border: 1px solid var(--border); background: var(--surface); color: var(--text-secondary); border-radius: 12px; padding: 5px 12px; font-size: calc(13px * var(--font-scale)); cursor: pointer; }
@@ -286,4 +319,5 @@ onUnmounted(() => { if (relayTimer) clearInterval(relayTimer) })
 .nc-sheet__actions .nc-btn { flex: 1; }
 .nc-btn { min-height: 44px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font-size: calc(15px * var(--font-scale)); font-family: inherit; cursor: pointer; }
 .nc-btn--primary { border-color: var(--primary); background: var(--primary); color: var(--on-primary); }
+.nc-btn--danger { border-color: var(--danger); color: var(--danger); background: var(--surface); }
 </style>
