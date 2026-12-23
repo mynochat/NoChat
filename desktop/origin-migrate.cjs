@@ -64,11 +64,10 @@ function createTempExportServer(port, distRoot, dumpPath, onDone) {
               const body = Buffer.concat(chunks)
               fs.writeFileSync(dumpPath, body)
               res.writeHead(200); res.end('ok')
+              onDone() // 只有真正拿到导出数据才算成功
             } else {
-              try { fs.rmSync(dumpPath, { force: true }) } catch { /* ignore */ }
               res.writeHead(200); res.end('ok')
             }
-            onDone()
           } catch (e) { res.writeHead(500); res.end(String(e)) }
         })
         return
@@ -101,7 +100,7 @@ async function migrateLegacyOriginData(options) {
   } catch { /* ignore */ }
   const dumpPath = path.join(userDataDir, '__migrate.json')
   if (fs.existsSync(dumpPath)) { try { fs.rmSync(dumpPath, { force: true }) } catch { /* ignore */ } }
-  const candidates = findLegacyOrigins(userDataDir, ports).slice(0, 1)
+  const candidates = findLegacyOrigins(userDataDir, ports).slice(0, 3)
   for (const cand of candidates) {
     let server = null
     let win = null

@@ -1,6 +1,6 @@
 // IndexedDB 本地存储（idb）。所有密钥、通讯录、群、消息密文只存本机。
 // 身份码只恢复 identity / contacts / groups / relays；messages 不进身份码。
-import { openDB, DBSchema, IDBPDatabase } from 'idb'
+import { openDB, deleteDB, DBSchema, IDBPDatabase } from 'idb'
 import { sha256Hex, encryptSym, decryptSym, toB64 } from './crypto'
 import { defaultRelays } from './config'
 import { loadRelaySeed } from './relay-seed.generated'
@@ -27,10 +27,9 @@ interface NoChatDB extends DBSchema {
 export const DB_VERSION = 3
 
 let dbp: Promise<IDBPDatabase<NoChatDB>> | null = null
-function db() {
-  if (!dbp) dbp = openDB<NoChatDB>('nochat', DB_VERSION, {
+function openNoChatDb() {
+  return openDB<NoChatDB>('nochat', DB_VERSION, {
     upgrade(d, oldVersion, _newVersion, tx) {
-      // v1：原始建表
       if (oldVersion < 1) {
         d.createObjectStore('kv')
         d.createObjectStore('contacts', { keyPath: 'pubkey' })
@@ -41,18 +40,27 @@ function db() {
         d.createObjectStore('relays', { keyPath: 'url' })
         d.createObjectStore('profiles', { keyPath: 'pubkey' })
       }
-      // v2 不新增 store/索引（现有 schema 已完整）；字段级迁移交给 runMigrations()。
-      // v3：消息按 clientId 建索引（同步 API，老数据缺 clientId 的不进索引，runMigrations 会补）。
-      // 必须写成 oldVersion < 3，不能加 oldVersion >= 1——全新安装时 oldVersion === 0，
-      // 那样索引就永远建不出来（老库 v1→v3 能建、新装反而不行）。
       if (oldVersion < 3) {
-        // 用 upgrade 回调第 4 个参数（versionchange 事务）取已有 store：
-        // IDBDatabase.objectStore 在部分实现（含测试用的 fake-indexeddb）上并不存在，
-        // 而事务上的 objectStore 是规范行为，新装与老库升级都能用。
         tx.objectStore('messages').createIndex('by-clientid', 'clientId')
       }
     }
   })
+}
+
+function db() {
+  if (!dbp) {
+    dbp = (async () => {
+      let d = await openNoChatDb()
+      // 自愈（0.8.28）：曾被旧迁移写成「v3 但没有任何表」的坏库 → 删掉重建，避免所有读写永久失败
+      if (!d.objectStoreNames.contains('kv') || !d.objectStoreNames.contains('messages')) {
+        try { d.close() } catch { /* ignore */ }
+        try { await deleteDB('nochat') } catch { /* ignore */ }
+        d = await openNoChatDb()
+      }
+      return d
+    })()
+    dbp.catch(() => { dbp = null })
+  }
   return dbp
 }
 
