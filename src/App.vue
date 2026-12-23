@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAppStore } from './stores/app'
 import { setRecoveryConfirmed } from './core/db'
 import { installAudioUnlock, startRingtone, stopRingtone } from './core/sound'
+import { DESKTOP_REAUTH_FLAG, isDesktopShellRuntime, markDesktopActive, shouldRequireDesktopReauth } from './core/desktop-reauth'
 import { applyTheme, watchSystemTheme } from './core/theme'
 import { applyFontScale } from './core/font-size'
 import { deviceType } from './core/device'
@@ -224,6 +225,27 @@ let stopBeacon: (() => void) | null = null
 let stopThemeWatch: (() => void) | null = null
 let offIncoming: (() => void) | null = null
 let offCallEnded: (() => void) | null = null
+let desktopActivityTimer: number | null = null
+let removeDesktopActivityListeners: (() => void) | null = null
+
+function installDesktopActivityTracking(): void {
+  if (!isDesktopShellRuntime()) return
+  const mark = () => {
+    try { if (sessionStorage.getItem(DESKTOP_REAUTH_FLAG) === '1') return } catch { /* ignore */ }
+    markDesktopActive()
+  }
+  window.addEventListener('beforeunload', mark)
+  window.addEventListener('pagehide', mark)
+  window.addEventListener('pageshow', mark)
+  document.addEventListener('visibilitychange', mark)
+  desktopActivityTimer = window.setInterval(mark, 60_000)
+  removeDesktopActivityListeners = () => {
+    window.removeEventListener('beforeunload', mark)
+    window.removeEventListener('pagehide', mark)
+    window.removeEventListener('pageshow', mark)
+    document.removeEventListener('visibilitychange', mark)
+  }
+}
 
 async function ensureCallRuntime(): Promise<void> {
   if (callRuntimePromise) return callRuntimePromise
@@ -418,12 +440,20 @@ onMounted(async () => {
   try {
     // 手机本机无需门禁：清除上一会话可能遗留的锁屏标志，确保冷启动直达聊天页。
     try { sessionStorage.removeItem('nochat_locked'); sessionStorage.removeItem('nochat_face_bypass') } catch { /* 忽略 */ }
+    // PC 桌面端：关闭超过 12 小时再次打开必须重新手机扫码确认；12 小时内直接进入。
+    const requireReauth = shouldRequireDesktopReauth()
+    try {
+      if (requireReauth) sessionStorage.setItem(DESKTOP_REAUTH_FLAG, '1')
+      else sessionStorage.removeItem(DESKTOP_REAUTH_FLAG)
+    } catch { /* ignore */ }
+    installDesktopActivityTracking()
+    if (!requireReauth) markDesktopActive()
     // 启动硬超时：IndexedDB 在 iOS PWA 冷启偶发阻塞时，不能把用户卡在蓝色启动壳。
     // 先渲染路由（路由本身已用同步身份提示决定入口），慢初始化继续在后台完成。
     const initPromise = store.init()
     // init 完整结束后若本机有身份，确保补一轮登录后同步（即使超过 1200ms 竞态线才完成）
     initPromise.then(() => {
-      if (store.myPub && !store.deviceRemoved) { try { store.startListening(); void store.afterLoginSync() } catch { /* noop */ } }
+      if (!requireReauth && store.myPub && !store.deviceRemoved) { try { store.startListening(); void store.afterLoginSync() } catch { /* noop */ } }
     }).catch(() => { /* init 失败由 1200ms 竞态兜底 */ })
     await Promise.race([initPromise, new Promise<void>(resolve => setTimeout(resolve, 1200))])
     // V080-pc-01：等路由完成初始导航再判入口，避免冷启动深链被 route.path='/' 竞态覆盖。
@@ -447,11 +477,15 @@ onMounted(async () => {
       path: route.path,
       hasIdentity: !!store.myPub,
       deviceRemoved: store.deviceRemoved,
-      hasGrantQuery: !!route.query.s,
+      hasGrantQuery: !!route.query.s || route.query.reauth === '1',
       ua: navigator.userAgent,
       touchTablet: deviceType() !== 'phone' && navigator.maxTouchPoints > 1,
     })
-    if (landing.redirect) {
+    if (requireReauth) {
+      if (route.path !== '/add-device' || String(route.query.role || '') !== 'new' || String(route.query.reauth || '') !== '1') {
+        await router.replace({ path: '/add-device', query: { role: 'new', reauth: '1' } })
+      }
+    } else if (landing.redirect) {
       // 扫码落地优先：保留 s&x / c 等扫码参数，不被旧纠偏吞掉
       replaceEntry(landing.redirect, store.myPub ? {} : route.query)
     } else if (corrected) {
@@ -473,7 +507,7 @@ onMounted(async () => {
       }
       showPhrase.value = true
     }
-    if (store.myPub && !store.deviceRemoved) {
+    if (!requireReauth && store.myPub && !store.deviceRemoved) {
       store.startListening()
       // 0.8.26：统一走登录后首同步（等中继→广播→拉备份→刷新），覆盖“身份来自迁移/恢复”的场景
       void store.afterLoginSync().catch(() => { /* 中继还没连上，不影响本机使用 */ })
@@ -498,6 +532,8 @@ onUnmounted(() => {
   offDesktopNotify?.(); offDesktopNotify = null
   desktopBridge()?.setCallActive?.(false)
   stopBeacon?.(); stopThemeWatch?.(); disposeCallkeep?.(); offIncoming?.(); offCallEnded?.(); clearRinging()
+  if (desktopActivityTimer) { clearInterval(desktopActivityTimer); desktopActivityTimer = null }
+  removeDesktopActivityListeners?.(); removeDesktopActivityListeners = null
   document.removeEventListener('keydown', onRoleButtonKey)
 })
 

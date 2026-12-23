@@ -27,6 +27,7 @@ import { useI18n } from '../i18n/composables/useI18n'
 import { scanLandingRedirect } from '../core/scan-landing'
 import { diag } from '../core/diag'
 import { isStandaloneShell } from '../router'
+import { DESKTOP_REAUTH_FLAG, markDesktopActive } from '../core/desktop-reauth'
 
 const route = useRoute()
 const router = useRouter()
@@ -354,6 +355,8 @@ async function confirmMatch() {
     detail.value = n ? t('device.claim.contactsSynced', { n }) : t('device.claim.autoFill')
     sessionStorage.setItem('nochat_pair_notice', detail.value)
     diag('LOGIN_DONE')
+    try { sessionStorage.removeItem(DESKTOP_REAUTH_FLAG) } catch { /* ignore */ }
+    markDesktopActive()
     await new Promise(r => setTimeout(r, 800))
     router.replace('/messages')
   } catch (e) {
