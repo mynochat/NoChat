@@ -85,11 +85,11 @@ describe('EVENT_KIND 号段（03 §2.5）', () => {
     expect(new Set(values).size).toBe(values.length)
   })
 
-  it('没有落在别人的段里：圈子段 1018–1023、短视频段 1024–1025、用户推送节点段 1026、控制段 1030–1039、群段 1040–1044、通话段 1050、社交段 1060–1066', () => {
+  it('没有落在别人的段里：圈子段 1018–1023、短视频段 1024–1025、用户推送节点段 1026、控制段 1030–1039、群段 1040–1044、通话段 1050、终端转话站段 1051–1052、社交段 1060–1066', () => {
     const inRange = (v: number, lo: number, hi: number) => v >= lo && v <= hi
     const allowed = (v: number) =>
       inRange(v, 1001, 1023) || inRange(v, 1030, 1039) || inRange(v, 1040, 1044)
-      || inRange(v, 1024, 1026) || inRange(v, 1050, 1050) || inRange(v, 1060, 1066)
+      || inRange(v, 1024, 1026) || inRange(v, 1050, 1052) || inRange(v, 1060, 1066)
     for (const [name, value] of Object.entries(EVENT_KIND)) {
       expect(allowed(value), `${name}=${value} 不在已登记号段内`).toBe(true)
     }

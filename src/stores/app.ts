@@ -7,7 +7,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed, watch } from 'vue'
 import { t as tr } from '../i18n'
-import type { Message, Contact, Group, Profile, FriendRequest, DeviceInfo } from '../core/types'
+import type { Message, Contact, Group, Profile, FriendRequest, DeviceInfo, WireEvent } from '../core/types'
 import { EVENT_KIND, TAGS } from '../core/types'
 import * as db from '../core/db'
 import * as identity from '../core/identity'
@@ -26,6 +26,7 @@ import * as pushSvc from '../core/push'
 import * as device from '../core/device'
 import * as ncnum from '../core/nc-number'
 import * as direct from '../core/direct'
+import * as terminalRelay from '../core/terminal-relay'
 import * as sync from '../core/sync'
 import * as handoff from '../core/handoff'
 import type { HandoffClaim, HandoffMeta } from '../core/handoff'
@@ -338,6 +339,7 @@ export const useAppStore = defineStore('app', () => {
         extraRecipients,
         groupIds
       )
+      try { terminalRelay.start() } catch { /* 转话站启动失败不影响中继 */ }
       // 主动补拉联系人/群成员最新资料（头像/昵称/xpub），不只等下一次订阅回放
       relay.requestProfiles(authors)
     })
@@ -500,7 +502,11 @@ export const useAppStore = defineStore('app', () => {
     // 重复注册会把同一条事件处理多遍（重复通知/重复入库）。
     if (listeningStarted) return
     listeningStarted = true
-    relay.onEvent(async ev => {
+    const onRelayEvent = async (ev: WireEvent) => {
+      // 终端转话站：任何收到/发出的事件都进本机缓存，并转发给已连上的其他终端（只搬密文）。
+      void terminalRelay.observeIncoming(ev)
+      if (ev.kind === EVENT_KIND.TERMINAL_RELAY_ANNOUNCE) { await terminalRelay.handleAnnounce(ev); return }
+      if (ev.kind === EVENT_KIND.TERMINAL_RELAY_SIGNAL) { await terminalRelay.handleSignal(ev); return }
       // 分布式推送节点：接收好友设备的授权与零内容提示；桌面端本机在线时代发 Web Push。
       if (ev.kind === EVENT_KIND.WAKE_GRANT) {
         const ok = await pushSvc.handleWakeGrantEvent(ev)
@@ -638,7 +644,10 @@ export const useAppStore = defineStore('app', () => {
         await refresh()
         configureRelay()
       }
-    })
+    }
+    relay.onEvent(onRelayEvent)
+    terminalRelay.setEventHandler(ev => { relay.injectEvent(ev) })
+    terminalRelay.start()
     relay.connect()
     // 连上中继后：补发离线队列 + 发一次全量快照（新设备/离线端借此一次补齐）
     let pumpRetry: ReturnType<typeof setTimeout> | null = null
@@ -665,6 +674,7 @@ export const useAppStore = defineStore('app', () => {
           relay.requestBackfill(Math.floor(Date.now() / 1000) - 7 * 24 * 60 * 60)
         }
         void pushSvc.ensureDesktopPushNode().catch(() => {})
+        void terminalRelay.ensureAnnounced().catch(() => {})
         void identity.republishProfileIfNeeded().catch(() => {})
         await sync.syncOnOnline()
         await refresh()
@@ -1019,6 +1029,7 @@ export const useAppStore = defineStore('app', () => {
   /** 退出登录：停同步、清内存明文，回到身份入口流程。绝不碰 IndexedDB。 */
   function logout(reason: 'self' | 'removed' = 'self') {
     logoutReason.value = reason
+    try { terminalRelay.stop() } catch { /* ignore */ }
     try { relay.disconnect() } catch { /* 未连接时忽略 */ }
     // 内存里的明文全部丢掉（回到入口后由 init()/refresh() 从本地库重新读回）
     messages.value = []
@@ -1043,6 +1054,7 @@ export const useAppStore = defineStore('app', () => {
    * 调用方（ClearDataView）必须先让用户抄下 12 词身份码 + 二次确认。
    */
   async function clearData() {
+    try { await terminalRelay.reset(true) } catch { /* 转话站缓存清理失败不阻断退出 */ }
     try { relay.disconnect() } catch { /* 未连接时忽略 */ }
     await db.clearAll()
     sync._resetSyncQueue()

@@ -429,7 +429,25 @@ export class RelayClient {
     this.startProbeLoop()
   }
 
+  /** 事件发布旁路：终端转话站把本机发布的签名密文事件同步转发给已连上的其他终端（零解密）。 */
+  private publishHooks = new Set<(ev: WireEvent) => void>()
+  onPublish(cb: (ev: WireEvent) => void) { this.publishHooks.add(cb); return () => { this.publishHooks.delete(cb) } }
+  private notifyPublishers(ev: WireEvent) { for (const cb of this.publishHooks) { try { cb(ev) } catch { /* 旁路异常不影响发布 */ } } }
   onEvent(h: Handler) { this.handlers.add(h); return () => this.handlers.delete(h) }
+
+  /** P2P 终端转话站收到并验签的事件：记入同一去重表后分发给所有已注册处理器（呼叫/备份/应用都能收到）。 */
+  injectEvent(ev: WireEvent): void {
+    if (ev?.id) {
+      acceptedEventIds.add(ev.id)
+      if (acceptedEventIds.size > 2048) { const first = acceptedEventIds.values().next().value; if (first) acceptedEventIds.delete(first) }
+    }
+    for (const h of this.handlers) {
+      try {
+        const r = h(ev) as unknown as { catch?: (fn: () => void) => void } | void
+        if (r && typeof r.catch === "function") r.catch(() => {})
+      } catch { /* 单个处理器异常不影响其他 */ }
+    }
+  }
 
   connect() {
     this.disposed = false
@@ -495,7 +513,11 @@ export class RelayClient {
     // 群消息按 #g 精确订阅自己所在的群；群控制事件都带接收者 p 标签，已由上面的 #p 订阅覆盖。
     // 旧实现按 kinds 拉全网所有群消息，洪流会拖慢首屏并触发中继限流。
     if (this.groupIds.length) filters.push({ [tagFilter(TAGS.group)]: this.groupIds, kinds: [EVENT_KIND.GROUP], since: this.since })
-    if (this.authors.length) filters.push({ authors: this.authors, kinds: [EVENT_KIND.PROFILE], since: 0 })
+    if (this.authors.length) {
+      filters.push({ authors: this.authors, kinds: [EVENT_KIND.PROFILE], since: 0 })
+      // 终端转话站：只看最近 10 分钟内的在线公告，避免重放旧公告反复拨号。
+      filters.push({ authors: this.authors, kinds: [EVENT_KIND.TERMINAL_RELAY_ANNOUNCE], since: Math.floor(Date.now() / 1000) - 600 })
+    }
     if (this.areas.length) filters.push({
       kinds: [EVENT_KIND.AREA_CARD, EVENT_KIND.AREA_REVOKE],
       [tagFilter(TAGS.audience)]: this.areas, since: this.since
@@ -887,6 +909,7 @@ export class RelayClient {
    * 永不 reject：调用方拿 AckResult 自行决定重试，避免未捕获的 rejection。
    */
   publishWithAck(ev: WireEvent, timeoutMs = ACK_TIMEOUT_MS): Promise<AckResult> {
+    this.notifyPublishers(ev)
     const targets = this.selectTargets()
     if (!targets.length) {
       const message = this.hasConnection() ? 'all relays quarantined' : 'no relay online'
@@ -943,6 +966,7 @@ export class RelayClient {
   }
 
   publish(ev: WireEvent): boolean {
+    this.notifyPublishers(ev)
     const msg = JSON.stringify(['EVENT', toWireEvent(ev)])
     let sent = false
     for (const { url, ws } of this.selectTargets()) {
