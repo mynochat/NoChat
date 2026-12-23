@@ -90,7 +90,8 @@ export async function installPwaAutoUpdate(options: PwaUpdateOptions = {}): Prom
   try {
     const flag = 'nochat:pwa-version-reloaded'
     if (sessionStorage.getItem(flag) !== '1') {
-      const r = await fetch('./version.json', { cache: 'no-store' })
+      // 加随机查询：老 SW 曾把 version.json 写入 precache，普通请求会被旧缓存拦住，永远看不到新版本。
+      const r = await fetch(`./version.json?nochat-check=${Date.now()}`, { cache: 'no-store' })
       if (r.ok) {
         const remote = String((await r.json() as { version?: string }).version || '')
         if (compareVersion(remote, VERSION) > 0) {

@@ -40,6 +40,14 @@ describe('PWA 静默自动更新', () => {
     expect(sw).toContain('return fallbackIndex({ event } as never)')
   })
 
+  it('version.json 不进预缓存，版本检查绕过旧 SW 缓存', () => {
+    const vite = read('vite.config.ts')
+    expect(vite).not.toMatch(/'version\.json'\s*,?/)
+    const updater = read('src/core/pwa-update.ts')
+    expect(updater).toContain('./version.json?nochat-check=')
+    expect(updater).toContain("cache: 'no-store'")
+  })
+
   it('入口启用静默更新，桌面壳仍走原生更新', () => {
     const boot = read('src/bootstrap.ts')
     expect(boot).toContain("import { installPwaAutoUpdate } from './core/pwa-update'")

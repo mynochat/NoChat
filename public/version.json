@@ -1,7 +1,7 @@
 {
-  "version": "0.8.34",
+  "version": "0.8.35",
   "protocol": 1,
-  "notes": "0.8.34：PWA 启动强制版本对齐，清旧缓存并重载，确保手机端扫码登录进入批准页而非旧版纠偏回消息。",
+  "notes": "0.8.35：修复旧 Service Worker 预缓存 version.json 导致手机端卡在旧版、扫码登录回消息页的问题；版本检查绕过旧缓存并强制对齐。",
   "downloads": [
     "https://mynochat.github.io/NoChat/"
   ],

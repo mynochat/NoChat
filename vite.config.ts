@@ -88,8 +88,7 @@ export default defineConfig({
           'assets/update-*.js',
           'nc-logo-vector.svg',
           'nc-touch-180.png',
-          'nc-manifest-v8.webmanifest',
-          'version.json'
+          'nc-manifest-v8.webmanifest'
         ],
         // nochat-seed.html 是离线种子分发文件，不是运行时资源，不进 precache。
         // （此前用 maximumFileSizeToCacheInBytes 提限放它进 precache，injectManifest 后改为直接排除。）
