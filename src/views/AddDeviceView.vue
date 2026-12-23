@@ -440,6 +440,10 @@ function back() {
 }
 
 onMounted(async () => {
+  // 老板要求：PC 端一进扫码页就立刻检查新版本（有就自动静默升级，不等启动定时器）
+  try {
+    (window as unknown as { nochatDesktop?: { checkUpdate?: () => void } }).nochatDesktop?.checkUpdate?.()
+  } catch { /* 非桌面端忽略 */ }
   if (isApprove.value) {
     const id = await getIdentity()
     if (!id) {

@@ -44,6 +44,8 @@ let callActive = false
 let pendingUpdateVersion = ''
 let rebuildTrayMenu = null
 let updateTimers = []
+// 渲染层（扫码页）可主动触发一次立即查更新，不必等定时器
+let triggerUpdateCheck = () => {}
 
 function distRoot() {
   return app.isPackaged
@@ -169,6 +171,9 @@ if (!gotLock) {
   })
 
   // 自动更新静默安装前避开正在通话的时段：由渲染层上报是否在通话/来电中。
+  ipcMain.on('nochat:check-update', () => {
+    try { triggerUpdateCheck() } catch { /* 检查失败静默 */ }
+  })
   ipcMain.on('nochat:call-state', (event, active) => {
     if (win && event.sender === win.webContents) callActive = !!active
   })
@@ -292,6 +297,7 @@ if (!gotLock) {
         .catch(e => appendUpdateLog(`UPDATE_CHECK_FAIL ${e && e.message || e}`))
     }
     // 打开后第一时间查更新（0.8.23：原来等 8 秒太久）。
+    triggerUpdateCheck = check
     const firstCheck = setTimeout(check, 300)
     const pollCheck = setInterval(check, 30 * 60 * 1000)
     // 下载完等空闲自动升级：每 5 秒看一次，不在通话就立刻静默安装（不再要求窗口隐藏）。
