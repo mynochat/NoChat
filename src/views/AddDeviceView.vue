@@ -308,12 +308,12 @@ function onOffer(offer: HandoffOffer): boolean {
  * 给关键步骤加超时（毫秒）：任何一步卡住都返回 undefined，让登录页给出可重试的
  * 失败提示，而不是永远停在“正在同步…”。
  */
-function withTimeout<T>(p: Promise<T>, ms: number): Promise<T | undefined> {
-  return new Promise<T | undefined>(resolve => {
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<{ ok: boolean; value?: T }> {
+  return new Promise<{ ok: boolean; value?: T }>(resolve => {
     let done = false
-    const timer = setTimeout(() => { if (!done) { done = true; resolve(undefined) } }, ms)
-    p.then(v => { if (!done) { done = true; clearTimeout(timer); resolve(v) } },
-           () => { if (!done) { done = true; clearTimeout(timer); resolve(undefined) } })
+    const timer = setTimeout(() => { if (!done) { done = true; resolve({ ok: false }) } }, ms)
+    p.then(v => { if (!done) { done = true; clearTimeout(timer); resolve({ ok: true, value: v }) } },
+           () => { if (!done) { done = true; clearTimeout(timer); resolve({ ok: false }) } })
   })
 }
 
@@ -337,20 +337,20 @@ async function confirmMatch() {
     // 也不能把新设备永远钉在“已完成，正在同步…”（0.8.23 实测：SW ready 无超时会卡死）。
     await withTimeout(mergeDeviceList(offer.meta), 2500)
     const inited = await withTimeout(store.init(), 12000)
-    if (inited === undefined) {
-      // init 超时：本机身份已恢复，重启/重开页面可继续；这里如实提示可重试，不假装成功
+    if (!inited.ok) {
+      diag('INIT_TIMEOUT')
       role.value = 'error'
       msg.value = t('device.claim.restoreFail')
       detail.value = t('device.claim.manualHint')
       return
     }
+    diag('INIT_OK')
     sessionStorage.setItem('nochat_face_bypass', '1')
     store.startListening()
-    // 新设备登录成功立即上线广播：同号其他端（手机）收到 DEVICE_ANNOUNCE 会马上回一份
-    // 全量快照（通讯录 / 群 / 头像昵称 / 设备清单），不必等对方下次上线才同步。
     try { void store.afterLoginSync() } catch { /* noop */ }
     const backup = await withTimeout(store.restoreBackup(), 6000)
-    const n = backup?.contacts ?? (Array.isArray(offer.meta?.deviceList) ? offer.meta.deviceList.length : 0)
+    diag('BACKUP_OK', backup.value ? String(backup.value.contacts) : 'none')
+    const n = backup.value?.contacts ?? (Array.isArray(offer.meta?.deviceList) ? offer.meta.deviceList.length : 0)
     detail.value = n ? t('device.claim.contactsSynced', { n }) : t('device.claim.autoFill')
     sessionStorage.setItem('nochat_pair_notice', detail.value)
     diag('LOGIN_DONE')

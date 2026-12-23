@@ -1,7 +1,7 @@
 {
   "name": "nochat",
   "private": true,
-  "version": "0.8.32",
+  "version": "0.8.33",
   "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
