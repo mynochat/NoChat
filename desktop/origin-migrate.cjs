@@ -95,6 +95,10 @@ function createTempExportServer(port, distRoot, dumpPath, onDone) {
 async function migrateLegacyOriginData(options) {
   const { userDataDir, distRoot, port, ports = LOOPBACK_PORTS, BrowserWindow, preloadPath, onLog = () => {} } = options
   if (!userDataDir || !distRoot || !BrowserWindow) return { migrated: false }
+  // 固定 origin 已经有身份数据 → 已完成迁移，不再每次启动重复导出（幂等）
+  try {
+    if (dirHasIdentity(path.join(userDataDir, 'IndexedDB', originDirName(port)))) return { migrated: false }
+  } catch { /* ignore */ }
   const dumpPath = path.join(userDataDir, '__migrate.json')
   if (fs.existsSync(dumpPath)) { try { fs.rmSync(dumpPath, { force: true }) } catch { /* ignore */ } }
   const candidates = findLegacyOrigins(userDataDir, ports).slice(0, 1)

@@ -413,6 +413,10 @@ onMounted(async () => {
     // 启动硬超时：IndexedDB 在 iOS PWA 冷启偶发阻塞时，不能把用户卡在蓝色启动壳。
     // 先渲染路由（路由本身已用同步身份提示决定入口），慢初始化继续在后台完成。
     const initPromise = store.init()
+    // init 完整结束后若本机有身份，确保补一轮登录后同步（即使超过 1200ms 竞态线才完成）
+    initPromise.then(() => {
+      if (store.myPub && !store.deviceRemoved) { try { store.startListening(); void store.afterLoginSync() } catch { /* noop */ } }
+    }).catch(() => { /* init 失败由 1200ms 竞态兜底 */ })
     await Promise.race([initPromise, new Promise<void>(resolve => setTimeout(resolve, 1200))])
     // V080-pc-01：等路由完成初始导航再判入口，避免冷启动深链被 route.path='/' 竞态覆盖。
     await router.isReady()

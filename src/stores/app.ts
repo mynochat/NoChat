@@ -295,9 +295,10 @@ export const useAppStore = defineStore('app', () => {
       // NC号 v2：号码是身份公钥的密码学指纹，无本地状态，随时确定性重建。
       ncnum.makeNCNumber(myPub.value).then(n => { myNC.value = n })
     }
-    await refresh()
+    try { await refresh() } catch { /* 首轮刷新失败不阻断中继配置与登录后同步 */ }
     if (id) {
-      configureRelay(); announceNCWhenConnected()
+      try { configureRelay() } catch { /* 中继配置失败由 afterLoginSync 重试 */ }
+      announceNCWhenConnected()
       // P2：首启动态拉取签名种子（未配置种子公钥时静默跳过）；新增中继后重配置
       void relaySeed.bootstrapRelaySeed().then(r => { if (r.ok && r.added > 0) configureRelay() }).catch(() => {})
     }
@@ -308,7 +309,7 @@ export const useAppStore = defineStore('app', () => {
       if (await isUserRelayActive()) userRelay.value = userRelayDescriptor()
       deviceRemoved.value = await device.amIRemoved()
       lastSyncAt.value = await db.getLastSyncAt()
-      await refresh()
+      try { await refresh() } catch { /* ignore */ }
     }
     ready.value = true
   }
@@ -343,25 +344,29 @@ export const useAppStore = defineStore('app', () => {
   /** 镜像侧体检：≥3 入口、≥2 境内可达。 */
   function mirrorGaps() { return mirrorPoolGap() }
 
+  /** 非关键子项容错：任意一项（遇见/翻译/推送等）异常不得中断 refresh 与后续 configureRelay。 */
+  async function safeGet<T>(fn: () => Promise<T>, fallback: T): Promise<T> {
+    try { return await fn() } catch { return fallback }
+  }
   async function refresh() {
-    contactList.value = await db.listContacts()
-    groupList.value = await db.listGroups()
-    requests.value = await db.listRequests()
-    intros.value = await introSvc.listIntros()
-    deviceList.value = await device.pairedDevices()
+    contactList.value = await safeGet(() => db.listContacts(), contactList.value || [])
+    groupList.value = await safeGet(() => db.listGroups(), groupList.value || [])
+    requests.value = await safeGet(() => db.listRequests(), requests.value || [])
+    intros.value = await safeGet(() => introSvc.listIntros(), intros.value || [])
+    deviceList.value = await safeGet(() => device.pairedDevices(), deviceList.value || [])
     try { await meetSvc.pruneExpired() } catch { /* 生命周期清理失败不阻断主流程 */ }
-    meetArea.value = await meetSvc.getMeetArea()
-    const mid = await meetSvc.getMeetIdentity()
+    meetArea.value = await safeGet(() => meetSvc.getMeetArea(), meetArea.value || '')
+    const mid = await safeGet(() => meetSvc.getMeetIdentity(), null as { edPubHex?: string } | null)
     meetTempPub.value = mid?.edPubHex || ''
-    meetStatus.value = await meetSvc.getMeetStatus()
-    meetBadge.value = meetStatus.value.badge
-    meetHellos.value = await meetSvc.listMeetHellos()
-    meetChats.value = await meetSvc.listMeetChats()
-    meetCards.value = meetArea.value ? await meetSvc.listAreaCards(meetArea.value) : []
-    pushEnabled.value = await pushSvc.isPushEnabled()
-    seenRequestsAt.value = (await db.getKV<number>('seen-requests-at')) || 0
-    seenIntrosAt.value = (await db.getKV<number>('seen-intros-at')) || 0
-    introsRead.value = (await db.getKV<string[]>('intros-read')) || []
+    const st = await safeGet(() => meetSvc.getMeetStatus(), null as { badge?: { hellos: number; chats: number; total: number } } | null)
+    if (st) { meetStatus.value = st as typeof meetStatus.value; meetBadge.value = st.badge || meetBadge.value }
+    meetHellos.value = await safeGet(() => meetSvc.listMeetHellos(), meetHellos.value || [])
+    meetChats.value = await safeGet(() => meetSvc.listMeetChats(), meetChats.value || [])
+    meetCards.value = meetArea.value ? await safeGet(() => meetSvc.listAreaCards(meetArea.value), meetCards.value || []) : []
+    pushEnabled.value = await safeGet(() => pushSvc.isPushEnabled(), false)
+    seenRequestsAt.value = (await safeGet(() => db.getKV<number>('seen-requests-at'), 0)) || 0
+    seenIntrosAt.value = (await safeGet(() => db.getKV<number>('seen-intros-at'), 0)) || 0
+    introsRead.value = (await safeGet(() => db.getKV<string[]>('intros-read'), [])) || []
   }
 
   async function loadMessages(convId: string) {
