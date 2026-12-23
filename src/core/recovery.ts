@@ -6,14 +6,15 @@
 //
 // 删除铁律：本模块不提供任何删除 API；所有合并只 put，从不 del/clear。
 import {
-  getIdentity, getProfile, putContact, putGroup,
-  listContacts, listGroups, getSyncRev, setSyncRev
+  getIdentity, getProfile, putProfile, putContact, putGroup,
+  listContacts, listGroups, getSyncRev, setSyncRev, getKV, setKV
 } from './db'
+import { saveMyProfileSnapshot } from './profile-cache'
 import type { StoredIdentity } from './db'
 import { deriveIdentity, encryptFor, decryptFrom, sha256Hex } from './crypto'
 import { phraseToBytes } from './mnemonic'
 import { buildSignedEvent, verifyEvent } from './events'
-import type { WireEvent, Contact, Group, Message } from './types'
+import type { WireEvent, Contact, Group, Message, Profile } from './types'
 import {
   DIST_EVENT_KIND, HANDOFF_FALLBACK_MS, RECOVER_BROADCAST_DELAYS_MS, RECOVER_CONVERGE_MS,
   RECOVER_RATE_LIMIT_SHORT_MS, RECOVER_RATE_LIMIT_SHORT_MAX, RECOVER_RATE_LIMIT_LONG_MS,
@@ -68,6 +69,8 @@ export interface BackupPayload {
   contacts: Contact[]
   groups: Group[]
   messages?: Message[]
+  profile?: Profile
+  circleCover?: string
   ts: number
 }
 
@@ -386,8 +389,15 @@ export async function applyBackupPayload(payload: BackupPayload): Promise<{ cont
     await setSyncRev(`group:${entry.id}`, rev)
     haveG.add(entry.id); g++
   }
-  // 裁决①：找回只恢复身份与关系（联系人/群），历史消息一律不合并；旧 v2 包里的 messages 字段直接忽略。
-
+  // 本人资料与圈子封面也随备份恢复（加密载荷，只有本人能解）；历史消息一律不合并。
+  if (payload.profile && payload.profile.pubkey) {
+    await putProfile(payload.profile)
+    await saveMyProfileSnapshot({ displayName: payload.profile.displayName, avatar: payload.profile.avatar, bio: payload.profile.bio })
+  }
+  if (typeof payload.circleCover === 'string' && payload.circleCover.startsWith('data:image/')) {
+    const cur = await getKV<string>('circle-cover').catch(() => '')
+    if (cur !== payload.circleCover) await setKV('circle-cover', payload.circleCover)
+  }
   return { contacts: c, groups: g, messages: m }
 }
 

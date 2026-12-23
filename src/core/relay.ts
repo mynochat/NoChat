@@ -763,12 +763,20 @@ export class RelayClient {
   }
 
   // 请求历史备份：用一个很早的 since 重新发 REQ，只取发给我的事件（含 BACKUP）。
-  requestBackfill(since: number) {
+  requestBackfill(since: number, opts?: { kinds?: number[]; limit?: number }) {
     const recipients = [this.myPub].filter(Boolean)
     const filters: any[] = []
-    if (recipients.length) filters.push({ [tagFilter(TAGS.recipient)]: recipients, since })
-    filters.push({ kinds: [EVENT_KIND.GROUP, EVENT_KIND.GROUP_META, EVENT_KIND.GROUP_NICK, EVENT_KIND.GROUP_DISMISS, EVENT_KIND.GROUP_JOIN_REQUEST, EVENT_KIND.GROUP_JOIN_DECIDE], since })
-    if (this.authors.length) filters.push({ authors: this.authors, kinds: [EVENT_KIND.PROFILE], since })
+    if (opts?.kinds) {
+      // 定向补拉（如只取 BACKUP）：必须带 limit，避免把历史 SELF_SYNC 快照全量灌回来
+      const f: any = { kinds: opts.kinds, since }
+      if (recipients.length) f[tagFilter(TAGS.recipient)] = recipients
+      if (opts.limit) f.limit = opts.limit
+      filters.push(f)
+    } else {
+      if (recipients.length) filters.push({ [tagFilter(TAGS.recipient)]: recipients, since })
+      filters.push({ kinds: [EVENT_KIND.GROUP, EVENT_KIND.GROUP_META, EVENT_KIND.GROUP_NICK, EVENT_KIND.GROUP_DISMISS, EVENT_KIND.GROUP_JOIN_REQUEST, EVENT_KIND.GROUP_JOIN_DECIDE], since })
+      if (this.authors.length) filters.push({ authors: this.authors, kinds: [EVENT_KIND.PROFILE], since })
+    }
     const req = JSON.stringify(['REQ', 'nochat-backfill', ...filters])
     for (const ws of this.sockets.values()) {
       if (ws.readyState === WebSocket.OPEN) ws.send(req)

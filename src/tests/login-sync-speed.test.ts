@@ -66,6 +66,7 @@ const mocks = vi.hoisted(() => ({
   requestBackfill: vi.fn(),
   handlers: [] as Array<(ev: any) => void>,
   decryptFrom: vi.fn(async () => JSON.stringify({ v: 1, contacts: [{ pubkey: 'c1', addedAt: 1 }], groups: [], ts: 5 })),
+  applyBackupPayload: vi.fn(async () => ({ contacts: 1, groups: 0, messages: 0 })),
   putContact: vi.fn(async () => {}),
   clearMessages: vi.fn(async () => {}),
   clearContacts: vi.fn(async () => {}),
@@ -89,7 +90,7 @@ vi.mock('../core/db', () => ({
   clearContacts: mocks.clearContacts, clearGroups: mocks.clearGroups, clearMessages: mocks.clearMessages,
 }))
 vi.mock('../core/crypto', () => ({ encryptFor: vi.fn(), decryptFrom: mocks.decryptFrom }))
-vi.mock('../core/recovery', () => ({ applyBackupPayload: vi.fn(), cloudConsentPrompt: vi.fn() }))
+vi.mock('../core/recovery', () => ({ applyBackupPayload: mocks.applyBackupPayload, cloudConsentPrompt: vi.fn() }))
 
 describe('restoreBackupFromRelay 行为', () => {
   beforeEach(() => {
@@ -104,12 +105,12 @@ describe('restoreBackupFromRelay 行为', () => {
     const p = restoreBackupFromRelay()
     // 等 requestBackfill 发出后，模拟中继推送 BACKUP 事件
     await new Promise(r => setTimeout(r, 80))
-    expect(mocks.requestBackfill).toHaveBeenCalledWith(0)
+    expect(mocks.requestBackfill).toHaveBeenCalledWith(0, { kinds: [EVENT_KIND.BACKUP], limit: 20 })
     expect(mocks.handlers.length).toBeGreaterThan(0)
     mocks.handlers[0]({ kind: EVENT_KIND.BACKUP, pub: 'me', content: 'cipher' })
     const res = await p
     expect(res).toEqual({ contacts: 1, groups: 0, messages: 0 })
-    expect(mocks.putContact).toHaveBeenCalled()
+    expect(mocks.applyBackupPayload).toHaveBeenCalled()
   })
 
   it('中继未连接：不发空请求，直接返回 null（用假时钟跳过 4s 等待）', async () => {

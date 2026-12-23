@@ -497,7 +497,7 @@ export const useAppStore = defineStore('app', () => {
         if (ev.pub !== myPub.value) return
         const packet = await sync.openSelfSync(ev)
         if (packet && packet.op !== 'msg' && packet.op !== 'note') {
-          diag('SYNC_RECV', String(packet.op), String(ev.pub || '').slice(0, 8), String(packet.rev || ''))
+          diag('SYNC_RECV', String(packet.op), String(ev.pub || '').slice(0, 8), String(packet.rev || ''), 'dev=' + String((packet as { device?: string }).device || '').slice(0, 8))
         }
         if (packet) {
           if (packet.op === 'msg' || packet.op === 'note') {
@@ -767,6 +767,7 @@ export const useAppStore = defineStore('app', () => {
         // 20 秒内重复广播 + 拉备份，拿到通讯录/群/头像昵称任一项立刻收尾；
         // 后续 pump 仍会在本机为空时继续重播，保证手机上线后一定能补齐。
         const deadline = Date.now() + 20000
+        let backupTried = false
         do {
           const up = await waitRelayUp(3000)
           diag('SYNC_RELAY_UP', up ? 'ok' : 'wait', `attempt=${loginSyncAnnounced ? 'repeat' : 'first'}`)
@@ -780,10 +781,13 @@ export const useAppStore = defineStore('app', () => {
             loginSyncAnnounced = false
             diag('SYNC_ANNOUNCE_ERR', e instanceof Error ? e.message : String(e))
           }
-          try {
-            const b = await restoreBackup()
-            diag('SYNC_BACKUP', b ? `contacts=${b.contacts} groups=${b.groups}` : 'none')
-          } catch (e) { diag('SYNC_BACKUP_ERR', e instanceof Error ? e.message : String(e)) }
+          if (!backupTried) {
+            backupTried = true
+            try {
+              const b = await restoreBackup()
+              diag('SYNC_BACKUP', b ? `contacts=${b.contacts} groups=${b.groups}` : 'none')
+            } catch (e) { diag('SYNC_BACKUP_ERR', e instanceof Error ? e.message : String(e)) }
+          }
           await refresh()
           const prof = await readMyProfileSnapshot().catch(() => null)
           diag('SYNC_STATE', `contacts=${contactList.value.length} groups=${groupList.value.length} profile=${prof?.displayName || prof?.avatar ? 'yes' : 'no'}`)
