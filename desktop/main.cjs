@@ -4,6 +4,7 @@
 // - 关窗隐藏到托盘，保持页面与 WebSocket 在线；托盘可恢复、开机自启或真正退出
 const { app, BrowserWindow, Tray, Menu, nativeImage, shell, ipcMain, Notification, desktopCapturer, screen, clipboard, globalShortcut } = require('electron')
 const { autoUpdater } = require('electron-updater')
+const { LOOPBACK_PORTS, FIXED_LOOPBACK_PORT, migrateLegacyOriginData } = require('./origin-migrate.cjs')
 const path = require('node:path')
 const fs = require('node:fs')
 const http = require('node:http')
@@ -81,11 +82,29 @@ function startLocalServer() {
         res.writeHead(500); res.end(String(e && e.message || e))
       }
     })
-    localServer.once('error', reject)
-    localServer.listen(0, '127.0.0.1', () => {
-      const addr = localServer.address()
-      resolve(`http://127.0.0.1:${addr.port}/`)
-    })
+    // 固定回环端口（0.8.24）：origin 稳定 → IndexedDB/localStorage/SW/Web Push 跨重启不丢。
+    // 早期 listen(0) 每次随机端口会让所有用户“重启即空库/重新登录”。
+    let idx = 0
+    const tryListen = () => {
+      if (idx >= LOOPBACK_PORTS.length) { reject(new Error('loopback ports unavailable')); return }
+      const port = LOOPBACK_PORTS[idx++]
+      const onErr = (e) => {
+        try { localServer.removeListener('error', onErr) } catch { /* ignore */ }
+        if (e && (e.code === 'EADDRINUSE' || e.code === 'EACCES')) { tryListen(); return }
+        reject(e)
+      }
+      localServer.once('error', onErr)
+      localServer.listen(port, '127.0.0.1', () => {
+        try { localServer.removeListener('error', onErr) } catch { /* ignore */ }
+        // 老用户从随机端口版升级上来：自动把最近一次含身份的数据迁到固定端口 origin
+        try {
+          const r = migrateLegacyOriginData({ userDataDir: app.getPath('userData'), port })
+          if (r && r.migrated) appendUpdateLog(`ORIGIN_MIGRATED ${r.from} -> ${r.to}`)
+        } catch (e) { appendUpdateLog(`ORIGIN_MIGRATE_FAIL ${e && e.message || e}`) }
+        resolve(`http://127.0.0.1:${port}/`)
+      })
+    }
+    tryListen()
   })
 }
 
