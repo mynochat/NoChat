@@ -1,8 +1,8 @@
-version: 0.8.35
+version: 0.8.36
 files:
   - url: https://gitee.com/dkj8/nochat-app/releases/download/v0.8.36/NoChat-0.8.36-Setup-x64.exe
-    sha512: CzfmGpbZT/lyd+s2GWxH/QlbjkHZfLche21PLm6TKcJyKEjd5Yc4K8vAi198atvWug++9NqqWXaslrUn2yX1iA==
-    size: 84240835
+    sha512: IJR3/73TPw6Brbzh9rdRTLqqm3/k5rg90L33eq/SwVrNzM5KrkpSWYHGv+FFClaa9tKJ80eFzdhwz/3HjQKfRw==
+    size: 84241248
 path: https://gitee.com/dkj8/nochat-app/releases/download/v0.8.36/NoChat-0.8.36-Setup-x64.exe
-sha512: CzfmGpbZT/lyd+s2GWxH/QlbjkHZfLche21PLm6TKcJyKEjd5Yc4K8vAi198atvWug++9NqqWXaslrUn2yX1iA==
-releaseDate: '2026-12-23T06:21:51.958Z'
+sha512: IJR3/73TPw6Brbzh9rdRTLqqm3/k5rg90L33eq/SwVrNzM5KrkpSWYHGv+FFClaa9tKJ80eFzdhwz/3HjQKfRw==
+releaseDate: '2026-12-23T06:52:00.764Z'
