@@ -31,7 +31,7 @@ describe('桌面端固定回环端口（0.8.24 根因）', () => {
     expect(main).not.toContain('localServer.listen(0')
     expect(main).toContain('localServer.listen(port')
     expect(main).toContain('migrateLegacyOriginData')
-    expect(main).toContain('DIST_ROOT')
+    expect(main).toContain('distRoot()')
     expect(main).toContain('origin-migrate.cjs')
   })
 

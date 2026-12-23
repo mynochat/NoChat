@@ -5,7 +5,6 @@
 const { app, BrowserWindow, Tray, Menu, nativeImage, shell, ipcMain, Notification, desktopCapturer, screen, clipboard, globalShortcut } = require('electron')
 const { autoUpdater } = require('electron-updater')
 const { LOOPBACK_PORTS, FIXED_LOOPBACK_PORT, migrateLegacyOriginData } = require('./origin-migrate.cjs')
-const DIST_ROOT = path.resolve(__dirname, '..', 'dist')
 const path = require('node:path')
 const fs = require('node:fs')
 const http = require('node:http')
@@ -64,6 +63,16 @@ function startLocalServer() {
     localServer = http.createServer((req, res) => {
       try {
         const pathname = decodeURIComponent(new URL(req.url || '/', 'http://127.0.0.1').pathname)
+        const dumpPath = path.join(app.getPath('userData'), '__migrate.json')
+        if (pathname === '/__migrate.json') {
+          if (!fs.existsSync(dumpPath)) { res.writeHead(404); res.end('not found'); return }
+          res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+          fs.createReadStream(dumpPath).pipe(res); return
+        }
+        if (pathname === '/__migrate-done' && req.method === 'POST') {
+          try { fs.rmSync(dumpPath, { force: true }) } catch { /* ignore */ }
+          res.writeHead(200); res.end('ok'); return
+        }
         const rel = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '')
         const target = path.resolve(root, rel)
         if (target !== root && !target.startsWith(root + path.sep)) {
@@ -386,7 +395,7 @@ if (!gotLock) {
         try {
           await migrateLegacyOriginData({
             userDataDir: app.getPath('userData'),
-            distRoot: DIST_ROOT,
+            distRoot: distRoot(),
             port: new URL(origin).port,
             ports: LOOPBACK_PORTS,
             BrowserWindow,

@@ -95,15 +95,15 @@ function createTempExportServer(port, distRoot, dumpPath, onDone) {
 async function migrateLegacyOriginData(options) {
   const { userDataDir, distRoot, port, ports = LOOPBACK_PORTS, BrowserWindow, preloadPath, onLog = () => {} } = options
   if (!userDataDir || !distRoot || !BrowserWindow) return { migrated: false }
-  const dumpPath = path.join(distRoot, '__migrate.json')
+  const dumpPath = path.join(userDataDir, '__migrate.json')
   if (fs.existsSync(dumpPath)) { try { fs.rmSync(dumpPath, { force: true }) } catch { /* ignore */ } }
-  const candidates = findLegacyOrigins(userDataDir, ports)
+  const candidates = findLegacyOrigins(userDataDir, ports).slice(0, 1)
   for (const cand of candidates) {
     let server = null
     let win = null
     let done = false
     const waitExport = new Promise(resolve => {
-      const timer = setTimeout(() => { done = true; resolve(false) }, 15000)
+      const timer = setTimeout(() => { done = true; resolve(false) }, 8000)
       const finish = () => { if (done) return; done = true; clearTimeout(timer); resolve(true) }
       createTempExportServer(cand.port, distRoot, dumpPath, finish)
         .then(s => { server = s; return true })
