@@ -79,6 +79,9 @@ export function activateWaitingWorker(
 
 /** 注册 Service Worker 并开启静默更新循环。失败静默返回 null。 */
 export async function installPwaAutoUpdate(options: PwaUpdateOptions = {}): Promise<PwaUpdateHandle | null> {
+  // 桌面安装版由 electron-updater 静默升级；SW 自动 reload 会在扫码登录 RESTORE_OK 后掐断流程（0.8.32 实测）
+  if (typeof window !== 'undefined'
+    && (window as unknown as { nochatDesktop?: { isDesktop?: boolean } }).nochatDesktop?.isDesktop) return null
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return null
   const sw = navigator.serviceWorker
   if (!sw || typeof sw.register !== 'function') return null

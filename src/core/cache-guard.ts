@@ -77,6 +77,7 @@ export async function runCacheGuard(): Promise<void> {
 /** 是否运行在「装到桌面」的独立窗口里（PWA standalone / iOS 主屏图标）。 */
 export function isStandaloneDisplay(): boolean {
   if (typeof window === 'undefined' || typeof navigator === 'undefined') return false
+  if ((window as unknown as { nochatDesktop?: { isDesktop?: boolean } }).nochatDesktop?.isDesktop) return true
   try {
     if (typeof window.matchMedia === 'function') {
       if (window.matchMedia('(display-mode: standalone)').matches) return true
