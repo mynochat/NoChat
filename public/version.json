@@ -1,7 +1,7 @@
 {
-  "version": "0.8.30",
+  "version": "0.8.31",
   "protocol": 1,
-  "notes": "0.8.30：桌面端版本升级自动清旧 Service Worker/CacheStorage，保证新版代码生效；登录链路诊断日志。",
+  "notes": "0.8.31：身份交接同时按 #p 与 kinds 订阅（防中继不给 #p 建索引丢事件，仍按会话标签+解密+核验码严格校验）；系统相机扫登录码不再踢到安装页。",
   "downloads": [
     "https://mynochat.github.io/NoChat/"
   ],

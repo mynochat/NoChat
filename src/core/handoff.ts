@@ -380,7 +380,7 @@ export function waitForHandoffOffer(
 
   const off = relay.onEvent(async (ev: WireEvent) => {
     if (done || ev.kind !== EVENT_KIND.IDENTITY_HANDOFF) return
-    diag('HANDOFF_EVENT', ev.id?.slice(0, 8))
+    diag('HANDOFF_EVENT', ev.id?.slice(0, 8), ev.tags.find(t => t[0] === TAGS.claim)?.[1]?.slice(0, 8) || 'no-claim')
     if (!ev.tags.some(t => t[0] === TAGS.claim && t[1] === sessionId)) return
     let offer: HandoffOffer | null = null
     try { offer = await openOffer(ev, xSeed); diag('OFFER_DECRYPT', offer ? 'ok' : 'null') } catch (e) { diag('OFFER_DECRYPT_ERR', String(e)); return }
@@ -403,7 +403,11 @@ export function waitForHandoffOffer(
   const subId = `nochat-claim-${sessionId.slice(0, 8)}`
   const since = Math.floor(Date.now() / 1000) - 300
   diag('WAIT_START', subId, xPubHex.slice(0, 8))
-  const sendReq = () => relay.openTaggedSubscription(TAGS.recipient, xPubHex, subId, since)
+  const kindSubId = subId + '-kind'
+  const sendReq = () => {
+    relay.openTaggedSubscription(TAGS.recipient, xPubHex, subId, since)
+    relay.openKindSubscription([EVENT_KIND.IDENTITY_HANDOFF], kindSubId, since)
+  }
   sendReq()
   const reqRetry = setInterval(sendReq, 1500)
 

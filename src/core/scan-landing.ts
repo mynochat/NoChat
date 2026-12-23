@@ -72,9 +72,11 @@ export function scanLandingRedirect(input: ScanLandingInput): ScanLandingResult 
   // 有身份：不重定向，落地页自己处理（批准登录 / 发好友请求）
   if (hasIdentity) return { redirect: null, kind: isLoginClaim ? 'login' : 'friend' }
 
-  // 无身份：未安装 → 安装引导页（保留原 query）；已装但没登录 → 留在原页走创建身份/输入身份引导
-  if (installed) return { redirect: null, kind: isLoginClaim ? 'login' : 'friend' }
-  const target = isLoginClaim ? '/install?mode=desktop&guide=1&from=pair' : '/install?mode=desktop&guide=1&from=friend'
+  // 登录码：绝不跳安装页——系统相机扫开时留在 /add-device 显示「请在 NoChat 内扫一扫」或输入身份码登录
+  if (isLoginClaim) return { redirect: null, kind: 'login' }
+  // 好友码无身份且未安装 → 安装引导页（保留参数）；已装但没登录 → 留在原页走创建/输入身份引导
+  if (installed) return { redirect: null, kind: 'friend' }
+  const target = '/install?mode=desktop&guide=1&from=friend'
   const qs = serializeQuery(query)
-  return { redirect: qs ? `${target}&${qs}` : target, kind: isLoginClaim ? 'login' : 'friend' }
+  return { redirect: qs ? `${target}&${qs}` : target, kind: 'friend' }
 }

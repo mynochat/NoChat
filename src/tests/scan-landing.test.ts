@@ -24,12 +24,9 @@ describe('scanLandingRedirect 矩阵', () => {
     expect(r2).toEqual({ redirect: null, kind: 'login' })
   })
 
-  it('登录码 × 无身份 × 未安装 → /install 保留 s&x（系统相机扫 PC 码的典型场景）', () => {
+  it('登录码 × 无身份 × 未安装 → 不跳安装页，留在批准/引导页（系统相机扫 PC 码也不丢）', () => {
     const r = scanLandingRedirect({ path: '/add-device', query: LOGIN_QUERY, hasIdentity: false, installed: false })
-    expect(r.redirect).toBeTruthy()
-    expect(r.redirect!.startsWith('/install?mode=desktop&guide=1&from=pair&')).toBe(true)
-    expect(r.redirect).toContain('s=' + 'a'.repeat(32))
-    expect(r.redirect).toContain('x=' + 'x'.repeat(24))
+    expect(r.redirect).toBeNull()
     expect(r.kind).toBe('login')
   })
 

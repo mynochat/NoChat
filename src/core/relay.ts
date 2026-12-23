@@ -709,6 +709,11 @@ export class RelayClient {
 
   // 按标签打开一个持续订阅（如新设备等待身份交接：#claim=sessionId）。
   // 与 queryOnce 不同：不自动超时关闭，调用方用 closeSubscription 主动关。
+  /** 按事件类型订阅（NIP-01 必索引 kinds）：交接等事件在 #p 不被中继索引时的兜底通道。 */
+  openKindSubscription(kinds: number[], subId: string, sinceSec: number) {
+    const req = JSON.stringify(['REQ', subId, { kinds, since: sinceSec }])
+    for (const ws of this.sockets.values()) if (ws.readyState === WebSocket.OPEN) ws.send(req)
+  }
   openTaggedSubscription(tag: string, value: string, subId: string, sinceSec: number) {
     const req = JSON.stringify(['REQ', subId, { [`#${tag}`]: [value], since: sinceSec }])
     for (const ws of this.sockets.values()) if (ws.readyState === WebSocket.OPEN) ws.send(req)
