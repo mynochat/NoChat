@@ -1,7 +1,7 @@
 {
-  "version": "0.8.25",
+  "version": "0.8.26",
   "protocol": 1,
-  "notes": "0.8.25：桌面端固定回环端口 + 老用户数据正统迁移（老 origin 隐藏窗口导出 → 新 origin 导入 IndexedDB，所有老用户升级后登录态/通讯录不丢）。",
+  "notes": "0.8.26：桌面端固定回环端口 + 老数据迁移加固（迁移完成后挂载、单表失败不阻断、清理迁移文件）；解决重启/升级/重装后登录态丢失（所有用户）。",
   "downloads": [
     "https://mynochat.github.io/NoChat/"
   ],
