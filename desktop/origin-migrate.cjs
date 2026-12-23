@@ -1,18 +1,17 @@
 // 固定回环端口 + 老数据迁移（0.8.24）
-// 背景：旧桌面壳用 localServer.listen(0) 随机端口加载页面；Chromium 的 IndexedDB / localStorage /
-// Service Worker / Web Push 全按 origin（scheme+host+port）隔离 → 每次重启都是全新空库，
-// 扫码登录恢复的身份写进上一次端口，重启就丢（所有桌面用户都会中招）。
-// 现改为固定端口 51845（备选 51846/51847），并在首次启动时把最近一次含身份的老 origin 库迁过来。
+// Chromium 的 IndexedDB/localStorage/SW/Web Push 全按 origin（scheme+host+port）隔离。
+// 旧桌面壳 localServer.listen(0) 每次随机端口 → 每次重启都是空库（所有用户都会丢登录态）。
+// 现固定端口 51845（备选 51846/51847）；老用户升级时通过「老 origin 隐藏窗口导出 → 新 origin 导入」
+// 的正统 IndexedDB API 迁移，不直接拷贝 LevelDB 文件（后者会丢数据）。
 const fs = require('fs')
 const path = require('path')
+const http = require('http')
 
 const LOOPBACK_PORTS = [51845, 51846, 51847]
 const FIXED_LOOPBACK_PORT = LOOPBACK_PORTS[0]
 const ORIGIN_RE = /^http_127\.0\.0\.1_(\d+)\.indexeddb\.leveldb$/i
 
-function originDirName(port) {
-  return `http_127.0.0.1_${port}.indexeddb.leveldb`
-}
+function originDirName(port) { return `http_127.0.0.1_${port}.indexeddb.leveldb` }
 
 function dirHasIdentity(full) {
   try {
@@ -21,67 +20,116 @@ function dirHasIdentity(full) {
       try {
         const st = fs.statSync(fp)
         if (!st.isFile()) continue
-        const buf = fs.readFileSync(fp)
-        // IndexedDB kv 里的身份记录含 seedHex 字段键名
-        if (buf.includes(Buffer.from('seedHex'))) return true
-      } catch { /* 单文件读失败继续 */ }
+        if (fs.readFileSync(fp).includes(Buffer.from('seedHex'))) return true
+      } catch { /* ignore */ }
     }
-  } catch { /* 目录读失败 */ }
+  } catch { /* ignore */ }
   return false
 }
 
 function dirMtime(full) {
   let m = 0
-  try {
-    for (const f of fs.readdirSync(full)) {
-      try { m = Math.max(m, fs.statSync(path.join(full, f)).mtimeMs) } catch { /* ignore */ }
-    }
-  } catch { /* ignore */ }
+  try { for (const f of fs.readdirSync(full)) { try { m = Math.max(m, fs.statSync(path.join(full, f)).mtimeMs) } catch { /* ignore */ } } } catch { /* ignore */ }
   return m
 }
 
-/**
- * 把最近一次含「身份」的老随机端口 IndexedDB 库迁到固定端口 origin 下。
- * 只在目标库不存在时执行（幂等、不覆盖新数据）。
- * @returns {{ migrated: boolean, from?: string, to?: string }}
- */
-function migrateLegacyOriginData(options = {}) {
-  const userDataDir = options.userDataDir
-  const port = options.port || FIXED_LOOPBACK_PORT
-  const ports = options.ports || LOOPBACK_PORTS
-  if (!userDataDir) return { migrated: false }
+/** 找出含身份的老随机端口 origin（按最近修改倒序），幂等纯函数。 */
+function findLegacyOrigins(userDataDir, ports = LOOPBACK_PORTS) {
+  if (!userDataDir) return []
   const idbRoot = path.join(userDataDir, 'IndexedDB')
-  const targetName = originDirName(port)
-  const targetDir = path.join(idbRoot, targetName)
-  if (fs.existsSync(targetDir)) return { migrated: false, to: targetName }
-  if (!fs.existsSync(idbRoot)) return { migrated: false }
+  if (!fs.existsSync(idbRoot)) return []
   const fixedNames = new Set(ports.map(originDirName))
-  const candidates = []
+  const out = []
   for (const name of fs.readdirSync(idbRoot)) {
-    if (!ORIGIN_RE.test(name) || fixedNames.has(name)) continue
+    const m = ORIGIN_RE.exec(name)
+    if (!m || fixedNames.has(name)) continue
     const full = path.join(idbRoot, name)
     try { if (!fs.statSync(full).isDirectory()) continue } catch { continue }
     if (!dirHasIdentity(full)) continue
-    candidates.push({ name, full, mtime: dirMtime(full) })
+    out.push({ name, port: Number(m[1]), full, mtime: dirMtime(full) })
   }
-  if (!candidates.length) return { migrated: false }
-  candidates.sort((a, b) => b.mtime - a.mtime)
-  const best = candidates[0]
-  fs.mkdirSync(targetDir, { recursive: true })
-  for (const f of fs.readdirSync(best.full)) {
-    const src = path.join(best.full, f)
-    try { if (fs.statSync(src).isFile()) fs.copyFileSync(src, path.join(targetDir, f)) } catch { /* ignore */ }
-  }
-  const legacyBlob = best.full.replace(/\.leveldb$/, '.blob')
-  const targetBlob = targetDir.replace(/\.leveldb$/, '.blob')
-  if (fs.existsSync(legacyBlob) && !fs.existsSync(targetBlob)) {
-    fs.mkdirSync(targetBlob, { recursive: true })
-    for (const f of fs.readdirSync(legacyBlob)) {
-      const src = path.join(legacyBlob, f)
-      try { if (fs.statSync(src).isFile()) fs.copyFileSync(src, path.join(targetBlob, f)) } catch { /* ignore */ }
-    }
-  }
-  return { migrated: true, from: best.name, to: targetName }
+  out.sort((a, b) => b.mtime - a.mtime)
+  return out
 }
 
-module.exports = { LOOPBACK_PORTS, FIXED_LOOPBACK_PORT, originDirName, migrateLegacyOriginData }
+function createTempExportServer(port, distRoot, dumpPath, onDone) {
+  return new Promise((resolve, reject) => {
+    const server = http.createServer((req, res) => {
+      if (req.method === 'POST' && (req.url === '/__migrate-export' || req.url === '/__migrate-done')) {
+        const chunks = []
+        req.on('data', c => chunks.push(c))
+        req.on('end', () => {
+          try {
+            if (req.url === '/__migrate-export') {
+              const body = Buffer.concat(chunks)
+              fs.writeFileSync(dumpPath, body)
+              res.writeHead(200); res.end('ok')
+            } else {
+              try { fs.rmSync(dumpPath, { force: true }) } catch { /* ignore */ }
+              res.writeHead(200); res.end('ok')
+            }
+            onDone()
+          } catch (e) { res.writeHead(500); res.end(String(e)) }
+        })
+        return
+      }
+      const pathname = decodeURIComponent(new URL(req.url || '/', 'http://127.0.0.1').pathname)
+      const rel = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '')
+      const target = path.resolve(distRoot, rel)
+      if (target !== distRoot && !target.startsWith(distRoot + path.sep)) { res.writeHead(403); res.end('forbidden'); return }
+      if (!fs.existsSync(target) || fs.statSync(target).isDirectory()) { res.writeHead(404); res.end('not found'); return }
+      const ext = path.extname(target).toLowerCase()
+      const mime = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' }[ext] || 'application/octet-stream'
+      res.writeHead(200, { 'Content-Type': mime, 'Cache-Control': 'no-store' })
+      fs.createReadStream(target).pipe(res)
+    })
+    server.once('error', reject)
+    server.listen(port, '127.0.0.1', () => resolve(server))
+  })
+}
+
+/**
+ * 通过老 origin 的隐藏窗口，用 IndexedDB API 导出数据到 __migrate.json。
+ * 主窗口随后在固定 origin 启动，由 src/core/origin-migration.ts 导入并调用 /__migrate-done 清理。
+ */
+async function migrateLegacyOriginData(options) {
+  const { userDataDir, distRoot, port, ports = LOOPBACK_PORTS, BrowserWindow, preloadPath, onLog = () => {} } = options
+  if (!userDataDir || !distRoot || !BrowserWindow) return { migrated: false }
+  const dumpPath = path.join(distRoot, '__migrate.json')
+  if (fs.existsSync(dumpPath)) { try { fs.rmSync(dumpPath, { force: true }) } catch { /* ignore */ } }
+  const candidates = findLegacyOrigins(userDataDir, ports)
+  for (const cand of candidates) {
+    let server = null
+    let win = null
+    let done = false
+    const waitExport = new Promise(resolve => {
+      const timer = setTimeout(() => { done = true; resolve(false) }, 15000)
+      const finish = () => { if (done) return; done = true; clearTimeout(timer); resolve(true) }
+      createTempExportServer(cand.port, distRoot, dumpPath, finish)
+        .then(s => { server = s; return true })
+        .catch(() => { finish(); return false })
+        .then(ok => {
+          if (!ok || done) return
+          win = new BrowserWindow({
+            show: false, width: 400, height: 300,
+            webPreferences: { preload: preloadPath, contextIsolation: true, nodeIntegration: false, sandbox: true }
+          })
+          win.loadURL(`http://127.0.0.1:${cand.port}/?migrate=export`).catch(() => { finish() })
+          win.on('closed', () => { win = null; finish() })
+        })
+    })
+    const ok = await waitExport
+    try { if (win && !win.isDestroyed()) win.destroy() } catch { /* ignore */ }
+    try { if (server) server.close() } catch { /* ignore */ }
+    if (ok && fs.existsSync(dumpPath) && fs.statSync(dumpPath).size > 64) {
+      onLog(`ORIGIN_MIGRATED ${cand.name} -> http_127.0.0.1_${port}`)
+      return { migrated: true, from: cand.name, to: originDirName(port) }
+    }
+  }
+  return { migrated: false }
+}
+
+module.exports = {
+  LOOPBACK_PORTS, FIXED_LOOPBACK_PORT, originDirName,
+  dirHasIdentity, findLegacyOrigins, migrateLegacyOriginData
+}

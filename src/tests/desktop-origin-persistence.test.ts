@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createRequire } from 'node:module'
 const require = createRequire(import.meta.url)
-const { LOOPBACK_PORTS, FIXED_LOOPBACK_PORT, originDirName, migrateLegacyOriginData } = require('../../desktop/origin-migrate.cjs')
+const { LOOPBACK_PORTS, FIXED_LOOPBACK_PORT, originDirName, findLegacyOrigins } = require('../../desktop/origin-migrate.cjs')
 import { readFileSync as readSrc } from 'node:fs'
 
 let dir = ''
@@ -31,6 +31,7 @@ describe('桌面端固定回环端口（0.8.24 根因）', () => {
     expect(main).not.toContain('localServer.listen(0')
     expect(main).toContain('localServer.listen(port')
     expect(main).toContain('migrateLegacyOriginData')
+    expect(main).toContain('DIST_ROOT')
     expect(main).toContain('origin-migrate.cjs')
   })
 
@@ -38,26 +39,29 @@ describe('桌面端固定回环端口（0.8.24 根因）', () => {
     putOrigin(50761, 'old seedHex identity', Date.now() / 1000 - 3600)
     putOrigin(57460, 'latest seedHex identity', Date.now() / 1000)
     putOrigin(55541, 'empty login page no marker', Date.now() / 1000 + 60)
-    const r = migrateLegacyOriginData({ userDataDir: dir })
-    expect(r.migrated).toBe(true)
-    expect(r.from).toBe(originDirName(57460))
-    expect(r.to).toBe(originDirName(FIXED_LOOPBACK_PORT))
-    expect(readFileSync(join(idb(originDirName(FIXED_LOOPBACK_PORT)), '000001.log'), 'utf8')).toContain('latest seedHex')
+    const found = findLegacyOrigins(dir)
+    expect(found.length).toBe(2)
+    expect(found[0].name).toBe(originDirName(57460))
+    expect(found[0].port).toBe(57460)
+    expect(found[1].name).toBe(originDirName(50761))
   })
 
   it('没有身份数据的老库不迁移；已存在固定端口库时不覆盖（幂等）', () => {
     putOrigin(55541, 'no identity here')
-    expect(migrateLegacyOriginData({ userDataDir: dir }).migrated).toBe(false)
+    expect(findLegacyOrigins(dir)).toEqual([])
     putOrigin(57460, 'seedHex a')
     const target = idb(originDirName(FIXED_LOOPBACK_PORT))
     mkdirSync(target, { recursive: true })
     writeFileSync(join(target, '000001.log'), 'existing')
-    expect(migrateLegacyOriginData({ userDataDir: dir }).migrated).toBe(false)
+    // findLegacyOrigins 排除固定端口本身，不会覆盖新库
+    expect(findLegacyOrigins(dir).map((x: any) => x.port)).toEqual([57460])
     expect(readFileSync(join(target, '000001.log'), 'utf8')).toBe('existing')
   })
 
   it('桌面壳打包配置包含 origin-migrate.cjs', () => {
     const pkg = JSON.parse(readSrc('desktop/package.json', 'utf8'))
     expect(pkg.build.files).toContain('origin-migrate.cjs')
+    expect(readSrc('src/bootstrap.ts', 'utf8')).toContain('applyPendingOriginMigration')
+    expect(readSrc('src/core/origin-migration.ts', 'utf8')).toContain('migrate=export')
   })
 })

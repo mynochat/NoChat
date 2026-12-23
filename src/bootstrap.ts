@@ -4,12 +4,18 @@ import { createPinia } from 'pinia'
 import App from './App.vue'
 import { installBrowserCloseCleanup, purgeOnFreshBrowserSession } from './core/cache-guard'
 import { installPwaAutoUpdate } from './core/pwa-update'
+import { runOriginExportMode, applyPendingOriginMigration } from './core/origin-migration'
 import { startInstallWatch } from './core/install'
 import router from './router'
 import './styles/theme.css'
 import { i18n } from './i18n'
 
 startInstallWatch()
+// 桌面端 origin 迁移：老随机端口窗口负责导出；固定端口启动先导入老数据再挂载应用（保证 store.init 读得到身份）
+void (async () => {
+  if (await runOriginExportMode()) return
+  await applyPendingOriginMigration()
+})()
 // 浏览器标签页（非已装 PWA）：关闭/离开页面只清缓存，不注销 SW（保住 Web Push 订阅）。
 installBrowserCloseCleanup()
 createApp(App).use(createPinia()).use(router).use(i18n).mount('#app')

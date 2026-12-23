@@ -5,6 +5,7 @@
 const { app, BrowserWindow, Tray, Menu, nativeImage, shell, ipcMain, Notification, desktopCapturer, screen, clipboard, globalShortcut } = require('electron')
 const { autoUpdater } = require('electron-updater')
 const { LOOPBACK_PORTS, FIXED_LOOPBACK_PORT, migrateLegacyOriginData } = require('./origin-migrate.cjs')
+const DIST_ROOT = path.resolve(__dirname, '..', 'dist')
 const path = require('node:path')
 const fs = require('node:fs')
 const http = require('node:http')
@@ -96,11 +97,7 @@ function startLocalServer() {
       localServer.once('error', onErr)
       localServer.listen(port, '127.0.0.1', () => {
         try { localServer.removeListener('error', onErr) } catch { /* ignore */ }
-        // 老用户从随机端口版升级上来：自动把最近一次含身份的数据迁到固定端口 origin
-        try {
-          const r = migrateLegacyOriginData({ userDataDir: app.getPath('userData'), port })
-          if (r && r.migrated) appendUpdateLog(`ORIGIN_MIGRATED ${r.from} -> ${r.to}`)
-        } catch (e) { appendUpdateLog(`ORIGIN_MIGRATE_FAIL ${e && e.message || e}`) }
+        // 迁移在主窗口启动前完成（见 app.whenReady），此处只返回固定源
         resolve(`http://127.0.0.1:${port}/`)
       })
     }
@@ -385,6 +382,19 @@ if (!gotLock) {
     if (UPDATE_CHECK_ONLY) { await runUpdateCheckOnly(); return }
     try {
       const origin = process.env.NOCHAT_URL || await startLocalServer()
+      if (!process.env.NOCHAT_URL) {
+        try {
+          await migrateLegacyOriginData({
+            userDataDir: app.getPath('userData'),
+            distRoot: DIST_ROOT,
+            port: new URL(origin).port,
+            ports: LOOPBACK_PORTS,
+            BrowserWindow,
+            preloadPath: path.join(__dirname, 'preload.cjs'),
+            onLog: appendUpdateLog
+          })
+        } catch (e) { appendUpdateLog(`ORIGIN_MIGRATE_FAIL ${e && e.message || e}`) }
+      }
       createWindow(origin.endsWith('/') ? origin : origin + '/')
       if (!SMOKE) {
         createTray(); setupAutoUpdater()

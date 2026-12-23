@@ -1,7 +1,7 @@
 {
-  "version": "0.8.24",
+  "version": "0.8.25",
   "protocol": 1,
-  "notes": "0.8.24：根因修复——桌面端回环服务从随机端口改为固定端口（51845/51846/51847），IndexedDB/localStorage/SW/Web Push 不再因每次重启换 origin 而清空（所有用户重启/升级/重装不再丢登录态）；首次启动自动把老随机端口里最近一份含身份的数据迁到固定 origin；另含扫码页查更新、登录看门狗、同步延迟与 PC UI 修复。",
+  "notes": "0.8.25：桌面端固定回环端口 + 老用户数据正统迁移（老 origin 隐藏窗口导出 → 新 origin 导入 IndexedDB，所有老用户升级后登录态/通讯录不丢）。",
   "downloads": [
     "https://mynochat.github.io/NoChat/"
   ],
