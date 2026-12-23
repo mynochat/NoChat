@@ -6,7 +6,9 @@ import { setRecoveryConfirmed } from './core/db'
 import { applyTheme, watchSystemTheme } from './core/theme'
 import { applyFontScale } from './core/font-size'
 import { deviceType } from './core/device'
-import { correctEntryAfterInit } from './router'
+import { correctEntryAfterInit, isStandaloneShell } from './router'
+import { scanLandingRedirect } from './core/scan-landing'
+import { readIdentityHint } from './core/db'
 import { DEFAULT_ORIGIN, LEGACY_ORIGIN } from './core/config'
 import { useI18n } from './i18n/composables/useI18n'
 import type { IncomingCall } from './core/call'
@@ -420,6 +422,15 @@ onMounted(async () => {
     //   无身份却停在主壳 → 送回身份入口（手机 /identity，PC/平板 /add-device）。
     // V080-pc-04 / #925：冷启动 '/' 重定向早于 store.init()，有身份也会先落 /install?mode=desktop；
     // 统一交给 correctEntryAfterInit 纠偏（/identity、/add-device、/install 三处入口都回主壳）。
+    // 扫码落地前置判断（0.8.22）：系统相机/浏览器扫码器直接扫 PC 登录码或好友码时，
+    // 无身份且未安装 NoChat → 统一送 /install（保留扫码参数）；有身份或已装不拦。
+    // 优先于旧 correctEntryAfterInit，保证 s&x / c 参数不丢。
+    const landing = scanLandingRedirect({
+      path: route.path,
+      query: route.query as Record<string, unknown>,
+      hasIdentity: !!store.myPub || readIdentityHint(),
+      installed: isStandaloneShell(),
+    })
     const corrected = correctEntryAfterInit({
       path: route.path,
       hasIdentity: !!store.myPub,
@@ -428,7 +439,10 @@ onMounted(async () => {
       ua: navigator.userAgent,
       touchTablet: deviceType() !== 'phone' && navigator.maxTouchPoints > 1,
     })
-    if (corrected) {
+    if (landing.redirect) {
+      // 扫码落地优先：保留 s&x / c 等扫码参数，不被旧纠偏吞掉
+      replaceEntry(landing.redirect, store.myPub ? {} : route.query)
+    } else if (corrected) {
       // 无身份时带上 query（如邀请码 ?c=）：建完身份 enterMain 还要靠它续上加好友流程
       replaceEntry(corrected, store.myPub ? {} : route.query)
     }

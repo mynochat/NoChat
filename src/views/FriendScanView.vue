@@ -17,7 +17,7 @@
 // 相册识码失败提示，以及上面那一行结果。
 // 复用 core/qrScan 的统一扫码能力（BarcodeDetector 快路径 + 内置 jsQR 兜底），不自己写 getUserMedia。
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useQrScanner } from '../core/qrScan'
 import { useAppStore } from '../stores/app'
 import { useI18n } from '../i18n/composables/useI18n'
@@ -30,6 +30,7 @@ import NcIcon from '../components/NcIcon.vue'
 const router = useRouter()
 const store = useAppStore()
 const { t } = useI18n()
+const route = useRoute()
 /** 消费端越权：扫一扫仅手机端可用；PC/平板直接访问时降级为提示，不打开相机 */
 const blocked = deviceType() !== 'phone'
 
@@ -539,7 +540,18 @@ async function onCode(raw: string) {
   void resume()
 }
 
-onMounted(() => { if (blocked) return; void resume() })
+onMounted(async () => {
+  if (blocked) return
+  // 0.8.22：外部转交入口 —— AddDeviceView 扫到好友码时带 ?code=（encodeURIComponent 原文）跳过来，
+  // App.vue 的扫码落地判断对系统相机扫好友码也用同一参数。只处理一次，防重复投递。
+  const code = String(route.query.code || '')
+  if (code) {
+    try { await router.replace({ path: route.path, query: { ...route.query, code: undefined } }) } catch { /* 清参数失败不拦 */ }
+    await onCode(code)
+    return
+  }
+  void resume()
+})
 onUnmounted(() => {
   clearHold()
   clearAlbumTip()

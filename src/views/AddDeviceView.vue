@@ -24,6 +24,8 @@ import { bytesToPhrase } from '../core/mnemonic'
 import { prepareHandoff, waitForHandoffOffer, mergeDeviceList } from '../core/handoff'
 import type { HandoffApproval, HandoffOffer } from '../core/handoff'
 import { useI18n } from '../i18n/composables/useI18n'
+import { scanLandingRedirect } from '../core/scan-landing'
+import { isStandaloneShell } from '../router'
 
 const route = useRoute()
 const router = useRouter()
@@ -164,6 +166,18 @@ function parseClaim(raw: string): { s: string; x: string } | null {
 function onScanCode(raw: string) {
   const parsed = parseClaim(raw)
   if (!parsed) {
+    // 0.8.22：扫到好友码/群码/NC短码（非登录码）→ 关相机，交给统一扫一扫页处理。
+    // 群码原文带完整链接参数，NC短码是裸 NC 号，统一 encodeURIComponent 后透传。
+    const isFriendCode = /\?\s*(add|c|n)=|NCADD:/i.test(raw) || /^NC[:\s]/i.test(raw)
+      || /^[A-Z0-9]{6,20}$/.test(raw.trim().toUpperCase())
+      || raw.includes('/group/')
+    if (isFriendCode) {
+      scanMsg.value = ''
+      scanWorking.value = true
+      stopScan()
+      void router.replace({ path: '/add-friend/scan', query: { code: String(raw) } })
+      return
+    }
     scanMsg.value = t('pair.cam.wrongCode')
     void startScan()
     return
@@ -404,8 +418,15 @@ onMounted(async () => {
   if (isApprove.value) {
     const id = await getIdentity()
     if (!id) {
-      // 用系统相机扫码会把链接开在普通浏览器里，与已安装 PWA 的存储隔离、拿不到身份。
-      // 这里不再只报一句「没有身份」，而是给出可执行的引导（在 NoChat 内扫一扫 / 安装 / 输入身份码）。
+      // 0.8.22：扫码落地前置判断 —— 系统相机/浏览器扫码器扫 PC 登录码时，
+      // 本机无身份且未安装 NoChat → 自动跳安装页（保留 s&x）；已安装但没登录 → 留在本页给引导。
+      const landing = scanLandingRedirect({
+        path: route.path,
+        query: route.query as Record<string, unknown>,
+        hasIdentity: false,
+        installed: isStandaloneShell(),
+      })
+      if (landing.redirect) { await router.replace(landing.redirect); return }
       role.value = 'needApp'
       return
     }
@@ -454,6 +475,13 @@ watch(isApprove, async (yes) => {
   if (yes) {
     const id = await getIdentity()
     if (!id) {
+      const landing = scanLandingRedirect({
+        path: route.path,
+        query: route.query as Record<string, unknown>,
+        hasIdentity: false,
+        installed: isStandaloneShell(),
+      })
+      if (landing.redirect) { await router.replace(landing.redirect); return }
       role.value = 'needApp'
       return
     }
