@@ -3,7 +3,8 @@
 // 硬口径：没有官方/中心网关；任何消息正文、昵称、群名都不进入推送通道。
 import { getKV, setKV, delKV, getIdentity, listRelays, getDeviceId, listContacts } from './db'
 import { buildSignedEvent, verifyEvent, pushNodeAnnounceTags, pushHintTags, wakeGrantTags } from './events'
-import { encryptFor } from './crypto'
+import { encryptFor, decryptFrom } from './crypto'
+import { isDesktopShellRuntime } from './desktop-reauth'
 import { relay } from './relay'
 import { EVENT_KIND, TAGS, firstTag, type WireEvent, type PushNode, type PushNodeAnnouncement } from './types'
 
@@ -526,4 +527,118 @@ export async function pushDiagnostics(): Promise<PushDiagnostics> {
     platformNotes,
     gateways: nodes
   }
+}
+
+/** 桌面端内置推送节点：本机在线时可为好友/同号设备代发零内容 Web Push。 */
+const PUSH_GRANTS_KEY = 'push-node-grants'
+const PUSH_ANNOUNCED_KEY = 'push-node-announced-at'
+
+export interface PushNodeGrant {
+  ownerPub: string
+  deviceId: string
+  endpoint: string
+  keys: { p256dh: string; auth: string }
+  expiresAt: number
+  createdAt: number
+  sourceEventId?: string
+}
+
+function grantKey(g: PushNodeGrant): string { return [g.ownerPub, g.deviceId, g.endpoint].join('|') }
+
+async function readPushGrants(): Promise<Record<string, PushNodeGrant>> {
+  const raw = await getKV<Record<string, PushNodeGrant>>(PUSH_GRANTS_KEY)
+  return raw && typeof raw === 'object' ? raw : {}
+}
+
+export async function grantedOwners(now = Date.now()): Promise<string[]> {
+  const grants = await readPushGrants()
+  return [...new Set(Object.values(grants).filter(g => g && g.expiresAt > now).map(g => g.ownerPub))]
+}
+
+export async function handleWakeGrantEvent(ev: WireEvent): Promise<boolean> {
+  if (ev.kind !== EVENT_KIND.WAKE_GRANT) return false
+  if (!(await verifyEvent(ev))) return false
+  const id = await getIdentity()
+  if (!id) return false
+  const nodePub = firstTag(ev.tags, TAGS.recipient)
+  if (nodePub !== id.edPubHex) return false
+  const ownerPub = firstTag(ev.tags, TAGS.owner)
+  if (!ownerPub || ownerPub !== ev.pub) return false
+  const expSec = Number(firstTag(ev.tags, TAGS.expire))
+  if (!Number.isInteger(expSec) || expSec * 1000 <= Date.now()) return false
+  let payload: any
+  try { payload = JSON.parse(await decryptFrom(id.xSeedHex, ev.content)) } catch { return false }
+  if (!payload || payload.v !== 1 || payload.ownerPub !== ev.pub) return false
+  if (payload.nodePub && payload.nodePub !== nodePub) return false
+  if (typeof payload.endpoint !== 'string' || !/^https:\/\//.test(payload.endpoint)) return false
+  if (!payload.keys || typeof payload.keys.p256dh !== 'string' || typeof payload.keys.auth !== 'string') return false
+  const expiresAt = Math.min(expSec * 1000, Number(payload.expiresAt) || 0)
+  if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) return false
+  const grant: PushNodeGrant = {
+    ownerPub: ev.pub,
+    deviceId: String(payload.deviceId || ''),
+    endpoint: payload.endpoint,
+    keys: { p256dh: payload.keys.p256dh, auth: payload.keys.auth },
+    expiresAt,
+    createdAt: Number(payload.createdAt) || Date.now(),
+    sourceEventId: ev.id,
+  }
+  const grants = await readPushGrants()
+  grants[grantKey(grant)] = grant
+  await setKV(PUSH_GRANTS_KEY, grants)
+  return true
+}
+
+const seenPushHintIds = new Set<string>()
+
+export async function handlePushHintEvent(ev: WireEvent): Promise<boolean> {
+  if (ev.kind !== EVENT_KIND.PUSH_HINT) return false
+  if (ev.id && seenPushHintIds.has(ev.id)) return false
+  if (!(await verifyEvent(ev))) return false
+  const to = firstTag(ev.tags, TAGS.recipient)
+  if (!to) return false
+  const type = firstTag(ev.tags, TAGS.topic) || 'dm'
+  const ttl = Math.max(1, Math.min(3600, Number(firstTag(ev.tags, TAGS.expire)) || 30))
+  const eventIds = ev.tags.filter(t => t[0] === TAGS.event && typeof t[1] === 'string').map(t => t[1])
+  const grants = await readPushGrants()
+  const active = Object.values(grants).filter(g => g.ownerPub === to && g.expiresAt > Date.now())
+  if (!active.length) return false
+  const bridge = (typeof window !== 'undefined'
+    ? window as unknown as { nochatDesktop?: { sendWebPush?: (payload: unknown) => Promise<{ ok?: boolean; statusCode?: number }> } }
+    : undefined)
+  const send = bridge?.nochatDesktop?.sendWebPush
+  if (typeof send !== 'function') return false
+  if (ev.id) { seenPushHintIds.add(ev.id); if (seenPushHintIds.size > 512) { const first = seenPushHintIds.values().next().value; if (first) seenPushHintIds.delete(first) } }
+  const payload = { v: 1, type, eventIds, ttl }
+  let delivered = false
+  let changed = false
+  for (const grant of active) {
+    try {
+      const res = await send.call(bridge?.nochatDesktop, { grant, payload })
+      if (res && (res.statusCode === 404 || res.statusCode === 410)) { delete grants[grantKey(grant)]; changed = true }
+      else if (res?.ok) delivered = true
+    } catch { /* 单个订阅失败不影响其他设备 */ }
+  }
+  if (changed) await setKV(PUSH_GRANTS_KEY, grants)
+  return delivered
+}
+
+export async function ensureDesktopPushNode(): Promise<boolean> {
+  if (!isDesktopShellRuntime()) return false
+  const bridge = (window as unknown as { nochatDesktop?: { getPushVapidPublicKey?: () => Promise<string | { ok?: boolean; publicKey?: string }> } }).nochatDesktop
+  if (typeof bridge?.getPushVapidPublicKey !== 'function') return false
+  let pub = ''
+  try {
+    const r = await bridge.getPushVapidPublicKey()
+    pub = typeof r === 'string' ? r : (r?.publicKey || '')
+  } catch { return false }
+  if (!validVapidPublicKey(pub)) return false
+  await setPushNodeVapidPublicKey(pub)
+  const last = await getKV<number>(PUSH_ANNOUNCED_KEY)
+  if (last && Date.now() - last < 6 * 60 * 60 * 1000) return true
+  try {
+    await announcePushNode('本机推送节点')
+    await setKV(PUSH_ANNOUNCED_KEY, Date.now())
+    return true
+  } catch { return false }
 }

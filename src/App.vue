@@ -343,7 +343,7 @@ watch(() => route.path, (path) => syncLegacyIOSLight(path))
 async function onPushMessage(e: MessageEvent) {
   const data = e.data as { type?: string; pushType?: string; eventIds?: string[]; action?: string }
   if (data?.type !== 'nochat:push') return
-  try { await store.refresh() } catch { /* 刷新失败也无妨，正常监听会拉到 */ }
+  try { await store.refresh(); void store.catchUpNow() } catch { /* 刷新失败也无妨，正常监听会拉到 */ }
   // 来电：等 relay 重连后 offer 自然到达，onIncoming 会弹浮层，这里只需确保不在通话页。
   // 其他类型：按通知语义路由（与横幅一致）。
   if (data.pushType === 'friend-request') router.push('/requests')
@@ -401,10 +401,10 @@ onMounted(async () => {
     try { await store.pushSubscribe() } catch { /* 静默重试 */ }
   }
   void autoPushTick()
-  pushAutoTimer = window.setInterval(() => { void autoPushTick() }, 5 * 60 * 1000)
-  onPushOnline = () => { void autoPushTick() }
+  pushAutoTimer = window.setInterval(() => { void autoPushTick() }, 60 * 1000)
+  onPushOnline = () => { void autoPushTick(); void store.catchUpNow().catch(() => {}) }
   window.addEventListener('online', onPushOnline)
-  onPushVisible = () => { if (document.visibilityState === 'visible') void autoPushTick() }
+  onPushVisible = () => { if (document.visibilityState === 'visible') { void autoPushTick(); void store.catchUpNow().catch(() => {}) } }
   document.addEventListener('visibilitychange', onPushVisible)
 
   const enableNotifyDefaults = async () => {

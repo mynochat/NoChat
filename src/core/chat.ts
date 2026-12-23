@@ -12,7 +12,7 @@ import { loadOutbox, saveOutbox, MAILBOX_REPUBLISH_MS, MAILBOX_MAX_AGE_MS, type 
 import { applyReadReceipt } from './read-receipts'
 import { getGroupRoles, isGroupDismissed, receiveGroupDismiss, receiveGroupJoinDecide, receiveGroupJoinRequest, receiveGroupMeta, receiveGroupNick, updateGroupMeta } from './group'
 import { applyGroupKeyProof, signGroupKeyProof, verifyGroupKeyProof, type GroupKeyProof } from './group-key'
-import { buildPushHint, publishPushHintEvent } from './push'
+import { buildPushHint, publishPushHintEvent, handlePushHintEvent } from './push'
 import { saveMyProfileSnapshot } from './profile-cache'
 
 // 消息快路径：本地先落库秒显；网络侧只做「尽力投递 + 有界重试」。
@@ -375,6 +375,7 @@ async function publishPushHints(ev: WireEvent, type: string, recipients: string[
     try {
       const hint = await buildPushHint(to, ev.id, type, 30)
       await publishPushHintEvent(hint)
+      await handlePushHintEvent(hint)
     } catch { /* 推送提示是尽力而为，不影响消息投递 */ }
   }
 }

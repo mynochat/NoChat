@@ -15,7 +15,12 @@ function ensureCtx(): AudioContext | null {
 
 export function unlockAudio(): void {
   const c = ensureCtx()
-  if (c && c.state === 'suspended') void c.resume().catch(() => {})
+  if (!c) return
+  if (c.state === 'suspended') {
+    void c.resume().then(() => { if (pendingMessageSound) playMessageSound() }).catch(() => {})
+  } else if (pendingMessageSound) {
+    playMessageSound()
+  }
 }
 
 export function installAudioUnlock(): void {
@@ -44,10 +49,17 @@ function tone(c: AudioContext, freq: number, start: number, dur: number, gain = 
 }
 
 /** 收到新消息：短促双音提示。 */
+let pendingMessageSound = false
+
 export function playMessageSound(): void {
   const c = ensureCtx()
   if (!c) return
-  if (c.state === 'suspended') void c.resume().catch(() => {})
+  if (c.state !== 'running') {
+    pendingMessageSound = true
+    void c.resume().catch(() => {})
+    return
+  }
+  pendingMessageSound = false
   const t = c.currentTime + 0.01
   tone(c, 880, t, 0.09, 0.07)
   tone(c, 660, t + 0.10, 0.12, 0.065)

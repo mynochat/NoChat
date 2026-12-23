@@ -27,6 +27,8 @@ contextBridge.exposeInMainWorld('nochatDesktop', {
     })
   },
   setBadgeCount: (count) => ipcRenderer.send('nochat:badge', { count }),
+  getPushVapidPublicKey: () => ipcRenderer.invoke('nochat:push-vapid-public-key'),
+  sendWebPush: (payload) => ipcRenderer.invoke('nochat:webpush-send', payload),
   captureScreen: () => ipcRenderer.invoke('nochat:capture-screen'),
   copyImage: (dataUrl) => ipcRenderer.invoke('nochat:copy-image', dataUrl),
   readClipboard: () => ipcRenderer.invoke('nochat:read-clipboard'),

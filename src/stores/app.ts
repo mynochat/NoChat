@@ -183,6 +183,7 @@ export const useAppStore = defineStore('app', () => {
   const pushDiag = ref<PushDiagnosticsView | null>(null)
   const pushLastTest = ref<{ ok: boolean; reason?: string; at: number } | null>(null)
   const pushNodeList = ref<string[]>([])
+  const pushOwners = ref<string[]>([])
   /** 前台顶部通知横幅（3 秒消失；不遮标题栏，不含正文）。 */
   const banner = ref<{ text: string; path: string } | null>(null)
   const seenRequestsAt = ref(0)
@@ -214,6 +215,9 @@ export const useAppStore = defineStore('app', () => {
     } catch { /* 平台不支持角标时静默 */ }
   }
   watch(desktopBadgeCount, syncDesktopBadge, { immediate: true })
+  // 未读红点跨重启保留：手机 PWA 关掉再开，未读角标不能归零。
+  const UNREAD_STORE_KEY = 'nochat-unread-v1'
+  watch(unread, (v) => { void db.setKV(UNREAD_STORE_KEY, { ...v }).catch(() => {}) }, { deep: true })
   /** 本号设备清单（三端平等；含已移出项） */
   const deviceList = ref<DeviceInfo[]>([])
   /** 本机 deviceId（"我的设备"列表里标"本机"用） */
@@ -284,7 +288,8 @@ export const useAppStore = defineStore('app', () => {
     } catch (e) {
       // 种子完整性校验失败：身份被篡改，绝不能用假身份继续。给出中文指引，让用户恢复。
       identityError.value = '本机的身份信息好像不对劲，可能被改动过。请用身份码找回，或在另一台设备上把这台设备添加进来。'
-      ready.value = true
+      try { const saved = await db.getKV<Record<string, number>>(UNREAD_STORE_KEY); if (saved && typeof saved === 'object') unread.value = { ...saved } } catch { /* ignore */ }
+    ready.value = true
       return
     }
     if (id) {
@@ -324,11 +329,12 @@ export const useAppStore = defineStore('app', () => {
       ...contactList.value.map(c => c.pubkey),
       ...groupList.value.flatMap(g => (g.members || []).map(m => m.pubkey)),
     ].filter(Boolean)))
+    const extraRecipients = [...new Set([meetTempPub.value, ...pushOwners.value].filter(Boolean))]
     db.listRelays().then(rs => {
       relay.configure(
         myPub.value, rs, authors,
         meetArea.value ? [meetArea.value] : [],
-        meetTempPub.value ? [meetTempPub.value] : []
+        extraRecipients
       )
       // 主动补拉联系人/群成员最新资料（头像/昵称/xpub），不只等下一次订阅回放
       relay.requestProfiles(authors)
@@ -417,6 +423,7 @@ export const useAppStore = defineStore('app', () => {
     meetChats.value = chatsLoaded
     meetCards.value = meetArea.value ? await safeGet('meetCards', meetSvc.listAreaCards(meetArea.value), meetCards.value || []) : []
     pushEnabled.value = pushOn
+    pushOwners.value = await safeGet('pushOwners', pushSvc.grantedOwners(), [] as string[])
     seenRequestsAt.value = seenReqAt || 0
     seenIntrosAt.value = seenIntAt || 0
     introsRead.value = readIds || []
@@ -492,6 +499,13 @@ export const useAppStore = defineStore('app', () => {
     if (listeningStarted) return
     listeningStarted = true
     relay.onEvent(async ev => {
+      // 分布式推送节点：接收好友设备的授权与零内容提示；桌面端本机在线时代发 Web Push。
+      if (ev.kind === EVENT_KIND.WAKE_GRANT) {
+        const ok = await pushSvc.handleWakeGrantEvent(ev)
+        if (ok) { diag('PUSH_GRANT_OK'); await refresh(); configureRelay() }
+        return
+      }
+      if (ev.kind === EVENT_KIND.PUSH_HINT) { await pushSvc.handlePushHintEvent(ev); return }
       // SEC-22/23：分片事件统一入口。带 audience 的走 D5 读即中转（SHARD_REQ 应答 /
       // SHARD·SHARD_RES 缓存）；不带 audience 的走 guardian 互备（请求应答 / 分片入库）。
       // 二者都不进聊天管道，失败只影响单片，不影响正常消息。
@@ -648,6 +662,7 @@ export const useAppStore = defineStore('app', () => {
           lastBackfillAt = Date.now()
           relay.requestBackfill(Math.floor(Date.now() / 1000) - 7 * 24 * 60 * 60)
         }
+        void pushSvc.ensureDesktopPushNode().catch(() => {})
         await sync.syncOnOnline()
         await refresh()
         syncReady.value = true
@@ -1086,6 +1101,13 @@ export const useAppStore = defineStore('app', () => {
     await refresh(); publishBackup()
   }
 
+  /** 回到前台/网络恢复时立即补拉离线消息，避免等到下一个 5 分钟窗口。 */
+  async function catchUpNow(): Promise<void> {
+    if (!myPub.value || deviceRemoved.value || !relay.hasConnection()) return
+    relay.requestBackfill(Math.floor(Date.now() / 1000) - 7 * 24 * 60 * 60)
+    await refresh()
+  }
+
   // 恢复流程里调用：从中继取回自备份的通讯录/群。
   async function restoreBackup() {
     const res = await restoreBackupFromRelay()
@@ -1160,7 +1182,7 @@ export const useAppStore = defineStore('app', () => {
     updateProfile, logout, createGroup, invite, kick, setRemark, removeFriend,
     revealPhrase, clearData,
     renameGroup, setGroupAnnouncement, leaveGroup, rotateGroupKey,
-    requestNotifyPermission, restoreBackup,
+    requestNotifyPermission, restoreBackup, catchUpNow,
     configureRelay,
     userRelay,
     relayPool, domesticRelayReady, failoverRelay, relayPresets, relayGaps, mirrorGaps,

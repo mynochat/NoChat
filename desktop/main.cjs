@@ -8,6 +8,7 @@ const { LOOPBACK_PORTS, FIXED_LOOPBACK_PORT, migrateLegacyOriginData } = require
 const path = require('node:path')
 const fs = require('node:fs')
 const http = require('node:http')
+const webpush = require('web-push')
 const os = require('node:os')
 
 // 桌面壳设备信息：sandbox 预加载不能 require('os')，改由主进程给同步 IPC。
@@ -193,6 +194,45 @@ if (!gotLock) {
     if (img.isEmpty()) return false
     clipboard.writeImage(img)
     return true
+  })
+
+  // 本机 Web Push 服务点：桌面端在线时可作为好友/同号设备的零内容推送节点。
+  let pushVapidCache = null
+  function ensurePushVapid() {
+    if (pushVapidCache) return pushVapidCache
+    const file = path.join(app.getPath('userData'), 'push-vapid.json')
+    try {
+      if (fs.existsSync(file)) {
+        const j = JSON.parse(fs.readFileSync(file, 'utf8'))
+        if (j && j.publicKey && j.privateKey) { pushVapidCache = j; return j }
+      }
+    } catch { /* 损坏则重建 */ }
+    const keys = webpush.generateVAPIDKeys()
+    const vapid = { publicKey: keys.publicKey, privateKey: keys.privateKey, subject: 'mailto:nochat@localhost', createdAt: Date.now() }
+    try { fs.writeFileSync(file, JSON.stringify(vapid), { mode: 0o600 }) } catch { /* ignore */ }
+    pushVapidCache = vapid
+    return vapid
+  }
+  ipcMain.handle('nochat:push-vapid-public-key', () => {
+    try { return { ok: true, publicKey: ensurePushVapid().publicKey } } catch (e) { return { ok: false, reason: String(e && e.message || e) } }
+  })
+  ipcMain.handle('nochat:webpush-send', async (event, payload) => {
+    if (!win || event.sender !== win.webContents) return { ok: false, reason: 'unauthorized' }
+    try {
+      const grant = payload && payload.grant
+      const body = payload && payload.payload
+      if (!grant || typeof grant.endpoint !== 'string' || !grant.keys || !grant.keys.p256dh || !grant.keys.auth || !body) return { ok: false, reason: 'bad-request' }
+      const vapid = ensurePushVapid()
+      webpush.setVapidDetails(vapid.subject, vapid.publicKey, vapid.privateKey)
+      const result = await webpush.sendNotification(
+        { endpoint: grant.endpoint, keys: grant.keys },
+        JSON.stringify(body),
+        { TTL: Number(body.ttl) || 30, urgency: body.type === 'call' ? 'high' : 'normal' }
+      )
+      return { ok: true, statusCode: Number(result && result.statusCode) || 201 }
+    } catch (e) {
+      return { ok: false, statusCode: Number(e && e.statusCode) || 0, reason: String(e && e.message || e) }
+    }
   })
 
   // 自动更新静默安装前避开正在通话的时段：由渲染层上报是否在通话/来电中。
