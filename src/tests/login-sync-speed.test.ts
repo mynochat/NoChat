@@ -9,10 +9,16 @@ import { EVENT_KIND } from '../core/types'
 const read = (p: string) => readFileSync(p, 'utf8')
 
 describe('登录后首同步提速（静态契约）', () => {
-  it('三个登录/恢复入口登录后都立刻 announceDevice', () => {
+  it('登录/恢复入口统一走 afterLoginSync（等中继→广播→拉备份→刷新 全链路）', () => {
     for (const f of ['src/views/AddDeviceView.vue', 'src/views/IdentityInputView.vue', 'src/views/RecoveryView.vue']) {
-      expect(read(f), f).toContain('store.announceDevice()')
+      expect(read(f), f).toContain('store.afterLoginSync()')
     }
+    const app = read('src/stores/app.ts')
+    expect(app).toContain('async function afterLoginSync()')
+    expect(app).toContain('device.announceDevice()')
+    expect(app).toContain('await restoreBackup()')
+    expect(app).toContain('async function waitRelayUp')
+    expect(app).toContain('void afterLoginSync()')
   })
   it('startListening 幂等，且 pump 在没连上中继时 800ms 重试（不再等 60 秒轮询）', () => {
     const s = read('src/stores/app.ts')

@@ -3,7 +3,7 @@
 // 全部设置平铺可见，不做二级折叠；身份码只在「账号与安全」验证后查看。
 import NcIcon from '../components/NcIcon.vue'
 import SettingsView from './SettingsView.vue'
-import { ref, computed, onMounted, onActivated } from 'vue'
+import { ref, computed, onMounted, onActivated, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '../stores/app'
 import { getProfile } from '../core/db'
@@ -45,8 +45,16 @@ function loadMyProfile() {
     myBio.value = p?.bio || ''
   }).catch(() => { /* 还没资料 */ })
 }
-onMounted(loadMyProfile)
+onMounted(() => {
+  loadMyProfile()
+  window.addEventListener('nochat:profile-updated', loadMyProfile)
+  window.addEventListener('nochat:sync-applied', loadMyProfile)
+})
 onActivated(loadMyProfile)
+onUnmounted(() => {
+  window.removeEventListener('nochat:profile-updated', loadMyProfile)
+  window.removeEventListener('nochat:sync-applied', loadMyProfile)
+})
 </script>
 
 <template>
@@ -66,6 +74,7 @@ onActivated(loadMyProfile)
         <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
       </div>
 
+      <section class="nc-me__sec nc-me__sec--id">
       <div class="nc-section-label">{{ t('me.sec.identity') }}</div>
       <div class="nc-cellgrp">
         <div class="nc-cell" role="button" tabindex="0" @click="router.push('/profile/edit')">
@@ -85,9 +94,13 @@ onActivated(loadMyProfile)
           <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
         </div>
       </div>
+      </section>
 
-      <SettingsView :embedded="true" class="nc-me__settings" />
+      <section class="nc-me__sec nc-me__sec--set">
+        <SettingsView :embedded="true" class="nc-me__settings" />
+      </section>
 
+      <section class="nc-me__sec nc-me__sec--about">
       <div class="nc-section-label">{{ t('me.sec.about') }}</div>
       <div class="nc-cellgrp">
         <div class="nc-cell" role="button" tabindex="0" @click="onCheckUpdate">
@@ -102,6 +115,7 @@ onActivated(loadMyProfile)
           <NcIcon class="nc-cell__chev" name="chevron-right" :size="18" />
         </div>
       </div>
+      </section>
     </div>
 
     <div v-if="toast" class="nc-toast">{{ toast }}</div>
@@ -111,6 +125,22 @@ onActivated(loadMyProfile)
 <style scoped>
 /* 我页直接承载全部设置；不再折叠到单独的“设置”入口。 */
 .nc-me__body { padding-bottom: 32px; }
+/* 自适应（0.8.26）：PC/平板宽屏用双列：左「身份资料+关于」/ 右「设置」，窗口变窄自动回落单列 */
+@media (min-width: 900px) {
+  .nc-me__body {
+    display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.15fr);
+    gap: 0 20px; align-items: start;
+    max-width: 1120px; width: 100%; margin: 0 auto; padding: 12px 20px 32px;
+    grid-template-areas: "hero hero" "id set" "about set";
+  }
+  .nc-me__hero { grid-area: hero; }
+  .nc-me__sec--id { grid-area: id; }
+  .nc-me__sec--set { grid-area: set; }
+  .nc-me__sec--about { grid-area: about; }
+  .nc-me__sec { min-width: 0; }
+  .nc-me__body .nc-cell { min-height: 50px; }
+  :global(.nc-shell__detail--center > .nc-page.nc-me) { max-width: none; border-left: 0; border-right: 0; background: var(--bg-subtle, #f7f7f9); }
+}
 .nc-page--form .nc-me__body { padding-left: 16px; padding-right: 16px; }
 .nc-me__hero {
   display: flex; align-items: center; gap: 12px; min-height: 72px; padding: 12px 14px; cursor: pointer;

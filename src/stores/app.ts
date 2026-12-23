@@ -462,7 +462,15 @@ export const useAppStore = defineStore('app', () => {
       if (ev.kind === EVENT_KIND.DEVICE_ANNOUNCE || ev.kind === EVENT_KIND.DEVICE_REVOKE ||
           ev.kind === EVENT_KIND.DEVICE_GRANT || ev.kind === EVENT_KIND.DEVICE_ROTATE) {
         const r = await device.handleDeviceEvent(ev)
-        if (r === 'device') await refresh()
+        if (r === 'device') {
+          await refresh()
+          // 本机（新设备/迁移后）通讯录还空、且距上次广播 >30s：对方上线了，重新广播一次让它回 snapshot
+          if (!contactList.value.length && Date.now() - lastReAnnounceAt > 30000) {
+            lastReAnnounceAt = Date.now()
+            loginSyncAnnounced = false
+            try { await device.announceDevice() } catch { /* 下次重连再试 */ }
+          }
+        }
         if (r === 'removed') {
           // 软下线：停订阅、停同步，UI 只显示顶部提示条（方案 §6.2）
           deviceRemoved.value = true
@@ -520,6 +528,8 @@ export const useAppStore = defineStore('app', () => {
         return
       }
       try {
+        // 中继刚连上：如果登录首同步还没完成，立即补一轮（广播+备份），避免手机当时不在线就永远缺通讯录
+        if (!loginSyncDone && myPub.value) { loginSyncAnnounced = false; void afterLoginSync() }
         // 上线补拉最近 7 天发给本号的事件：好友请求、群钥匙、离线消息、群消息。
         relay.requestBackfill(Math.floor(Date.now() / 1000) - 7 * 24 * 60 * 60)
         await sync.syncOnOnline()
@@ -708,6 +718,48 @@ export const useAppStore = defineStore('app', () => {
   async function markIntroHelloSent(pub: string) { await introSvc.markIntroHelloSent(pub) }
   async function removeIntro(id: string) { await introSvc.removeIntro(id); await refresh() }
   async function clearIntros() { await introSvc.clearIntros(); await refresh() }
+
+  // ---------- 登录后首同步（全局幂等，扫码登录/迁移/恢复/输入身份码都走这里） ----------
+  let loginSyncRunning: Promise<void> | null = null
+  let loginSyncDone = false
+  let loginSyncAnnounced = false
+  let lastReAnnounceAt = 0
+  async function waitRelayUp(ms: number): Promise<boolean> {
+    const end = Date.now() + ms
+    while (Date.now() < end) {
+      if (relay.hasConnection()) return true
+      await new Promise(r => setTimeout(r, 200))
+    }
+    return relay.hasConnection()
+  }
+  /**
+   * 登录后把「头像昵称(PROFILE) + 通讯录/群(BACKUP) + 对方在线快照(snapshot)」拉齐。
+   * 1) 等中继连上(最多 8s)；2) 上线广播 DEVICE_ANNOUNCE（对方在线会立刻回 snapshot）；
+   * 3) 事件驱动拉 BACKUP；4) refresh + configureRelay（新联系人纳入 authors）。
+   * 幂等；中继重连后由 pump 再次触发（loginSyncDone 前）。
+   */
+  async function afterLoginSync(): Promise<void> {
+    if (!myPub.value || deviceRemoved.value) return
+    try { startListening() } catch { /* noop */ }
+    if (loginSyncDone) return
+    if (loginSyncRunning) return loginSyncRunning
+    loginSyncRunning = (async () => {
+      try {
+        if (!(await waitRelayUp(8000))) return
+        if (!loginSyncAnnounced) {
+          loginSyncAnnounced = true
+          try { await device.announceDevice() } catch { loginSyncAnnounced = false }
+        }
+        try { await restoreBackup() } catch { /* 备份失败不阻断 */ }
+        await refresh()
+        try { configureRelay() } catch { /* ignore */ }
+        syncReady.value = true
+        try { if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('nochat:sync-applied', { detail: { op: 'login', at: Date.now() } })) } catch { /* ignore */ }
+        loginSyncDone = true
+      } finally { loginSyncRunning = null }
+    })()
+    return loginSyncRunning
+  }
 
   // ---------- 设备（三端平等，方案 §3.4） ----------
   async function announceDevice() { await device.announceDevice() }
@@ -930,7 +982,7 @@ export const useAppStore = defineStore('app', () => {
     desktopBadgeCount,
     init, refresh, loadMessages, startListening, send, myCard,
     sendFriendRequest, acceptRequest, ignoreRequest,
-    announceDevice, removeDevice, revokeDevice, renameDevice,
+    announceDevice, afterLoginSync, removeDevice, revokeDevice, renameDevice,
     addDeviceClaim, approveAddDevice, waitAddDevice,
     setNCNumber, resolveNCNumber, addByNCNumber, announceNCWhenConnected,
     intros, introduce, removeIntro, clearIntros, introHelloSent, markIntroHelloSent,

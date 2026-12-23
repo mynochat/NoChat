@@ -463,8 +463,8 @@ onMounted(async () => {
     }
     if (store.myPub && !store.deviceRemoved) {
       store.startListening()
-      // #1061：上线广播走后台、不阻塞启动——它内部要等 relay 连接（最长 3s+），之前被 await 导致蓝色启动屏久留
-      void store.announceDevice().catch(() => { /* 中继还没连上，不影响本机使用 */ })
+      // 0.8.26：统一走登录后首同步（等中继→广播→拉备份→刷新），覆盖“身份来自迁移/恢复”的场景
+      void store.afterLoginSync().catch(() => { /* 中继还没连上，不影响本机使用 */ })
       // 我是活着的种子：定期广播版本，让离线种子/老版本能从用户网发现我有新版
       void import('./core/version-beacon').then(({ startVersionBeaconLoop }) => {
         stopBeacon = startVersionBeaconLoop(() => window.location.href)
